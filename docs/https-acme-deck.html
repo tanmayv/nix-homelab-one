@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Homelab HTTPS + ACME (Cloudflare + VPS + dawnstar)</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: rgba(255, 255, 255, 0.06);
+        --panel-2: rgba(255, 255, 255, 0.08);
+        --text: rgba(255, 255, 255, 0.92);
+        --muted: rgba(255, 255, 255, 0.68);
+        --dim: rgba(255, 255, 255, 0.52);
+        --accent: #7dd3fc;
+        --accent-2: #a78bfa;
+        --ok: #34d399;
+        --warn: #fbbf24;
+        --bad: #fb7185;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+          monospace;
+        --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji",
+          "Segoe UI Emoji";
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        color: var(--text);
+        font-family: var(--sans);
+        background:
+          radial-gradient(900px 500px at 20% 10%, rgba(167, 139, 250, 0.25), transparent 55%),
+          radial-gradient(900px 500px at 75% 15%, rgba(125, 211, 252, 0.22), transparent 55%),
+          radial-gradient(900px 500px at 55% 80%, rgba(52, 211, 153, 0.16), transparent 60%),
+          linear-gradient(180deg, #070a14, #0b1020 40%, #070a14);
+        overflow: hidden;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+
+      .deck {
+        height: 100%;
+        width: 100%;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+      }
+
+      header,
+      footer {
+        padding: 14px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      header {
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      footer {
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .pill {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        padding: 6px 10px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.04);
+        border-radius: 999px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .pill kbd {
+        font-family: var(--mono);
+        font-size: 12px;
+        padding: 2px 6px;
+        border-radius: 7px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text);
+      }
+
+      main {
+        padding: 26px 18px 22px;
+        display: grid;
+        place-items: center;
+      }
+
+      .slide {
+        width: min(1100px, 100%);
+        height: min(640px, calc(100vh - 140px));
+        padding: 26px 28px;
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: linear-gradient(180deg, var(--panel), rgba(255, 255, 255, 0.03));
+        box-shadow:
+          0 25px 90px rgba(0, 0, 0, 0.45),
+          inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        display: none;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .slide.active {
+        display: block;
+      }
+
+      .slide:before {
+        content: "";
+        position: absolute;
+        inset: -2px;
+        pointer-events: none;
+        background:
+          radial-gradient(600px 250px at 18% 0%, rgba(167, 139, 250, 0.18), transparent 60%),
+          radial-gradient(600px 250px at 78% 0%, rgba(125, 211, 252, 0.18), transparent 60%);
+        opacity: 0.8;
+      }
+
+      .content {
+        position: relative;
+        height: 100%;
+        display: grid;
+        grid-template-rows: auto auto 1fr;
+        gap: 12px;
+      }
+
+      h1,
+      h2 {
+        margin: 0;
+        letter-spacing: -0.02em;
+      }
+
+      h1 {
+        font-size: 40px;
+        line-height: 1.12;
+      }
+      h2 {
+        font-size: 30px;
+        line-height: 1.18;
+      }
+
+      .subtitle {
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 16px;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 18px;
+        align-items: start;
+      }
+
+      .card {
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.04);
+        border-radius: 14px;
+        padding: 14px 14px;
+      }
+
+      .card h3 {
+        margin: 0 0 8px;
+        font-size: 16px;
+        letter-spacing: -0.01em;
+      }
+
+      ul {
+        margin: 0;
+        padding-left: 20px;
+        color: var(--muted);
+      }
+      li {
+        margin: 6px 0;
+      }
+
+      .mono {
+        font-family: var(--mono);
+      }
+
+      code {
+        font-family: var(--mono);
+        font-size: 0.95em;
+        padding: 0.15em 0.35em;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text);
+      }
+
+      pre {
+        margin: 0;
+        padding: 12px 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(0, 0, 0, 0.24);
+        overflow: auto;
+        color: rgba(255, 255, 255, 0.88);
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.35;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--muted);
+      }
+      .badge.ok {
+        border-color: rgba(52, 211, 153, 0.35);
+        background: rgba(52, 211, 153, 0.08);
+        color: rgba(255, 255, 255, 0.86);
+      }
+      .badge.warn {
+        border-color: rgba(251, 191, 36, 0.35);
+        background: rgba(251, 191, 36, 0.08);
+        color: rgba(255, 255, 255, 0.86);
+      }
+      .badge.bad {
+        border-color: rgba(251, 113, 133, 0.35);
+        background: rgba(251, 113, 133, 0.08);
+        color: rgba(255, 255, 255, 0.86);
+      }
+
+      .diagram {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.03);
+        padding: 10px;
+      }
+
+      .progress {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--muted);
+      }
+
+      .bar {
+        width: 160px;
+        height: 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.03);
+        overflow: hidden;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      }
+
+      .hint {
+        color: var(--dim);
+      }
+
+      @media (max-width: 920px) {
+        .grid-2 {
+          grid-template-columns: 1fr;
+        }
+        h1 {
+          font-size: 34px;
+        }
+        h2 {
+          font-size: 26px;
+        }
+        .bar {
+          width: 120px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="deck">
+      <header>
+        <div class="brand">
+          <span class="badge ok">Homelab</span>
+          <span class="mono">Cloudflare + VPS + dawnstar</span>
+        </div>
+        <div class="pill">
+          <span>Navigate</span>
+          <kbd>←</kbd><kbd>→</kbd>
+          <span class="hint">or</span>
+          <kbd>Space</kbd>
+          <span class="hint">or</span>
+          <kbd>Home</kbd><kbd>End</kbd>
+        </div>
+      </header>
+
+      <main>
+        <section class="slide active" data-title="Title">
+          <div class="content">
+            <div>
+              <h1>Remote HTTPS via VPS, with ACME on <span class="mono">dawnstar</span></h1>
+              <div class="subtitle">
+                TLS terminates at home; VPS is a dumb TCP gateway; certificates come from Let’s Encrypt using
+                Cloudflare DNS-01.
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <h3>Goal</h3>
+                <ul>
+                  <li>Public users hit <code>https://home-assistant.mundus.in</code></li>
+                  <li>Traffic enters VPS on <code>:443</code></li>
+                  <li>VPS forwards bytes over WireGuard to <code>dawnstar</code></li>
+                  <li><code>dawnstar</code> presents the real certificate + reverse proxies to services</li>
+                </ul>
+              </div>
+
+              <div class="card">
+                <h3>Why DNS-01 (Cloudflare)?</h3>
+                <ul>
+                  <li>Works without opening inbound ports at home during issuance</li>
+                  <li>No need for HTTP challenge reachability</li>
+                  <li>Easy renewals; no downtime</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="Pieces">
+          <div class="content">
+            <div>
+              <h2>The pieces (who does what)</h2>
+              <div class="subtitle">Keep responsibilities separated: DNS vs edge transport vs TLS termination.</div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <h3>Cloudflare</h3>
+                <ul>
+                  <li>Hosts DNS for your domain</li>
+                  <li>API token lets ACME client create TXT records for DNS-01</li>
+                  <li>Optional: can proxy (orange cloud) traffic</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>VPS</h3>
+                <ul>
+                  <li>Public IP + open ports <code>80/443</code></li>
+                  <li>TCP forwards to WireGuard peer (no TLS, no HTTP parsing)</li>
+                  <li>WireGuard endpoint on <code>:51820/udp</code></li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>dawnstar</h3>
+                <ul>
+                  <li>Runs nginx reverse proxy for your homelab services</li>
+                  <li>Obtains/renews certs with <code>security.acme</code> using Cloudflare DNS-01</li>
+                  <li>Serves TLS on <code>:443</code> (over WireGuard and optionally LAN)</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>WireGuard</h3>
+                <ul>
+                  <li>Encrypted tunnel between VPS ↔ dawnstar</li>
+                  <li>Example: VPS <code>10.80.0.1</code>, dawnstar <code>10.80.0.2</code></li>
+                  <li>VPS forwards to <code>10.80.0.2:80</code> and <code>10.80.0.2:443</code></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="Diagram">
+          <div class="content">
+            <div>
+              <h2>End-to-end request flow</h2>
+              <div class="subtitle">Public HTTPS request: user → VPS → WireGuard → dawnstar → service.</div>
+            </div>
+
+            <div class="diagram" role="img" aria-label="Diagram of DNS and traffic flow">
+              <svg viewBox="0 0 940 500" width="100%" height="100%">
+                <defs>
+                  <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="rgba(125,211,252,0.35)" />
+                    <stop offset="1" stop-color="rgba(167,139,250,0.35)" />
+                  </linearGradient>
+                  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(255,255,255,0.75)" />
+                  </marker>
+                  <style>
+                    .box { fill: rgba(255,255,255,0.05); stroke: rgba(255,255,255,0.22); stroke-width: 1.2; }
+                    .box2 { fill: rgba(0,0,0,0.18); stroke: rgba(255,255,255,0.18); stroke-width: 1.2; }
+                    .title { fill: rgba(255,255,255,0.9); font: 600 16px ui-sans-serif, system-ui; }
+                    .text { fill: rgba(255,255,255,0.72); font: 13px ui-sans-serif, system-ui; }
+                    .mono { font: 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+                    .line { stroke: rgba(255,255,255,0.65); stroke-width: 2.2; fill: none; marker-end: url(#arrow); }
+                    .dash { stroke-dasharray: 7 6; opacity: 0.9; }
+                    .wg { stroke: rgba(52,211,153,0.85); }
+                  </style>
+                </defs>
+
+                <!-- DNS -->
+                <rect x="30" y="35" width="260" height="120" rx="16" class="box" />
+                <text x="55" y="70" class="title">Cloudflare DNS</text>
+                <text x="55" y="98" class="text">A/AAAA record:</text>
+                <text x="55" y="122" class="mono" fill="rgba(255,255,255,0.86)">home-assistant.mundus.in → VPS IP</text>
+
+                <!-- VPS -->
+                <rect x="355" y="35" width="255" height="180" rx="16" class="box" />
+                <text x="380" y="70" class="title">VPS (public)</text>
+                <text x="380" y="98" class="text">Listens:</text>
+                <text x="380" y="122" class="mono">:80, :443</text>
+                <text x="380" y="150" class="text">Forwards TCP bytes to:</text>
+                <text x="380" y="174" class="mono">10.80.0.2:80 / 10.80.0.2:443</text>
+
+                <!-- Dawnstar -->
+                <rect x="675" y="35" width="235" height="180" rx="16" class="box" />
+                <text x="700" y="70" class="title">dawnstar (home)</text>
+                <text x="700" y="98" class="text">Terminates TLS</text>
+                <text x="700" y="122" class="text">nginx reverse proxy</text>
+                <text x="700" y="150" class="mono">security.acme (DNS-01)</text>
+
+                <!-- User -->
+                <rect x="30" y="255" width="260" height="120" rx="16" class="box2" />
+                <text x="55" y="292" class="title">User / Browser</text>
+                <text x="55" y="320" class="mono">https://home-assistant.mundus.in</text>
+                <text x="55" y="348" class="text">Resolves DNS, connects to VPS</text>
+
+                <!-- Service -->
+                <rect x="675" y="255" width="235" height="120" rx="16" class="box2" />
+                <text x="700" y="292" class="title">Home service</text>
+                <text x="700" y="320" class="mono">Home Assistant :8123</text>
+                <text x="700" y="348" class="text">proxied behind nginx</text>
+
+                <!-- Lines -->
+                <path d="M 160 375 C 250 375, 275 135, 355 135" class="line" />
+                <text x="235" y="330" class="text">TCP :443</text>
+
+                <path d="M 610 135 C 640 135, 650 135, 675 135" class="line wg dash" />
+                <text x="620" y="118" class="text" fill="rgba(52,211,153,0.95)">WireGuard</text>
+
+                <path d="M 790 215 C 790 235, 790 245, 790 255" class="line" />
+                <text x="802" y="238" class="text">nginx</text>
+
+                <path d="M 910 125 C 925 155, 915 220, 860 255" class="line dash" />
+                <text x="832" y="206" class="text">proxyPass → :8123</text>
+              </svg>
+            </div>
+
+            <div class="card">
+              <h3>Key point</h3>
+              <ul>
+                <li>VPS never needs your private key or certificate.</li>
+                <li>VPS is just <span class="mono">TCP in → TCP out</span>.</li>
+                <li>All HTTPS security properties come from <span class="mono">dawnstar</span> (ACME + nginx).</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="Paths">
+          <div class="content">
+            <div>
+              <h2>Two paths: inside LAN vs outside LAN</h2>
+              <div class="subtitle">
+                Same hostname can resolve differently depending on where you are (split-horizon DNS).
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <h3>Outside the LAN (Internet)</h3>
+                <ul>
+                  <li>DNS answer comes from Cloudflare authoritative DNS</li>
+                  <li><code>home-assistant.mundus.in</code> → <code>&lt;VPS public IP&gt;</code></li>
+                  <li>Client connects to VPS on <code>:443</code></li>
+                  <li>VPS forwards TCP over WireGuard to <code>dawnstar:443</code></li>
+                  <li><code>dawnstar</code> terminates TLS and reverse proxies to the service</li>
+                </ul>
+              </div>
+
+              <div class="card">
+                <h3>Inside the LAN</h3>
+                <ul>
+                  <li>Clients use your router/DNS (dnsmasq) when configured</li>
+                  <li>Router answers with a local A record pointing at <code>dawnstar</code> (not the VPS)</li>
+                  <li>Client connects directly to <code>dawnstar</code> on <code>:443</code></li>
+                  <li>No VPS hop; no WireGuard required</li>
+                  <li>Still HTTPS with the same public cert</li>
+                </ul>
+                <div class="subtitle" style="margin-top: 10px">
+                  If a LAN client uses public DNS instead, it may “hairpin” via the VPS; split-horizon avoids that.
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Rule of thumb</h3>
+              <ul>
+                <li><span class="mono">Cloudflare DNS</span> is for the Internet view.</li>
+                <li><span class="mono">Router DNS</span> is for the LAN view (local A records).</li>
+                <li><span class="mono">dawnstar</span> is always the TLS terminator.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="Exposure">
+          <div class="content">
+            <div>
+              <h2>Service exposure modes</h2>
+              <div class="subtitle">
+                Services can be LAN-only, VPN-only, or Internet-exposed. The difference is DNS + which networks may
+                reach <code>dawnstar</code>.
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <h3>LAN-only</h3>
+                <ul>
+                  <li>Publish only in router DNS (LAN A record)</li>
+                  <li>Do <em>not</em> create public Cloudflare A/AAAA records</li>
+                  <li>Firewall allows access from LAN CIDR only</li>
+                </ul>
+                <div class="subtitle" style="margin-top: 10px">
+                  Result: reachable at home, invisible from the Internet.
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>VPN-only (remote but not public)</h3>
+                <ul>
+                  <li>Remote clients must connect to WireGuard first</li>
+                  <li>DNS choice:
+                    <ul>
+                      <li>Use router DNS over VPN (recommended), or</li>
+                      <li>Use a private DNS zone that returns <code>dawnstar</code> VPN/LAN IPs</li>
+                    </ul>
+                  </li>
+                  <li>Firewall allows access from VPN CIDR only</li>
+                </ul>
+              </div>
+
+              <div class="card">
+                <h3>Internet-exposed</h3>
+                <ul>
+                  <li>Create Cloudflare A/AAAA to VPS public IP</li>
+                  <li>VPS forwards <code>80/443</code> to <code>dawnstar</code> over WireGuard</li>
+                  <li><code>dawnstar</code> terminates TLS and proxies to the service</li>
+                </ul>
+                <div class="subtitle" style="margin-top: 10px">
+                  Optional: Cloudflare “Proxied” adds CDN/WAF in front.
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>What changes between modes?</h3>
+                <ul>
+                  <li><span class="badge ok">DNS</span> public (Cloudflare) vs local (router) answers</li>
+                  <li><span class="badge ok">Firewall</span> which source CIDRs can hit <code>:443</code></li>
+                  <li><span class="badge ok">Transport</span> whether you go through the VPS gateway</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="ACME">
+          <div class="content">
+            <div>
+              <h2>ACME DNS-01 in plain steps</h2>
+              <div class="subtitle">How Let’s Encrypt proves you control <code>mundus.in</code>.</div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <h3>Issuance flow</h3>
+                <ul>
+                  <li><span class="badge ok">1</span> <code>dawnstar</code> asks Let’s Encrypt for a cert for <code>home-assistant.mundus.in</code></li>
+                  <li><span class="badge ok">2</span> LE replies: “Create this TXT record”</li>
+                  <li><span class="badge ok">3</span> ACME client uses Cloudflare API token to set:</li>
+                </ul>
+                <pre><span class="mono">_acme-challenge.home-assistant.mundus.in = &lt;random-value&gt;</span></pre>
+                <ul>
+                  <li><span class="badge ok">4</span> LE looks up the TXT via DNS; if it matches → domain validated</li>
+                  <li><span class="badge ok">5</span> LE issues certificate; NixOS stores it under <code>/var/lib/acme/...</code></li>
+                </ul>
+              </div>
+
+              <div class="card">
+                <h3>Where Cloudflare fits</h3>
+                <ul>
+                  <li>Only used for the challenge TXT record</li>
+                  <li>Token is stored via <code>sops-nix</code> and rendered to an env file at runtime</li>
+                  <li>nginx uses the issued cert on <code>dawnstar</code></li>
+                </ul>
+
+                <h3 style="margin-top: 14px">What the VPS does</h3>
+                <ul>
+                  <li>Nothing ACME-specific</li>
+                  <li>Just forwards inbound TCP <code>:443</code> over WireGuard</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="DNS">
+          <div class="content">
+            <div>
+              <h2>Cloudflare DNS records you change</h2>
+              <div class="subtitle">To expose a hostname, point it at the VPS public IP.</div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <h3>Records</h3>
+                <ul>
+                  <li><code>A</code>: <code>home-assistant.mundus.in</code> → <code>&lt;VPS IPv4&gt;</code></li>
+                  <li><code>AAAA</code> (optional): <code>home-assistant.mundus.in</code> → <code>&lt;VPS IPv6&gt;</code></li>
+                  <li>Repeat per hostname you want public</li>
+                </ul>
+              </div>
+
+              <div class="card">
+                <h3>Cloudflare “Proxy” toggle</h3>
+                <ul>
+                  <li><span class="badge ok">DNS-only</span> clients connect directly to your VPS IP</li>
+                  <li><span class="badge warn">Proxied</span> Cloudflare connects to your VPS; set SSL/TLS to <code>Full (strict)</code></li>
+                </ul>
+                <div class="subtitle" style="margin-top: 10px">
+                  Either way, the hostname must resolve to the VPS for users to reach you.
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Why the A record points to VPS (not dawnstar)</h3>
+              <ul>
+                <li>Only VPS has a stable public IP and open ports <code>80/443</code>.</li>
+                <li><code>dawnstar</code> stays behind NAT; only WireGuard is needed for ingress.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="Renewals">
+          <div class="content">
+            <div>
+              <h2>Renewals & operational notes</h2>
+              <div class="subtitle">Once set up, renewals are boring (that’s good).</div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <h3>Renewal</h3>
+                <ul>
+                  <li>systemd timer renews before expiry</li>
+                  <li>DNS-01 repeats: temporary TXT record, then cleanup</li>
+                  <li>nginx reloads if needed</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>Dependencies</h3>
+                <ul>
+                  <li>Cloudflare API token must stay valid</li>
+                  <li>Outbound HTTPS from <code>dawnstar</code> to Let’s Encrypt</li>
+                  <li>DNS must be resolvable globally (authoritative at Cloudflare)</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Failure modes</h3>
+              <ul>
+                <li><span class="badge bad">Token revoked</span> → renewals fail</li>
+                <li><span class="badge bad">Wrong Cloudflare zone permissions</span> → can’t set TXT records</li>
+                <li><span class="badge bad">DNS points elsewhere</span> → users can’t reach service (even if cert exists)</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="Checklist">
+          <div class="content">
+            <div>
+              <h2>Quick checklist</h2>
+              <div class="subtitle">If you want it to work reliably, confirm these.</div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <h3>On Cloudflare</h3>
+                <ul>
+                  <li>A/AAAA records point to VPS</li>
+                  <li>API token has permissions to edit DNS for the zone</li>
+                  <li>If proxied: SSL/TLS mode set to <code>Full (strict)</code></li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>On VPS</h3>
+                <ul>
+                  <li>Ports <code>80/443</code> allowed by edge firewall</li>
+                  <li>WireGuard tunnel is up to <code>10.80.0.2</code></li>
+                  <li>TCP forwarding active (nginx <code>stream</code>)</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>On dawnstar</h3>
+                <ul>
+                  <li><code>security.acme</code> is enabled for vhosts</li>
+                  <li>Cloudflare credentials env file exists (via sops template)</li>
+                  <li>nginx vhost proxies to your service</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>End-to-end test</h3>
+                <ul>
+                  <li><code>curl -I https://&lt;hostname&gt;</code> from outside your LAN</li>
+                  <li>Confirm certificate is for your hostname</li>
+                  <li>Confirm response headers match the expected app/proxy</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <div class="progress">
+          <span id="counter">1 / 1</span>
+          <span class="bar" aria-hidden="true"><i id="bar"></i></span>
+          <span id="title" class="hint">Title</span>
+        </div>
+        <div class="hint mono" id="hash">#1</div>
+      </footer>
+    </div>
+
+    <script>
+      (() => {
+        const slides = Array.from(document.querySelectorAll(".slide"));
+        const counter = document.getElementById("counter");
+        const bar = document.getElementById("bar");
+        const title = document.getElementById("title");
+        const hash = document.getElementById("hash");
+
+        const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+        const parseIndex = () => {
+          const m = window.location.hash.match(/^#(\d+)$/);
+          if (!m) return 0;
+          return clamp(parseInt(m[1], 10) - 1, 0, slides.length - 1);
+        };
+
+        const setIndex = (idx) => {
+          idx = clamp(idx, 0, slides.length - 1);
+          slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+          window.location.hash = `#${idx + 1}`;
+          counter.textContent = `${idx + 1} / ${slides.length}`;
+          bar.style.width = `${Math.round(((idx + 1) / slides.length) * 100)}%`;
+          title.textContent = slides[idx].dataset.title || "";
+          hash.textContent = window.location.hash || "#1";
+        };
+
+        const next = () => setIndex(parseIndex() + 1);
+        const prev = () => setIndex(parseIndex() - 1);
+        const first = () => setIndex(0);
+        const last = () => setIndex(slides.length - 1);
+
+        window.addEventListener("hashchange", () => setIndex(parseIndex()));
+        window.addEventListener("keydown", (e) => {
+          if (e.altKey || e.ctrlKey || e.metaKey) return;
+          if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+            e.preventDefault();
+            next();
+          } else if (e.key === "ArrowLeft" || e.key === "Backspace" || e.key === "PageUp") {
+            e.preventDefault();
+            prev();
+          } else if (e.key === "Home") {
+            e.preventDefault();
+            first();
+          } else if (e.key === "End") {
+            e.preventDefault();
+            last();
+          }
+        });
+
+        // Initialize
+        setIndex(parseIndex());
+      })();
+    </script>
+  </body>
+</html>

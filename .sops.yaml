@@ -1,0 +1,41 @@
+# SOPS configuration for this flake.
+#
+# This is intentionally similar to /home/tanmay/nix-config/.sops.yaml so the
+# same age recipients can manage secrets across repos.
+
+keys:
+  - &master_key age1fsj64m43lpl3usvgvy3ruh6xuzfwc508ftuqtf048wn7ea8nnqpqffmzql # Admin key
+  - &trusted_host_key age1p8cra5qc7m0swhc93r08ug08v3zxpkyyt6x6slg3jzlf4lkd3ufqf4tc7l
+  - &untrusted_host_key age17kntujv2carlncug4ct408nxg2cf7t9qa0rfkkvyp4ytfjk84qwqlzxnuc
+  # dawnstar /etc/ssh/ssh_host_ed25519_key (printed by sops-install-secrets)
+  - &dawnstar_host_ssh_key age1r9r0hrepqjd8ehpe6qmnklt3haxqn0p4sg648cn7fx3844lc65tsyl0qjm
+  # vps /etc/ssh/ssh_host_ed25519_key (ssh-to-age -i /etc/ssh/ssh_host_ed25519_key.pub)
+  - &vps_host_ssh_key age19kmsylcxqj62j5283fsyf29c7fncptkdfze5frjzc55fh3rl5deq6z6le4
+  - &yubi_key 637A151940CC70D866DF1B3F15EE62E8D21043C2
+
+creation_rules:
+  - path_regex: secrets/trusted/.*\.ya?ml$
+    key_groups:
+      - age:
+          - *master_key
+          - *trusted_host_key
+          - *dawnstar_host_ssh_key
+          - *vps_host_ssh_key
+        pgp:
+          - *yubi_key
+
+  - path_regex: secrets/untrusted/.*\.ya?ml$
+    key_groups:
+      - age:
+          - *master_key
+          - *untrusted_host_key
+          - *dawnstar_host_ssh_key
+          - *vps_host_ssh_key
+        pgp:
+          - *yubi_key
+
+age:
+  key_files:
+    - ~/.config/sops/age/master.txt
+    - ~/.config/sops/age/trusted_host.txt
+    - ~/.config/sops/age/untrusted_host.txt

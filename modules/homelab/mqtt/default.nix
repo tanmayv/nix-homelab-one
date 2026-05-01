@@ -1,0 +1,60 @@
+{
+  config,
+  lib,
+  ...
+}: let
+  cfg = config.homelab.mqtt;
+  router = config.homelab.router;
+  lanIp = lib.head (lib.splitString "/" router.lanAddress);
+  bindIp =
+    if config.homelab.netns.enable or false
+    then config.homelab.netns.ip
+    else lanIp;
+in {
+  options.homelab.mqtt = {
+    enable = lib.mkEnableOption "Mosquitto MQTT broker for homelab devices (e.g. Tasmota)";
+
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 1883;
+      description = "TCP port for the MQTT broker.";
+    };
+
+    bindToLan = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Bind the listener to the LAN IP (from homelab.router.lanAddress) instead of 0.0.0.0.";
+    };
+
+    allowAnonymous = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Allow unauthenticated connections.
+
+        Prefer disabling this and configuring users/passwords via services.mosquitto.listeners.*.users
+        (managed via secrets), but anonymous + LAN-only can be a reasonable starting point.
+      '';
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    services.mosquitto = {
+      enable = true;
+      listeners = [
+        {
+          port = cfg.port;
+          address =
+            if cfg.bindToLan
+            then bindIp
+            else null;
+          omitPasswordAuth = cfg.allowAnonymous;
+          acl = lib.mkIf cfg.allowAnonymous ["topic readwrite #"];
+          settings.allow_anonymous = cfg.allowAnonymous;
+        }
+      ];
+    };
+
+    homelab.firewall.extraLanTcpPorts = lib.mkIf config.homelab.firewall.enable (lib.mkAfter [cfg.port]);
+  };
+}

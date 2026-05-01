@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Zigbee Occupancy</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    main { width: min(980px, 100%); }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: clamp(28px, 5vw, 48px);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 20px;
+      background: #111827;
+      box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);
+    }
+
+    .name {
+      margin: 0 0 12px;
+      font-size: 20px;
+      color: #cbd5e1;
+    }
+
+    .occupancy {
+      margin: 0;
+      font-size: clamp(42px, 9vw, 72px);
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .occupied { color: #fb7185; }
+    .clear { color: #34d399; }
+    .unknown { color: #fbbf24; }
+
+    dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px 14px;
+      margin: 18px 0 0;
+      color: #94a3b8;
+    }
+
+    dt { font-weight: 700; }
+    dd { margin: 0; overflow-wrap: anywhere; }
+
+    h3 {
+      margin: 18px 0 8px;
+      color: #cbd5e1;
+      font-size: 16px;
+    }
+
+    .events {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 8px;
+    }
+
+    .event {
+      padding: 10px;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      background: #0b1220;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+
+    .event strong { color: #e5e7eb; }
+    .event code { color: #bfdbfe; }
+
+    .footer {
+      margin-top: 16px;
+      color: #64748b;
+      font-size: 14px;
+    }
+
+    .error {
+      margin-top: 16px;
+      color: #fca5a5;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Zigbee Occupancy</h1>
+    <section id="devices" class="grid"></section>
+    <div id="footer" class="footer">State is driven by MQTT events from <code>10.27.0.2:1883</code>; page refreshes local state every 1 second.</div>
+    <div id="error" class="error"></div>
+  </main>
+
+  <script>
+    const DEVICES = ["PresenceSensorOffice", "Presence_Sensor"];
+    const container = document.getElementById("devices");
+    const errorBox = document.getElementById("error");
+    const footer = document.getElementById("footer");
+
+    function decodeOccupancy(device) {
+      if (device?.Occupancy !== undefined) return Number(device.Occupancy) === 1;
+      if (device?.ZoneStatus !== undefined) return (Number(device.ZoneStatus) & 1) === 1;
+      return null;
+    }
+
+    function fmtAge(ts, now) {
+      if (!ts) return "never";
+      const seconds = Math.max(0, Math.round(now - ts));
+      if (seconds < 60) return `${seconds}s ago`;
+      const minutes = Math.floor(seconds / 60);
+      const rem = seconds % 60;
+      return `${minutes}m ${rem}s ago`;
+    }
+
+    function fmtEvent(event, now) {
+      const occupied = decodeOccupancy(event.raw || event);
+      const status = occupied === null ? "unknown" : occupied ? "occupied" : "clear";
+      const cls = occupied === null ? "unknown" : occupied ? "occupied" : "clear";
+      return `
+        <li class="event">
+          <strong class="${cls}">${status}</strong>
+          · ${fmtAge(event.at, now)}
+          · ${new Date(event.at * 1000).toLocaleTimeString()}
+          · <code>${event.source}</code><br />
+          Occ=${event.Occupancy ?? "n/a"}, Zone=${event.ZoneStatus ?? "n/a"}, LQI=${event.LinkQuality ?? "n/a"}
+        </li>
+      `;
+    }
+
+    function fmtChange(change, now) {
+      const to = change.to === null || change.to === undefined ? "unknown" : change.to ? "occupied" : "clear";
+      const from = change.from === null || change.from === undefined ? "unknown" : change.from ? "occupied" : "clear";
+      const cls = change.to === null || change.to === undefined ? "unknown" : change.to ? "occupied" : "clear";
+      return `
+        <li class="event">
+          <strong class="${cls}">${from} → ${to}</strong>
+          · ${fmtAge(change.at, now)}
+          · ${new Date(change.at * 1000).toLocaleString()}
+          · <code>${change.source}</code><br />
+          Occ=${change.Occupancy ?? "n/a"}, Zone=${change.ZoneStatus ?? "n/a"}, LQI=${change.LinkQuality ?? "n/a"}
+        </li>
+      `;
+    }
+
+    function renderDevice(name, device, now) {
+      const occupied = decodeOccupancy(device);
+      const statusText = occupied === null ? "UNKNOWN" : occupied ? "OCCUPIED" : "CLEAR";
+      const statusClass = occupied === null ? "unknown" : occupied ? "occupied" : "clear";
+      const rawOccupancy = device?.Occupancy ?? "not reported";
+      const derivedOccupancy = occupied === null ? "unknown" : occupied ? "1 / occupied" : "0 / clear";
+      const events = device?._events || [];
+      const changes = device?._occupancyChanges || [];
+
+      return `
+        <article class="card">
+          <h2 class="name">${name}</h2>
+          <p class="occupancy ${statusClass}">${statusText}</p>
+          <dl>
+            <dt>Occupancy</dt><dd>${derivedOccupancy}</dd>
+            <dt>Raw Occupancy</dt><dd>${rawOccupancy}</dd>
+            <dt>ZoneStatus</dt><dd>${device?.ZoneStatus ?? "not reported"}</dd>
+            <dt>Reachable</dt><dd>${device?.Reachable ?? "unknown"}</dd>
+            <dt>LinkQuality</dt><dd>${device?.LinkQuality ?? "unknown"}</dd>
+            <dt>LastSeen</dt><dd>${device?.LastSeen ?? "unknown"} sec</dd>
+            <dt>Updated</dt><dd>${fmtAge(device?._updatedAt, now)}</dd>
+            <dt>Source</dt><dd>${device?._source ?? "none"}</dd>
+            <dt>Device</dt><dd>${device?.Device ?? "unknown"}</dd>
+          </dl>
+          <h3>Last 5 occupancy changes</h3>
+          <ul class="events">
+            ${changes.length ? changes.map(change => fmtChange(change, now)).join("") : '<li class="event">No occupancy changes yet</li>'}
+          </ul>
+          <h3>Last 5 events</h3>
+          <ul class="events">
+            ${events.length ? events.map(event => fmtEvent(event, now)).join("") : '<li class="event">No events yet</li>'}
+          </ul>
+        </article>
+      `;
+    }
+
+    async function refresh() {
+      try {
+        const response = await fetch("/state", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const now = data.now || Date.now() / 1000;
+
+        container.innerHTML = DEVICES.map(name => renderDevice(name, data.devices?.[name] || { Name: name }, now)).join("");
+        footer.innerHTML = `MQTT: <strong>${data.mqtt?.connected ? "connected" : "disconnected"}</strong>` +
+          ` · last topic: <code>${data.mqtt?.lastTopic ?? "none"}</code>` +
+          ` · last MQTT message: ${fmtAge(data.mqtt?.lastMessageAt, now)}`;
+        errorBox.textContent = data.mqtt?.error ? `MQTT error: ${data.mqtt.error}` : "";
+      } catch (err) {
+        errorBox.textContent = `Fetch error: ${err.message}`;
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 1000);
+  </script>
+</body>
+</html>
