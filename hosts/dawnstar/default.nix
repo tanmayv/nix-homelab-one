@@ -33,6 +33,27 @@
     ${pkgs.curl}/bin/curl -fsS --get --data-urlencode 'cmnd=ZbSend {"Device":"HueBulbGarden","Endpoint":11,"Send":{"Dimmer":254}}' 'http://tasmota.mundus.in/cm' >/dev/null
     ${pkgs.curl}/bin/curl -fsS --get --data-urlencode 'cmnd=ZbSend {"Device":"HueBulbGarden","Endpoint":11,"Send":{"CT":366}}' 'http://tasmota.mundus.in/cm' >/dev/null
   '';
+  heosPlayMeteoraScript = pkgs.writeShellScript "heos-play-meteora" ''
+    set -euo pipefail
+    ${pkgs.python3}/bin/python - <<'PY'
+    import socket
+
+    player_ip = '192.168.0.53'
+    player_port = 1255
+    player_id = -675947955
+    source_id = -1862524749
+    container_id = '64$7$4'
+    add_criteria = 4  # replace and play
+
+    command = f'heos://browse/add_to_queue?pid={player_id}&sid={source_id}&cid={container_id}&aid={add_criteria}\r\n'
+    with socket.create_connection((player_ip, player_port), timeout=5) as sock:
+        sock.settimeout(5)
+        sock.sendall(command.encode())
+        response = sock.recv(65535).decode(errors='replace')
+    if 'result": "success"' not in response:
+        raise SystemExit(f'HEOS command failed: {response}')
+    PY
+  '';
   haStatusServer = pkgs.writeText "ha-status-server.py" ''
     import datetime
     import http.server
@@ -45,31 +66,40 @@
     HASS_URL = "http://10.27.0.2:8123"
     TOKEN_FILE = "/run/secrets/home_assistant_long_lived_token"
     ENTITIES = {
-        "living_room_tapo_motion": "binary_sensor.tapo_motion_sensor_2",
+        "living_room_tapo_motion": "binary_sensor.tapo_t100_2_occupancy",
         "living_room_motion_light_a": "binary_sensor.motion_light_a_motion",
         "living_room_light": "switch.livingroomzbmini",
-        "kitchen_motion": "binary_sensor.tapo_motion_sensor_3",
+        "kitchen_motion": "binary_sensor.tapo_t100_3_occupancy",
         "kitchen_bulb": "switch.kitchen_bulb",
         "kitchen_tubelight": "switch.kitchen_tubelight",
-        "garden_motion": "binary_sensor.tapo_motion_sensor_4",
+        "garden_motion": "binary_sensor.tapo_t100_4_occupancy",
         "garden_light": "switch.gardenzbmini",
+        "office_motion": "binary_sensor.office_motion",
+        "office_tubelight": "switch.office_tubelight",
+        "office_bulbs": "switch.office_bulbs",
+        "office_fan": "switch.office_fan",
         "door_sensor": "binary_sensor.door_sensor",
     }
     ROOMS = {
         "living_room": {
             "motions": ["living_room_tapo_motion", "living_room_motion_light_a"],
             "lights": ["living_room_light"],
-            "off_delay_seconds": 900,
+            "off_delay_seconds": 1800,
         },
         "kitchen": {
             "motions": ["kitchen_motion"],
             "lights": ["kitchen_bulb", "kitchen_tubelight"],
-            "off_delay_seconds": 180,
+            "off_delay_seconds": 300,
         },
         "garden": {
             "motions": ["garden_motion"],
             "lights": ["garden_light"],
             "off_delay_seconds": 60,
+        },
+        "office": {
+            "motions": ["office_motion"],
+            "lights": ["office_tubelight", "office_bulbs", "office_fan"],
+            "off_delay_seconds": 1800,
         },
     }
     POLL_SECONDS = 5
@@ -83,6 +113,10 @@
         "kitchen_tubelight": "Kitchen tubelight",
         "garden_motion": "Garden motion",
         "garden_light": "Garden switch",
+        "office_motion": "Office motion",
+        "office_tubelight": "Office tubelight",
+        "office_bulbs": "Office bulbs",
+        "office_fan": "Office fan",
         "door_sensor": "Door sensor",
     }
     STATE = {"updated_at": None, "entities": {}, "history": {}, "error": None}
@@ -93,7 +127,7 @@
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Living Room Status</title>
+      <title>Home Status</title>
       <style>
         :root { color-scheme: dark; font-family: system-ui, sans-serif; }
         body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0f172a; color: #e2e8f0; }
@@ -116,7 +150,7 @@
     </head>
     <body>
       <main>
-        <h1>Living Room</h1>
+        <h1>Home Status</h1>
         <div class="grid">
           <section class="card"><div class="label">Living room Tapo motion</div><div id="living_room_tapo_motion" class="state unknown">…</div></section>
           <section class="card"><div class="label">Living room Motion Light A</div><div id="living_room_motion_light_a" class="state unknown">…</div></section>
@@ -129,6 +163,11 @@
           <section class="card"><div class="label">Garden motion</div><div id="garden_motion" class="state unknown">…</div></section>
           <section class="card"><div class="label">Garden switch</div><div id="garden_light" class="state unknown">…</div></section>
           <section class="card"><div class="label">Garden turn-off</div><div id="garden_turn_off" class="state unknown">…</div></section>
+          <section class="card"><div class="label">Office motion</div><div id="office_motion" class="state unknown">…</div></section>
+          <section class="card"><div class="label">Office tubelight</div><div id="office_tubelight" class="state unknown">…</div></section>
+          <section class="card"><div class="label">Office bulbs</div><div id="office_bulbs" class="state unknown">…</div></section>
+          <section class="card"><div class="label">Office fan</div><div id="office_fan" class="state unknown">…</div></section>
+          <section class="card"><div class="label">Office turn-off</div><div id="office_turn_off" class="state unknown">…</div></section>
           <section class="card"><div class="label">Door sensor</div><div id="door_sensor" class="state unknown">…</div></section>
         </div>
         <section class="card history">
@@ -142,6 +181,7 @@
           living_room: { at: null, fallback: '…' },
           kitchen: { at: null, fallback: '…' },
           garden: { at: null, fallback: '…' },
+          office: { at: null, fallback: '…' },
         };
 
         function cls(state) { return state === 'on' ? 'state on' : state === 'off' ? 'state off' : 'state unknown'; }
@@ -338,6 +378,7 @@ in {
   imports = [
     ./users.nix
     ./home-manager.nix
+    ../shared/services.nix
   ];
 
   networking.hostName = "dawnstar";
@@ -480,18 +521,7 @@ in {
         }
       ];
     };
-    dns = {
-      enable = true;
-      aRecords = [
-        {
-          name = "home-assistant.mundus.in";
-          # Point at the router's upstream IP so both 10.27.0.0/24 and
-          # 192.168.0.0/24 clients can reach the reverse proxy without needing
-          # a static route to the LAN subnet.
-          address = upstreamIp;
-        }
-      ];
-    };
+    dns.enable = true;
   };
 
   homelab.firewall.enable = true;
@@ -526,6 +556,23 @@ in {
   # Enable gpg-agent + pcscd so sops/gpg can use YubiKey-backed keys.
   homelab.gpgAgent.enable = true;
 
+  homelab.deployd = {
+    enable = true;
+    allowedFlakePaths = [
+      "/etc/nixos"
+      configRepoPath
+    ];
+    healthProfiles = [
+      "base"
+      "router"
+      "ingress"
+      "vpn"
+      "services"
+    ];
+    verifyAttempts = 12;
+    verifyPollIntervalSeconds = 10;
+  };
+
   homelab.neovim = {
     enable = true;
   };
@@ -543,6 +590,9 @@ in {
       media = {
         remote = "10.27.0.10:/Volume3/media";
         mountPoint = "/mnt/nas/media";
+        # Keep the music library mounted once first accessed so MiniDLNA does
+        # not get torn down by the NAS automount idle timeout.
+        options = ["x-systemd.idle-timeout=0"];
       };
     };
   };
@@ -564,6 +614,9 @@ in {
   systemd.services.minidlna = lib.mkIf config.services.minidlna.enable {
     wants = ["mnt-nas-media.mount"];
     after = ["mnt-nas-media.mount"];
+    bindsTo = ["mnt-nas-media.mount"];
+    partOf = ["mnt-nas-media.mount"];
+    wantedBy = ["mnt-nas-media.mount"];
     unitConfig.RequiresMountsFor = "/mnt/nas/media";
     serviceConfig.SupplementaryGroups = ["media_users"];
   };
@@ -636,69 +689,21 @@ in {
     publishDns.address = upstreamIp;
   };
 
-  # Single source of truth for services: vhosts + DNS + exposure.
-  homelab.services = {
-    enable = true;
-    services."home-assistant.mundus.in" = {
-      exposure = "vpn";
-      upstream = "http://10.27.0.2:8123";
-      websockets = true;
-    };
-    services."dashboard.mundus.in" = {
-      exposure = "vpn";
-      upstream = "http://${lanIp}:8088";
-      websockets = false;
-      extraNginxConfig = ''
-        allow ${config.homelab.router.lanCidr};
-        allow ${config.homelab.router.upstreamCidr};
-        allow ${config.homelab.firewall.vpnCidr};
-        deny all;
-      '';
-    };
-    services."nas.mundus.in" = {
-      exposure = "vpn";
-      upstream = "http://10.27.0.10:8181";
-      websockets = true;
-      extraNginxConfig = ''
-        allow ${config.homelab.router.lanCidr};
-        allow ${config.homelab.router.upstreamCidr};
-        allow ${config.homelab.firewall.vpnCidr};
-        deny all;
-      '';
-    };
-    services."ha-status.mundus.in" = {
-      exposure = "public";
-      upstream = "http://127.0.0.1:8091";
-      websockets = false;
-    };
-    services."term.mundus.in" = {
-      exposure = "vpn";
-      upstream = "http://127.0.0.1:7681";
-      websockets = true;
-      extraNginxConfig = ''
-        allow ${config.homelab.router.lanCidr};
-        allow ${config.homelab.router.upstreamCidr};
-        allow ${config.homelab.firewall.vpnCidr};
-        deny all;
-      '';
-    };
-    services."test.mundus.in" = {
-      exposure = "public";
-      upstream = "http://127.0.0.1:18080";
-      websockets = false;
-    };
-  };
+  # Shared service catalog lives in `hosts/shared/services.nix`.
 
   services.ttyd = {
     enable = true;
+    user = "tanmay";
     writeable = true;
     port = 7681;
     clientOptions.fontSize = "28";
-    # Show the normal Unix login prompt, then launch tmux as the authenticated
-    # user via FAKE_SHELL below.
-    entrypoint = [ "${pkgs.shadow}/bin/login" ];
+    entrypoint = ["${pkgs.tmux}/bin/tmux" "new-session" "-A" "-s" "main"];
   };
 
+  systemd.services.ttyd.serviceConfig = {
+    Restart = "always";
+    RestartSec = "5s";
+  };
 
   # LAN DNS publishing backing `homelab.services`.
   # Public Cloudflare DNS is handled on the VPS via `services.cloudflare-ddns`,
@@ -769,6 +774,11 @@ in {
                   condition = "trigger";
                   id = "motion_on";
                 }
+                {
+                  condition = "state";
+                  entity_id = "input_boolean.sleep_mode";
+                  state = "off";
+                }
               ];
               sequence = [
                 {
@@ -795,33 +805,63 @@ in {
     (motionLightAutomation {
       id = "living_room_motion_lights";
       alias = "Living room motion lights";
-      description = "Turn on LivingRoomZBMini when either living room motion sensor detects motion, then turn it off after 15 minutes without motion.";
+      description = "Turn on LivingRoomZBMini when either living room motion sensor detects motion, then turn it off after 30 minutes without motion.";
       motionEntities = [
-        "binary_sensor.tapo_motion_sensor_2"
+        "binary_sensor.tapo_t100_2_occupancy"
         "binary_sensor.motion_light_a_motion"
       ];
       lightEntities = ["switch.livingroomzbmini"];
-      offMinutes = 15;
+      offMinutes = 30;
     })
     (motionLightAutomation {
       id = "kitchen_motion_lights";
       alias = "Kitchen motion lights";
-      description = "Turn on kitchen bulb and tubelight on Tapo motion, then turn them off after 3 minutes without motion.";
-      motionEntities = ["binary_sensor.tapo_motion_sensor_3"];
+      description = "Turn on kitchen bulb and tubelight on Tapo motion, then turn them off after 5 minutes without motion.";
+      motionEntities = ["binary_sensor.tapo_t100_3_occupancy"];
       lightEntities = [
         "switch.kitchen_bulb"
         "switch.kitchen_tubelight"
       ];
-      offMinutes = 3;
+      offMinutes = 5;
     })
     (motionLightAutomation {
       id = "garden_motion_lights";
       alias = "Garden motion lights";
       description = "Turn on GardenZBMini on Tapo motion sensor 4, then turn it off after 1 minute without motion.";
-      motionEntities = ["binary_sensor.tapo_motion_sensor_4"];
+      motionEntities = ["binary_sensor.tapo_t100_4_occupancy"];
       lightEntities = ["switch.gardenzbmini"];
       offMinutes = 1;
     })
+    (motionLightAutomation {
+      id = "office_motion_lights";
+      alias = "Office motion lights";
+      description = "Turn on office tubelight, bulbs, and fan on office motion, then turn them off after 30 minutes without motion.";
+      motionEntities = ["binary_sensor.office_motion"];
+      lightEntities = [
+        "switch.office_tubelight"
+        "switch.office_bulbs"
+        "switch.office_fan"
+      ];
+      offMinutes = 30;
+    })
+    {
+      id = "disable_sleep_mode_morning";
+      alias = "Disable sleep mode every morning";
+      description = "Turn off sleep mode helper every day at 8 AM.";
+      mode = "single";
+      trigger = [
+        {
+          platform = "time";
+          at = "08:00:00";
+        }
+      ];
+      action = [
+        {
+          service = "input_boolean.turn_off";
+          target.entity_id = ["input_boolean.sleep_mode"];
+        }
+      ];
+    }
     {
       id = "door_hue_bulb_color";
       alias = "Door Hue bulb color";
@@ -894,10 +934,27 @@ in {
         }
       ];
     }
+    {
+      id = "play_meteora_on_nfc_scan";
+      alias = "Play Meteora on NFC scan";
+      description = "When the Meteora NFC tag is scanned, power on the Denon and play Linkin Park - Meteora from Dawnstar Music.";
+      mode = "single";
+      trigger = [
+        {
+          platform = "tag";
+          tag_id = "742387cf-b72a-4bab-a727-51661871babc";
+        }
+      ];
+      action = [
+        {
+          service = "shell_command.heos_play_meteora";
+        }
+      ];
+    }
   ];
 
   systemd.services.ha-status-page = {
-    description = "Small Home Assistant status page for living room entities";
+    description = "Small Home Assistant status page for key room entities";
     wantedBy = ["multi-user.target"];
     after = ["network-online.target" "home-assistant.service"];
     wants = ["network-online.target"];
@@ -927,6 +984,11 @@ in {
   # Zigbee switches paired to the Tasmota Zigbee Bridge Pro at tasmota.mundus.in.
   # The MQTT broker connection itself is configured in Home Assistant's MQTT
   # config entry (broker: 10.27.0.2, port: 1883); these are only the entities.
+  services.home-assistant.config.input_boolean.sleep_mode = {
+    name = "Sleep Mode";
+    icon = "mdi:power-sleep";
+  };
+
   services.home-assistant.config.mqtt = let
     tasmotaSwitch = {
       zigbeeName,
@@ -970,22 +1032,12 @@ in {
       name = displayName;
       unique_id = uniqueId;
       command_topic = "cmnd/sonoff_bridge/ZbSend";
-      state_topic = "tele/sonoff_bridge/SENSOR";
       availability_topic = "tele/sonoff_bridge/LWT";
       payload_available = "Online";
       payload_not_available = "Offline";
       payload_on = ''{"Device":"${zigbeeName}","Endpoint":${toString endpoint},"Send":{"Power":"ON"}}'';
       payload_off = ''{"Device":"${zigbeeName}","Endpoint":${toString endpoint},"Send":{"Power":"OFF"}}'';
-      state_value_template = ''
-        {% set dev = value_json.ZbReceived.get('${zigbeeName}') if value_json.ZbReceived is defined else none %}
-        {% if dev is not none and dev.Endpoint | int == ${toString endpoint} and dev.Power is defined %}
-          {{ 'ON' if dev.Power | int == 1 else 'OFF' }}
-        {% elif value_json.ZbStatus3 is defined and value_json.ZbStatus3[0].Name == '${zigbeeName}' %}
-          {{ 'ON' if value_json.ZbStatus3[0].Power | int == 1 else 'OFF' }}
-        {% else %}
-          {{ states('light.${uniqueId}') | upper }}
-        {% endif %}
-      '';
+      optimistic = true;
     };
 
     tasmotaNumericSensor = {
@@ -1103,6 +1155,29 @@ in {
         statePowerKey = "Power";
         statusPowerKey = "Power2";
       })
+      (tasmotaSwitch {
+        zigbeeName = "Office";
+        displayName = "Office Tubelight";
+        uniqueId = "office_tubelight";
+        endpoint = 1;
+        statePowerKey = "Power";
+      })
+      (tasmotaSwitch {
+        zigbeeName = "Office";
+        displayName = "Office Bulbs";
+        uniqueId = "office_bulbs";
+        endpoint = 2;
+        statePowerKey = "Power";
+        statusPowerKey = "Power2";
+      })
+      (tasmotaSwitch {
+        zigbeeName = "Office";
+        displayName = "Office Fan";
+        uniqueId = "office_fan";
+        endpoint = 3;
+        statePowerKey = "Power";
+        statusPowerKey = "Power3";
+      })
     ];
 
     light = [
@@ -1131,9 +1206,9 @@ in {
         deviceClass = "motion";
       })
       (tasmotaOccupancySensor {
-        zigbeeName = "Motion_Light_B";
-        displayName = "Motion Light B Motion";
-        uniqueId = "motion_light_b_motion";
+        zigbeeName = "Office_Motion";
+        displayName = "Office Motion";
+        uniqueId = "office_motion";
         deviceClass = "motion";
       })
       (tasmotaOccupancySensor {
@@ -1179,9 +1254,9 @@ in {
         unit = "lx";
       })
       (tasmotaNumericSensor {
-        zigbeeName = "Motion_Light_B";
-        displayName = "Motion Light B Illuminance";
-        uniqueId = "motion_light_b_illuminance";
+        zigbeeName = "Office_Motion";
+        displayName = "Office Motion Illuminance";
+        uniqueId = "office_motion_illuminance";
         key = "Illuminance";
         deviceClass = "illuminance";
         unit = "lx";
@@ -1191,13 +1266,16 @@ in {
 
   services.home-assistant.extraComponents = [
     "command_line"
+    "heos"
     "matter"
     "shell_command"
   ];
+  services.home-assistant.config.heos.hosts = ["192.168.0.53"];
   services.home-assistant.config.shell_command.hue_bulb_1_red = toString hueBulb1RedScript;
   services.home-assistant.config.shell_command.hue_bulb_1_warm_white = toString hueBulb1WarmWhiteScript;
   services.home-assistant.config.shell_command.hue_bulb_garden_red = toString hueBulbGardenRedScript;
   services.home-assistant.config.shell_command.hue_bulb_garden_warm_white = toString hueBulbGardenWarmWhiteScript;
+  services.home-assistant.config.shell_command.heos_play_meteora = toString heosPlayMeteoraScript;
   services.home-assistant.config.command_line = let
     climateStatusCommand = "${pkgs.curl}/bin/curl -fsS --max-time 8 'http://tasmota.mundus.in/cm?cmnd=ZbStatus3%200x755D'";
   in [

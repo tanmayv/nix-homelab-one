@@ -115,75 +115,102 @@ in {
         description = "Enable Home Assistant's Tasmota integration/discovery over MQTT.";
       };
     };
-  };
 
-  config = lib.mkIf cfg.enable {
-    environment.systemPackages = [
-      (haApiScript "ha-entities" ''
-        ${authHeader}
-        curl -fsS \
-          -H "Authorization: Bearer $HASS_TOKEN" \
-          -H "Content-Type: application/json" \
-          "$HASS_SERVER/api/states" \
-          | jq -r '.[] | [.entity_id, .state] | @tsv'
-      '')
-      (haApiScript "ha-state" ''
-        ${authHeader}
-        if [ "$#" -ne 1 ]; then
-          echo "Usage: ha-state <entity_id>" >&2
-          exit 2
-        fi
-        curl -fsS \
-          -H "Authorization: Bearer $HASS_TOKEN" \
-          -H "Content-Type: application/json" \
-          "$HASS_SERVER/api/states/$1" \
-          | jq .
-      '')
-      (haApiScript "ha-call" ''
-        ${authHeader}
-        if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-          echo "Usage: ha-call <domain.service> [json-payload]" >&2
-          echo "Example: ha-call switch.turn_on '{\"entity_id\":\"switch.kitchen_bulb\"}'" >&2
-          exit 2
-        fi
-        domain="''${1%%.*}"
-        service="''${1#*.}"
-        if [ "$domain" = "$service" ]; then
-          echo "Service must be in domain.service form, e.g. switch.turn_on" >&2
-          exit 2
-        fi
-        payload="''${2:-{}}"
-        curl -fsS -X POST \
-          -H "Authorization: Bearer $HASS_TOKEN" \
-          -H "Content-Type: application/json" \
-          -d "$payload" \
-          "$HASS_SERVER/api/services/$domain/$service" \
-          | jq .
-      '')
-    ];
+    publish = {
+      enable = lib.mkEnableOption "publish Home Assistant through homelab.services";
 
-    services.home-assistant = {
-      enable = true;
-      openFirewall = false;
-      extraComponents =
-        ["default_config" "mobile_app" "met" "esphome" "google_translate"]
-        ++ lib.optionals cfg.mqtt.enable (["mqtt"] ++ lib.optional cfg.mqtt.tasmotaDiscovery "tasmota");
-      extraPackages = lib.mkIf cfg.usePostgres (ps: with ps; [psycopg2]);
-      config = {
-        http = {
-          server_host = "0.0.0.0";
-          server_port = cfg.port;
-          use_x_forwarded_for = cfg.useXForwardedFor;
-          trusted_proxies = lib.mkIf (cfg.useXForwardedFor && cfg.trustedProxies != []) cfg.trustedProxies;
-        };
-        # Required by the Home Assistant Companion app.
-        # Installing the component via extraComponents is not enough; HA also
-        # needs the integration enabled in configuration.yaml.
-        mobile_app = {};
-        recorder = lib.mkIf cfg.usePostgres {
-          db_url = "postgresql://${cfg.postgresUser}@/${cfg.postgresDb}";
-        };
+      host = lib.mkOption {
+        type = lib.types.str;
+        default = "home-assistant.${router.domain}";
+        description = "Hostname to register in homelab.services.";
+      };
+
+      access = lib.mkOption {
+        type = lib.types.enum ["lan" "lan+vpn" "public"];
+        default = "lan+vpn";
+        description = "Access policy for the published Home Assistant service.";
       };
     };
   };
+
+  config = lib.mkMerge [
+    (lib.mkIf cfg.publish.enable {
+      homelab.services.enable = lib.mkDefault true;
+      homelab.services.services.${cfg.publish.host} = {
+        access = cfg.publish.access;
+        upstream = apiUrlDefault;
+        websockets = true;
+      };
+    })
+
+    (lib.mkIf cfg.enable {
+      environment.systemPackages = [
+        (haApiScript "ha-entities" ''
+          ${authHeader}
+          curl -fsS \
+            -H "Authorization: Bearer $HASS_TOKEN" \
+            -H "Content-Type: application/json" \
+            "$HASS_SERVER/api/states" \
+            | jq -r '.[] | [.entity_id, .state] | @tsv'
+        '')
+        (haApiScript "ha-state" ''
+          ${authHeader}
+          if [ "$#" -ne 1 ]; then
+            echo "Usage: ha-state <entity_id>" >&2
+            exit 2
+          fi
+          curl -fsS \
+            -H "Authorization: Bearer $HASS_TOKEN" \
+            -H "Content-Type: application/json" \
+            "$HASS_SERVER/api/states/$1" \
+            | jq .
+        '')
+        (haApiScript "ha-call" ''
+          ${authHeader}
+          if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
+            echo "Usage: ha-call <domain.service> [json-payload]" >&2
+            echo "Example: ha-call switch.turn_on '{\"entity_id\":\"switch.kitchen_bulb\"}'" >&2
+            exit 2
+          fi
+          domain="''${1%%.*}"
+          service="''${1#*.}"
+          if [ "$domain" = "$service" ]; then
+            echo "Service must be in domain.service form, e.g. switch.turn_on" >&2
+            exit 2
+          fi
+          payload="''${2:-{}}"
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $HASS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$payload" \
+            "$HASS_SERVER/api/services/$domain/$service" \
+            | jq .
+        '')
+      ];
+
+      services.home-assistant = {
+        enable = true;
+        openFirewall = false;
+        extraComponents =
+          ["default_config" "mobile_app" "met" "esphome" "google_translate"]
+          ++ lib.optionals cfg.mqtt.enable (["mqtt"] ++ lib.optional cfg.mqtt.tasmotaDiscovery "tasmota");
+        extraPackages = lib.mkIf cfg.usePostgres (ps: with ps; [psycopg2]);
+        config = {
+          http = {
+            server_host = "0.0.0.0";
+            server_port = cfg.port;
+            use_x_forwarded_for = cfg.useXForwardedFor;
+            trusted_proxies = lib.mkIf (cfg.useXForwardedFor && cfg.trustedProxies != []) cfg.trustedProxies;
+          };
+          # Required by the Home Assistant Companion app.
+          # Installing the component via extraComponents is not enough; HA also
+          # needs the integration enabled in configuration.yaml.
+          mobile_app = {};
+          recorder = lib.mkIf cfg.usePostgres {
+            db_url = "postgresql://${cfg.postgresUser}@/${cfg.postgresDb}";
+          };
+        };
+      };
+    })
+  ];
 }

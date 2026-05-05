@@ -160,65 +160,92 @@ in {
       default = "home-assistant.${router.domain}";
       description = "DNS name for Home Assistant (used for a link on the dashboard).";
     };
+
+    publish = {
+      enable = lib.mkEnableOption "publish the LAN dashboard through homelab.services";
+
+      host = lib.mkOption {
+        type = lib.types.str;
+        default = "dashboard.${router.domain}";
+        description = "Hostname to register in homelab.services.";
+      };
+
+      access = lib.mkOption {
+        type = lib.types.enum ["lan" "lan+vpn" "public"];
+        default = "lan+vpn";
+        description = "Access policy for the published dashboard service.";
+      };
+    };
   };
 
-  config = lib.mkIf cfg.enable {
-    services.nginx.enable = true;
-    services.nginx.virtualHosts.${cfg.vhost} = {
-      listen = [
-        {
-          addr = bindIp;
-          port = cfg.port;
-        }
-      ];
-      locations."/" = {
-        root = stateDir;
+  config = lib.mkMerge [
+    (lib.mkIf cfg.publish.enable {
+      homelab.services.enable = lib.mkDefault true;
+      homelab.services.apps.${cfg.publish.host} = {
+        access = cfg.publish.access;
+        upstream = "http://${bindIp}:${toString cfg.port}";
+        websockets = false;
+      };
+    })
+
+    (lib.mkIf cfg.enable {
+      services.nginx.enable = true;
+      services.nginx.virtualHosts.${cfg.vhost} = {
+        listen = [
+          {
+            addr = bindIp;
+            port = cfg.port;
+          }
+        ];
+        locations."/" = {
+          root = stateDir;
+          extraConfig = ''
+            try_files $uri $uri/ /index.html =404;
+          '';
+        };
         extraConfig = ''
-          try_files $uri $uri/ /index.html =404;
+          access_log off;
         '';
       };
-      extraConfig = ''
-        access_log off;
+
+      systemd.services.homelab-lan-dashboard = {
+        description = "Render LAN dashboard from dnsmasq leases and nftables traffic counters";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = renderPage;
+          User = "root";
+          Group = "root";
+          StateDirectory = "homelab-lan-dashboard";
+          StateDirectoryMode = "0755";
+          UMask = "0022";
+        };
+      };
+
+      systemd.timers.homelab-lan-dashboard = {
+        wantedBy = ["timers.target"];
+        timerConfig = {
+          OnBootSec = "15s";
+          OnUnitActiveSec = "30s";
+          Persistent = true;
+        };
+      };
+
+      homelab.router.dns.aRecords = lib.mkIf config.homelab.router.dns.enable (lib.mkAfter [
+        {
+          name = cfg.vhost;
+          address = bindIp;
+        }
+      ]);
+
+      homelab.firewall.extraLanTcpPorts = lib.mkIf config.homelab.firewall.enable (lib.mkAfter [cfg.port]);
+
+      # Generate the dashboard at least once during activation so the vhost
+      # never starts with an empty directory (which yields 403 for `/`).
+      system.activationScripts.homelab-lan-dashboard = ''
+        if [ -x ${renderPage} ]; then
+          ${renderPage} >/dev/null 2>&1 || true
+        fi
       '';
-    };
-
-    systemd.services.homelab-lan-dashboard = {
-      description = "Render LAN dashboard from dnsmasq leases and nftables traffic counters";
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = renderPage;
-        User = "root";
-        Group = "root";
-        StateDirectory = "homelab-lan-dashboard";
-        StateDirectoryMode = "0755";
-        UMask = "0022";
-      };
-    };
-
-    systemd.timers.homelab-lan-dashboard = {
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnBootSec = "15s";
-        OnUnitActiveSec = "30s";
-        Persistent = true;
-      };
-    };
-
-    homelab.router.dns.aRecords = lib.mkIf config.homelab.router.dns.enable (lib.mkAfter [
-      {
-        name = cfg.vhost;
-        address = bindIp;
-      }
-    ]);
-
-    homelab.firewall.extraLanTcpPorts = lib.mkIf config.homelab.firewall.enable (lib.mkAfter [cfg.port]);
-
-    # Generate the dashboard at least once during activation so the vhost
-    # never starts with an empty directory (which yields 403 for `/`).
-    system.activationScripts.homelab-lan-dashboard = ''
-      if [ -x ${renderPage} ]; then
-        ${renderPage} >/dev/null 2>&1 || true
-      fi
-    '';
-  };
+    })
+  ];
 }

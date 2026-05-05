@@ -4,6 +4,14 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixPiAgent.url = "github:rbright/nix-pi-agent";
+    homelab-services = {
+      url = "path:./flakes/homelab-services";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    homelab-orchestration = {
+      url = "path:./flakes/homelab-orchestration";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -22,6 +30,8 @@
     self,
     nixpkgs,
     nixPiAgent,
+    homelab-services,
+    homelab-orchestration,
     sops-nix,
     niri-flake,
     home-manager,
@@ -29,29 +39,32 @@
   }: let
     system = "x86_64-linux";
     lib = nixpkgs.lib;
+    homelabModules = homelab-services.nixosModules;
+    orchestrationModules = homelab-orchestration.nixosModules;
   in {
     nixosModules = {
       home-manager = home-manager.nixosModules.home-manager;
       niri = niri-flake.nixosModules.niri;
       sops = sops-nix.nixosModules.sops;
-      homelab-router = import ./modules/homelab/router;
-      homelab-firewall = import ./modules/homelab/firewall;
-      homelab-netns = import ./modules/homelab/netns;
-      homelab-mqtt = import ./modules/homelab/mqtt;
-      homelab-lan-dashboard = import ./modules/homelab/lan-dashboard;
-      homelab-lan-https-proxy = import ./modules/homelab/lan-https-proxy;
-      homelab-gpg-agent = import ./modules/homelab/gpg-agent;
-      homelab-secrets = import ./modules/homelab/secrets;
-      homelab-edge-firewall = import ./modules/homelab/edge-firewall;
-      homelab-wireguard = import ./modules/homelab/wireguard;
-      homelab-home-assistant = import ./modules/homelab/home-assistant;
-      homelab-databases = import ./modules/homelab/databases;
-      homelab-neovim = import ./modules/homelab/neovim;
-      homelab-nas = import ./modules/homelab/nas;
-      homelab-edge-https-gateway = import ./modules/homelab/edge-https-gateway;
-      homelab-service-registry = import ./modules/homelab/service-registry;
-      homelab-hello-world = import ./modules/homelab/hello-world;
-      homelab-services = import ./modules/homelab/services;
+      homelab-router = homelabModules.router;
+      homelab-firewall = homelabModules.firewall;
+      homelab-netns = homelabModules.netns;
+      homelab-mqtt = homelabModules.mqtt;
+      homelab-lan-dashboard = homelabModules.lan-dashboard;
+      homelab-lan-https-proxy = homelabModules.lan-https-proxy;
+      homelab-gpg-agent = homelabModules.gpg-agent;
+      homelab-secrets = homelabModules.secrets;
+      homelab-edge-firewall = homelabModules.edge-firewall;
+      homelab-wireguard = homelabModules.wireguard;
+      homelab-home-assistant = homelabModules.home-assistant;
+      homelab-databases = homelabModules.databases;
+      homelab-neovim = homelabModules.neovim;
+      homelab-nas = homelabModules.nas;
+      homelab-edge-https-gateway = homelabModules.edge-https-gateway;
+      homelab-service-registry = homelabModules.service-registry;
+      homelab-hello-world = homelabModules.hello-world;
+      homelab-services = homelabModules.services;
+      homelab-deployd = orchestrationModules.deployd;
     };
 
     nixosConfigurations.dawnstar = lib.nixosSystem {
@@ -67,22 +80,23 @@
           self.nixosModules.home-manager
           self.nixosModules.sops
           ./hosts/dawnstar
-          self.nixosModules.homelab-router
-          self.nixosModules.homelab-firewall
-          self.nixosModules.homelab-netns
-          self.nixosModules.homelab-mqtt
-          self.nixosModules.homelab-lan-dashboard
-          self.nixosModules.homelab-lan-https-proxy
-          self.nixosModules.homelab-gpg-agent
-          self.nixosModules.homelab-secrets
-          self.nixosModules.homelab-wireguard
-          self.nixosModules.homelab-home-assistant
-          self.nixosModules.homelab-databases
-          self.nixosModules.homelab-neovim
-          self.nixosModules.homelab-nas
-          self.nixosModules.homelab-service-registry
-          self.nixosModules.homelab-hello-world
-          self.nixosModules.homelab-services
+          homelabModules.router
+          homelabModules.firewall
+          homelabModules.netns
+          homelabModules.mqtt
+          homelabModules.lan-dashboard
+          homelabModules.lan-https-proxy
+          homelabModules.gpg-agent
+          homelabModules.secrets
+          homelabModules.wireguard
+          homelabModules.home-assistant
+          homelabModules.databases
+          homelabModules.neovim
+          homelabModules.nas
+          homelabModules.service-registry
+          homelabModules.hello-world
+          homelabModules.services
+          orchestrationModules.deployd
         ]
         ++ lib.optional (builtins.pathExists ./hosts/dawnstar/hardware-configuration.nix)
         ./hosts/dawnstar/hardware-configuration.nix;
@@ -94,13 +108,31 @@
         [
           self.nixosModules.sops
           ./hosts/vps
-          self.nixosModules.homelab-edge-firewall
-          self.nixosModules.homelab-secrets
-          self.nixosModules.homelab-wireguard
-          self.nixosModules.homelab-edge-https-gateway
+          homelabModules.edge-firewall
+          homelabModules.router
+          homelabModules.firewall
+          homelabModules.netns
+          homelabModules.secrets
+          homelabModules.wireguard
+          homelabModules.home-assistant
+          homelabModules.lan-dashboard
+          homelabModules.hello-world
+          homelabModules.edge-https-gateway
+          homelabModules.lan-https-proxy
+          homelabModules.service-registry
+          homelabModules.services
+          orchestrationModules.deployd
         ]
         ++ lib.optional (builtins.pathExists ./hosts/vps/hardware-configuration.nix)
         ./hosts/vps/hardware-configuration.nix;
+    };
+
+    nixosConfigurations.deployd-vm = lib.nixosSystem {
+      inherit system;
+      modules = [
+        ./hosts/deployd-vm
+        orchestrationModules.deployd
+      ];
     };
 
     formatter.${system} = nixpkgs.legacyPackages.${system}.alejandra;

@@ -38,6 +38,38 @@
         "type": "github"
       }
     },
+    "homelab-orchestration": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/homelab-orchestration",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/homelab-orchestration",
+        "type": "path"
+      },
+      "parent": []
+    },
+    "homelab-services": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "./flakes/homelab-services",
+        "type": "path"
+      },
+      "original": {
+        "path": "./flakes/homelab-services",
+        "type": "path"
+      },
+      "parent": []
+    },
     "niri-flake": {
       "inputs": {
         "niri-stable": "niri-stable",
@@ -166,6 +198,8 @@
     "root": {
       "inputs": {
         "home-manager": "home-manager",
+        "homelab-orchestration": "homelab-orchestration",
+        "homelab-services": "homelab-services",
         "niri-flake": "niri-flake",
         "nixPiAgent": "nixPiAgent",
         "nixpkgs": "nixpkgs_2",

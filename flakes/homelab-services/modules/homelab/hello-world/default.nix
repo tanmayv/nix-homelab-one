@@ -48,26 +48,53 @@ in {
       '';
       description = "HTML content to serve at `/`.";
     };
-  };
 
-  config = lib.mkIf cfg.enable {
-    services.nginx.enable = true;
-    services.nginx.virtualHosts."homelab-hello-world-local" = {
-      listen = [
-        {
-          addr = cfg.bindAddress;
-          port = cfg.port;
-        }
-      ];
-      locations."/" = {
-        root = siteDir;
-        extraConfig = ''
-          try_files $uri $uri/ /index.html =404;
-        '';
+    publish = {
+      enable = lib.mkEnableOption "publish the hello-world test page through homelab.services";
+
+      host = lib.mkOption {
+        type = lib.types.str;
+        default = "test.${config.homelab.router.domain}";
+        description = "Hostname to register in homelab.services.";
       };
-      extraConfig = ''
-        access_log off;
-      '';
+
+      access = lib.mkOption {
+        type = lib.types.enum ["lan" "lan+vpn" "public"];
+        default = "public";
+        description = "Access policy for the published hello-world service.";
+      };
     };
   };
+
+  config = lib.mkMerge [
+    (lib.mkIf cfg.publish.enable {
+      homelab.services.enable = lib.mkDefault true;
+      homelab.services.apps.${cfg.publish.host} = {
+        access = cfg.publish.access;
+        upstream = "http://${cfg.bindAddress}:${toString cfg.port}";
+        websockets = false;
+      };
+    })
+
+    (lib.mkIf cfg.enable {
+      services.nginx.enable = true;
+      services.nginx.virtualHosts."homelab-hello-world-local" = {
+        listen = [
+          {
+            addr = cfg.bindAddress;
+            port = cfg.port;
+          }
+        ];
+        locations."/" = {
+          root = siteDir;
+          extraConfig = ''
+            try_files $uri $uri/ /index.html =404;
+          '';
+        };
+        extraConfig = ''
+          access_log off;
+        '';
+      };
+    })
+  ];
 }
