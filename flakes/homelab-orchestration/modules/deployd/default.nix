@@ -15,13 +15,14 @@
     ++ lib.optionals (config.services.mosquitto.enable or false) ["mosquitto.service"]
     ++ lib.optionals (config.services.ttyd.enable or false) ["ttyd.service"]
     ++ lib.optionals ((config.systemd.services.ha-status-page or null) != null) ["ha-status-page.service"];
-  ingressPorts =
+  ingressPortsDefault =
     lib.unique (
       lib.optionals ((config.services.nginx.enable or false) && ((config.services.nginx.defaultHTTPListenPort or 80) != null)) [
         (config.services.nginx.defaultHTTPListenPort or 80)
       ]
       ++ lib.optionals (config.homelab.lanHttpsProxy.enable or false) [443]
     );
+  ingressPorts = if cfg.ingressPorts != null then cfg.ingressPorts else ingressPortsDefault;
   deploydBin = "${self.packages.${pkgs.system}.deployd}/bin/homelab-deployd";
   healthcheckBin = "${self.packages.${pkgs.system}.healthcheck}/bin/homelab-healthcheck";
   rollbackHelperBin = "${self.packages.${pkgs.system}.rollback-helper}/bin/homelab-rollback-helper";
@@ -123,6 +124,12 @@ in {
       type = lib.types.enum ["switch" "test"];
       default = "switch";
       description = "Activation mode used by deployd when applying the candidate generation.";
+    };
+
+    ingressPorts = lib.mkOption {
+      type = lib.types.nullOr (lib.types.listOf lib.types.port);
+      default = null;
+      description = "Override expected ingress listen ports for the deployd ingress health profile.";
     };
   };
 

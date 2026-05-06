@@ -61,15 +61,21 @@
 
     home.packages = [pkgs.fuzzel];
 
+    programs.tmux = {
+      enable = true;
+      # Keep touch scrolling usable in ttyd/mobile browsers.
+      mouse = false;
+    };
+
     programs.zsh = {
       enable = true;
-      initContent = ''
+      profileExtra = ''
         if [ -z "''${TMUX-}" ]; then
           p=$PPID
           while [ "$p" -gt 1 ] 2>/dev/null; do
             comm=$(ps -o comm= -p "$p" 2>/dev/null | tr -d ' ')
-            if [ "$comm" = ttyd ]; then
-              exec ${pkgs.tmux}/bin/tmux new-session -A -s ttyd
+            if [ "$comm" = ttyd ] || [ "$comm" = login ] || [ "$comm" = agetty ]; then
+              exec ${pkgs.tmux}/bin/tmux new-session -A -s main
             fi
             p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
             [ -n "$p" ] || break

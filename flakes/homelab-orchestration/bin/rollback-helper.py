@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 import argparse
+import subprocess
 from common import (
     load_effective_config,
     load_state,
     merge_runtime_config,
     print_json,
-    run,
     save_deployment_record,
     save_state,
     utcnow_iso,
@@ -39,7 +39,7 @@ def main():
     state["status"] = "rollback_pending"
     save_state(config, state)
 
-    run([f"{stable_path}/bin/switch-to-configuration", "switch"])
+    subprocess.run([f"{stable_path}/bin/switch-to-configuration", "switch"], check=True)
 
     rolled_back_to = stable_path
     state["status"] = "rolled_back"

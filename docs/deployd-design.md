@@ -170,6 +170,10 @@ Run:
 nixos-rebuild switch --flake <flake>#<host>
 ```
 
+Important:
+- deployd may use `nixos-rebuild` as its activation primitive, but deployd's rollback semantics come from the surrounding orchestration state, timer, and helper
+- a plain operator-run `nixos-rebuild switch` outside deployd is just a normal NixOS switch and does not get candidate/confirm/timeout/health-triggered rollback behavior
+
 If switch fails before activation completes:
 - mark deployment `failed`
 - preserve previous stable state

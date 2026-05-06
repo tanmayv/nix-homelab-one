@@ -4,6 +4,7 @@ import json
 import os
 import socket
 import subprocess
+import sys
 import time
 import uuid
 from common import (
@@ -231,18 +232,19 @@ def command_deploy(config, args):
         save_state(config, state)
 
         try:
-            run([command_path(config, "nixosRebuild", "nixos-rebuild"), "build", "--flake", f"{flake}#{host}"], capture_output=False)
-        except subprocess.CalledProcessError as exc:
+            subprocess.run([command_path(config, "nixosRebuild", "nixos-rebuild"), "build", "--flake", f"{flake}#{host}"], check=True, stdout=sys.stderr)
+        except (subprocess.CalledProcessError, OSError) as exc:
             state["status"] = "failed"
-            state["lastError"] = f"build failed: {exc.returncode}"
+            state["lastError"] = f"build failed: {exc}"
             save_state(config, state)
             fail_json("build failed", extra={"deploymentId": deployment_id})
 
         state["status"] = "switching"
         save_state(config, state)
 
+        timer_armed = False
         try:
-            run([
+            subprocess.run([
                 "systemd-run",
                 "--unit",
                 rollback_unit,
@@ -256,11 +258,16 @@ def command_deploy(config, args):
                 deployment_id,
                 "--reason",
                 "confirmation-timeout",
-            ], capture_output=False)
-            run([command_path(config, "nixosRebuild", "nixos-rebuild"), config.get("switchMode", "switch"), "--flake", f"{flake}#{host}"], capture_output=False)
-        except subprocess.CalledProcessError as exc:
+            ], check=True, stdout=sys.stderr)
+            timer_armed = True
+            subprocess.run([command_path(config, "nixosRebuild", "nixos-rebuild"), config.get("switchMode", "switch"), "--flake", f"{flake}#{host}"], check=True, stdout=sys.stderr)
+        except (subprocess.CalledProcessError, OSError) as exc:
+            if timer_armed:
+                subprocess.run(["systemctl", "stop", f"{rollback_unit}.timer"], check=False)
+                subprocess.run(["systemctl", "stop", f"{rollback_unit}.service"], check=False)
+                subprocess.run(["systemctl", "reset-failed", f"{rollback_unit}.timer", f"{rollback_unit}.service"], check=False)
             state["status"] = "failed"
-            state["lastError"] = f"switch failed: {exc.returncode}"
+            state["lastError"] = f"switch failed: {exc}"
             save_state(config, state)
             fail_json("switch failed", extra={"deploymentId": deployment_id})
 

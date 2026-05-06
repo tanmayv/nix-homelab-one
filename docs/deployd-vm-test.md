@@ -98,6 +98,10 @@ cd /tmp/nix-homelab-config
 
 Then deploy the VM config through deployd:
 
+Note:
+- the rollback behavior described below applies only to deployments started through `homelab-deployd`
+- a plain `nixos-rebuild switch` in the VM does not create a candidate deployment and will not get deployd-managed auto-rollback
+
 ```bash
 homelab-deployd request \
   --action deploy \
