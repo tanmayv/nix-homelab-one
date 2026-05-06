@@ -1,0 +1,94 @@
+{
+  config,
+  lib,
+  ...
+}: let
+  cfg = config.homelab.aiSecrets;
+  baseDir = toString ../secrets/trusted/ai;
+  requests = lib.mapAttrs (
+    name: req: let
+      fileName = req.app + ".yaml";
+      sopsFile = baseDir + "/" + fileName;
+    in
+      req
+      // {
+        inherit fileName sopsFile;
+        exists = builtins.pathExists sopsFile;
+      }
+  ) cfg.requests;
+in {
+  options.homelab.aiSecrets = {
+    requests = lib.mkOption {
+      default = {};
+      type = lib.types.attrsOf (lib.types.submodule ({name, ...}: {
+        options = {
+          app = lib.mkOption {
+            type = lib.types.strMatching "^[a-z0-9-]+$";
+            description = "Application name; encrypted file will be secrets/trusted/ai/<app>.yaml.";
+          };
+
+          key = lib.mkOption {
+            type = lib.types.strMatching "^[A-Za-z0-9_.-]+$";
+            default = name;
+            description = "Key inside the app-specific SOPS file.";
+          };
+
+          owner = lib.mkOption {
+            type = lib.types.str;
+            default = "root";
+          };
+
+          group = lib.mkOption {
+            type = lib.types.str;
+            default = "root";
+          };
+
+          mode = lib.mkOption {
+            type = lib.types.strMatching "^[0-7]{4}$";
+            default = "0400";
+          };
+
+          path = lib.mkOption {
+            type = lib.types.str;
+            default = "/run/secrets/${name}";
+          };
+
+          restartUnits = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [];
+          };
+
+          reloadUnits = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [];
+          };
+        };
+      }));
+      description = "AI-managed secret metadata only; values stay in root-managed SOPS files under secrets/trusted/ai/.";
+    };
+
+    pending = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      readOnly = true;
+      description = "Requested secrets whose encrypted SOPS files do not exist yet.";
+    };
+  };
+
+  config = {
+    homelab.aiSecrets.pending = lib.attrNames (lib.filterAttrs (_: req: !req.exists) requests);
+
+    sops.secrets = lib.mapAttrs' (
+      name: req:
+        lib.nameValuePair name {
+          sopsFile = req.sopsFile;
+          key = req.key;
+          owner = req.owner;
+          group = req.group;
+          mode = req.mode;
+          path = req.path;
+          restartUnits = req.restartUnits;
+          reloadUnits = req.reloadUnits;
+        }
+    ) (lib.filterAttrs (_: req: req.exists) requests);
+  };
+}

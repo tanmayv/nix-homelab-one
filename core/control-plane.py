@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+import argparse
+import html
+import json
+import os
+import re
+import subprocess
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+SSH_KEY_RE = re.compile(r"^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/=]+(?: .*)?$")
+DOMAIN_RE = re.compile(r"^[A-Za-z0-9.-]+$")
+
+
+def load_json(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def parse_leases(path):
+    if not os.path.exists(path):
+        return []
+    leases = []
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            parts = line.strip().split()
+            if len(parts) < 5:
+                continue
+            expires, mac, ip, hostname, client_id = parts[:5]
+            leases.append(
+                {
+                    "expires": expires,
+                    "mac": mac,
+                    "ip": ip,
+                    "hostname": None if hostname == "*" else hostname,
+                    "clientId": None if client_id == "*" else client_id,
+                }
+            )
+    return leases
+
+
+def run_json(cmd):
+    proc = subprocess.run(cmd, text=True, capture_output=True)
+    stdout = (proc.stdout or "").strip()
+    stderr = (proc.stderr or "").strip()
+    payload = None
+    if stdout:
+        try:
+            payload = json.loads(stdout)
+        except json.JSONDecodeError:
+            payload = {"raw": stdout}
+    return {
+        "ok": proc.returncode == 0,
+        "returncode": proc.returncode,
+        "stdout": payload,
+        "stderr": stderr,
+    }
+
+
+def request_deployd(deployd_bin, action, params=None):
+    cmd = [deployd_bin, "request", "--action", action]
+    if params is not None:
+        cmd += ["--params", json.dumps(params)]
+    result = run_json(cmd)
+    if result["stdout"] is not None:
+        return result["stdout"]
+    return result
+
+
+def read_user_managed(cfg):
+    expr = f"import {json.dumps(cfg['userManagedFile'])}"
+    proc = subprocess.run([cfg["nixBin"], "eval", "--json", "--impure", "--expr", expr], text=True, capture_output=True, check=True)
+    return json.loads(proc.stdout)
+
+
+def nix_render(value, indent=0):
+    pad = "  " * indent
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, list):
+        if not value:
+            return "[]"
+        inner = "\n".join(f"{'  ' * (indent + 1)}{nix_render(v, indent + 1)}" for v in value)
+        return f"[\n{inner}\n{pad}]"
+    if isinstance(value, dict):
+        if not value:
+            return "{}"
+        lines = []
+        for key in sorted(value.keys()):
+            rendered = nix_render(value[key], indent + 1)
+            lines.append(f"{'  ' * (indent + 1)}{key} = {rendered};")
+        return "{\n" + "\n".join(lines) + f"\n{pad}}}"
+    raise TypeError(f"unsupported type: {type(value)!r}")
+
+
+def write_user_managed(cfg, data):
+    path = cfg["userManagedFile"]
+    content = nix_render(data) + "\n"
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+
+def get_host_user_managed(cfg):
+    data = read_user_managed(cfg)
+    host_cfg = data.get(cfg["hostname"], {})
+    host_cfg.setdefault("ssh", {})
+    for user in cfg.get("managedUsers", []):
+        host_cfg["ssh"].setdefault(user, {})
+        host_cfg["ssh"][user].setdefault("authorizedKeys", [])
+    return data, host_cfg
+
+
+def dashboard_html(cfg):
+    return f"""<!doctype html>
+<html lang=\"en\">
+<head>
+  <meta charset=\"utf-8\" />
+  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />
+  <title>Homelab Dashboard</title>
+  <style>
+    body {{ font-family: system-ui, sans-serif; margin: 24px; background: #0f172a; color: #e2e8f0; }}
+    .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }}
+    .card {{ background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 16px; }}
+    input, textarea, button, select {{ width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; }}
+    button {{ background: #2563eb; cursor: pointer; }}
+    pre {{ white-space: pre-wrap; overflow-wrap: anywhere; background: #020617; padding: 12px; border-radius: 12px; }}
+    ul {{ padding-left: 20px; }}
+    .muted {{ color: #94a3b8; }}
+  </style>
+</head>
+<body>
+  <h1>Homelab Dashboard</h1>
+  <p class=\"muted\">Host: {html.escape(cfg['hostname'])}</p>
+  <div class=\"grid\">
+    <section class=\"card\">
+      <h2>Status</h2>
+      <pre id=\"status\">Loading…</pre>
+    </section>
+    <section class=\"card\">
+      <h2>Domain</h2>
+      <input id=\"domain\" placeholder=\"mundus.in\" />
+      <button onclick=\"saveDomain()\">Save domain</button>
+      <pre id=\"domain-result\"></pre>
+    </section>
+    <section class=\"card\">
+      <h2>SSH Keys</h2>
+      <select id=\"ssh-user\"><option value=\"root\">root</option><option value=\"tanmay\">tanmay</option></select>
+      <textarea id=\"ssh-key\" rows=\"4\" placeholder=\"ssh-ed25519 AAAA... comment\"></textarea>
+      <button onclick=\"addKey()\">Add SSH key</button>
+      <pre id=\"ssh-result\"></pre>
+      <div id=\"ssh-list\"></div>
+    </section>
+    <section class=\"card\">
+      <h2>Services</h2>
+      <div id=\"services\">Loading…</div>
+    </section>
+    <section class=\"card\">
+      <h2>Deployd</h2>
+      <button onclick=\"deploy()\">Deploy current repo</button>
+      <pre id=\"deploy-result\"></pre>
+    </section>
+  </div>
+  <script>
+    async function getJson(path) {{
+      const r = await fetch(path);
+      return await r.json();
+    }}
+    async function postJson(path, payload) {{
+      const r = await fetch(path, {{ method: 'POST', headers: {{'Content-Type': 'application/json'}}, body: JSON.stringify(payload) }});
+      return await r.json();
+    }}
+    async function refresh() {{
+      const status = await getJson('/api/status');
+      document.getElementById('status').textContent = JSON.stringify(status, null, 2);
+      const managed = await getJson('/api/user-managed');
+      document.getElementById('domain').value = managed.domain || '';
+      renderKeys(managed.ssh || {{}});
+      const services = await getJson('/api/services');
+      document.getElementById('services').innerHTML = '<ul>' + services.services.map(s => `<li><strong>${{s.host}}</strong> → ${{s.upstream}} <span class="muted">(${{s.access}})</span></li>`).join('') + '</ul>';
+    }}
+    function renderKeys(ssh) {{
+      const root = document.getElementById('ssh-list');
+      let html = '';
+      for (const [user, cfg] of Object.entries(ssh)) {{
+        html += `<h3>${{user}}</h3><ul>` + (cfg.authorizedKeys || []).map(k => `<li>${{k}}</li>`).join('') + '</ul>';
+      }}
+      root.innerHTML = html;
+    }}
+    async function saveDomain() {{
+      const payload = await postJson('/api/config/domain', {{ domain: document.getElementById('domain').value }});
+      document.getElementById('domain-result').textContent = JSON.stringify(payload, null, 2);
+      await refresh();
+    }}
+    async function addKey() {{
+      const payload = await postJson('/api/config/ssh-key/add', {{ user: document.getElementById('ssh-user').value, publicKey: document.getElementById('ssh-key').value }});
+      document.getElementById('ssh-result').textContent = JSON.stringify(payload, null, 2);
+      document.getElementById('ssh-key').value = '';
+      await refresh();
+    }}
+    async function deploy() {{
+      const payload = await postJson('/api/deployd/deploy', {{}});
+      document.getElementById('deploy-result').textContent = JSON.stringify(payload, null, 2);
+    }}
+    refresh();
+  </script>
+</body>
+</html>"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "homelab-control-plane/0.2"
+
+    def _send(self, status, payload, content_type="application/json; charset=utf-8"):
+        if isinstance(payload, (dict, list)):
+            body = json.dumps(payload, indent=2, sort_keys=True).encode("utf-8")
+        elif isinstance(payload, str):
+            body = payload.encode("utf-8")
+        else:
+            body = payload
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length) if length else b"{}"
+        return json.loads(raw.decode("utf-8") or "{}")
+
+    def _config(self):
+        return self.server.runtime_config
+
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        cfg = self._config()
+
+        if parsed.path == "/":
+            return self._send(200, dashboard_html(cfg), "text/html; charset=utf-8")
+
+        if parsed.path == "/api/status":
+            payload = {
+                "ok": True,
+                "hostname": cfg["hostname"],
+                "domain": cfg.get("domain"),
+                "version": "0.2",
+                "deploydEnabled": cfg.get("deploydEnabled", False),
+                "serviceCount": len(cfg.get("services", [])),
+                "dnsRecordCount": len(cfg.get("dnsRecords", [])),
+                "pendingSecretCount": len(cfg.get("pendingSecrets", [])),
+            }
+            return self._send(200, payload)
+
+        if parsed.path == "/api/user-managed":
+            _all, host_cfg = get_host_user_managed(cfg)
+            return self._send(200, {"ok": True, **host_cfg})
+
+        if parsed.path == "/api/services":
+            return self._send(200, {"ok": True, "services": cfg.get("services", [])})
+
+        if parsed.path == "/api/leases":
+            return self._send(200, {"ok": True, "leases": parse_leases(cfg["leasesFile"])})
+
+        if parsed.path == "/api/dns":
+            return self._send(200, {"ok": True, "records": cfg.get("dnsRecords", [])})
+
+        if parsed.path == "/api/secrets/pending":
+            return self._send(200, {"ok": True, "pending": cfg.get("pendingSecrets", [])})
+
+        if parsed.path == "/api/deployd/status":
+            return self._send(200, request_deployd(cfg["deploydBin"], "status"))
+
+        if parsed.path == "/api/deployd/health":
+            return self._send(200, request_deployd(cfg["deploydBin"], "healthcheck", {"healthProfiles": cfg.get("healthProfiles", [])}))
+
+        if parsed.path == "/api/logs":
+            unit = qs.get("unit", [None])[0]
+            lines = int(qs.get("lines", ["100"])[0])
+            if not unit or unit not in cfg.get("allowedLogUnits", []):
+                return self._send(400, {"ok": False, "error": "unit not allowed"})
+            proc = subprocess.run([cfg["journalctlBin"], "-u", unit, "-n", str(lines), "--no-pager"], text=True, capture_output=True)
+            return self._send(200, {"ok": proc.returncode == 0, "unit": unit, "lines": lines, "text": proc.stdout, "stderr": proc.stderr})
+
+        return self._send(404, {"ok": False, "error": "not found"})
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        cfg = self._config()
+        body = self._read_json()
+
+        if parsed.path == "/api/config/domain":
+            domain = (body.get("domain") or "").strip()
+            if not domain or not DOMAIN_RE.fullmatch(domain):
+                return self._send(400, {"ok": False, "error": "invalid domain"})
+            data, host_cfg = get_host_user_managed(cfg)
+            data.setdefault(cfg["hostname"], host_cfg)
+            data[cfg["hostname"]]["domain"] = domain
+            write_user_managed(cfg, data)
+            return self._send(200, {"ok": True, "domain": domain, "file": cfg["userManagedFile"]})
+
+        if parsed.path == "/api/config/ssh-key/add":
+            user = body.get("user")
+            public_key = (body.get("publicKey") or "").strip()
+            if user not in cfg.get("managedUsers", []):
+                return self._send(400, {"ok": False, "error": "user not allowed"})
+            if not public_key or not SSH_KEY_RE.fullmatch(public_key):
+                return self._send(400, {"ok": False, "error": "invalid ssh public key"})
+            data, host_cfg = get_host_user_managed(cfg)
+            data.setdefault(cfg["hostname"], host_cfg)
+            ssh_cfg = data[cfg["hostname"]].setdefault("ssh", {})
+            user_cfg = ssh_cfg.setdefault(user, {})
+            keys = user_cfg.setdefault("authorizedKeys", [])
+            if public_key not in keys:
+                keys.append(public_key)
+            write_user_managed(cfg, data)
+            return self._send(200, {"ok": True, "user": user, "authorizedKeys": keys})
+
+        if parsed.path == "/api/config/ssh-key/remove":
+            user = body.get("user")
+            public_key = (body.get("publicKey") or "").strip()
+            if user not in cfg.get("managedUsers", []):
+                return self._send(400, {"ok": False, "error": "user not allowed"})
+            data, host_cfg = get_host_user_managed(cfg)
+            data.setdefault(cfg["hostname"], host_cfg)
+            keys = data[cfg["hostname"]].setdefault("ssh", {}).setdefault(user, {}).setdefault("authorizedKeys", [])
+            keys = [k for k in keys if k != public_key]
+            data[cfg["hostname"]]["ssh"][user]["authorizedKeys"] = keys
+            write_user_managed(cfg, data)
+            return self._send(200, {"ok": True, "user": user, "authorizedKeys": keys})
+
+        if parsed.path == "/api/deployd/deploy":
+            params = {
+                "flake": body.get("flake", cfg.get("defaultFlake")),
+                "host": body.get("host", cfg.get("hostname")),
+                "timeout": body.get("timeout", cfg.get("confirmationTimeout")),
+                "healthProfiles": body.get("healthProfiles", cfg.get("healthProfiles", [])),
+            }
+            return self._send(200, request_deployd(cfg["deploydBin"], "deploy", params))
+
+        if parsed.path == "/api/deployd/confirm":
+            return self._send(200, request_deployd(cfg["deploydBin"], "confirm", {"deploymentId": body.get("deploymentId")}))
+
+        if parsed.path == "/api/deployd/rollback":
+            params = {"deploymentId": body.get("deploymentId"), "reason": body.get("reason", "control-plane")}
+            return self._send(200, request_deployd(cfg["deploydBin"], "rollback", params))
+
+        return self._send(501, {"ok": False, "error": "endpoint not implemented yet"})
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", required=True)
+    args = parser.parse_args()
+    runtime_config = load_json(args.config)
+    server = ThreadingHTTPServer((runtime_config["bindAddress"], int(runtime_config["port"])), Handler)
+    server.runtime_config = runtime_config
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

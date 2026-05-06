@@ -6,11 +6,17 @@ This repo is a Nix flake for configuring the N150 machine (host output: `dawnsta
 ## Project Structure
 - `flake.nix`: root appliance flake; wires hosts to library flakes.
 - `hosts/`: per-machine entrypoints (e.g. `hosts/dawnstar/`, `hosts/vps/`, `hosts/deployd-vm/`).
-- `hosts/shared/services.nix`: shared publish catalog consumed by both `dawnstar` and `vps`.
+- `homelab/ai-managed-module.nix`: AI-managed services/packages/service-catalog module shared by `dawnstar` and `vps` where appropriate.
+- `homelab/ai-secrets.nix`: AI-managed secret metadata requests (no secret values).
+- `core/interface.nix`: guardrail module for deployd protection and AI-exposed firewall inputs.
+- `core/secrets-interface.nix`: maps AI secret requests to root-managed SOPS secrets.
 - `flakes/homelab-services/`: reusable routing/service NixOS modules.
 - `flakes/homelab-orchestration/`: deployd, healthcheck, rollback-helper, and orchestration modules.
 - `scripts/`: small local helpers (e.g. `scripts/print-nics.sh`, `scripts/run-deployd-vm.sh`).
 - `docs/`: architecture and deployd design/testing docs.
+- `docs/hardening-todo.md`: remaining tasks to enforce AI/core write boundaries, secret custody, and CI validation.
+- `docs/byo-agent-workflow.md`: remote bring-your-own-agent workflow for editing, validating, deploying, and observing without running AI on `dawnstar`.
+- `docs/mcp-capability-design.md`: proposed MCP capability split for remote workspace editing and deploy/status/log access.
 
 ## Architecture
 - `dawnstar` is the homelab/router node. It runs LAN DNS (`dnsmasq`), reverse proxying, and most private services.
@@ -95,6 +101,7 @@ Wire the secret into NixOS with `sops.secrets.<name>` (often inside `modules/hom
 - Deploys are candidate-first: a successful switch is not automatically stable.
 - A deployment becomes stable only after local health checks pass and the candidate is confirmed.
 - Rollback must remain host-local and independent of remote connectivity.
+- `nixos-rebuild switch` by itself does not provide deployd rollback semantics; confirm-timeout and health-triggered rollback only apply when the deployment is initiated through `homelab-deployd`.
 - If you change ingress, routing, DNS, VPN, or service listeners, re-check the corresponding deployd health profiles.
 
 ### Preferred deploy workflow on managed hosts
@@ -173,7 +180,7 @@ Operational notes:
 
 ### Deploying configs
 On `dawnstar` these helper commands are installed:
-- `switch-dawnstar` → direct switch helper for `.#dawnstar` (prefer deployd for managed lifecycle testing)
+- `switch-dawnstar` → direct switch helper for `.#dawnstar` (this is a plain `nixos-rebuild switch`, not a deployd-managed candidate deploy)
 - `switch-vps` → `nixos-rebuild switch --flake .#vps --target-host vps --build-host vps --sudo --ask-sudo-password`
 
 Preferred managed-host operations should go through deployd:

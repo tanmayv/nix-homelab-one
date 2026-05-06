@@ -65,6 +65,11 @@
       homelab-hello-world = homelabModules.hello-world;
       homelab-services = homelabModules.services;
       homelab-deployd = orchestrationModules.deployd;
+      homelab-core-interface = import ./core/interface.nix;
+      homelab-secrets-interface = import ./core/secrets-interface.nix;
+      homelab-user-managed-interface = import ./core/user-managed-interface.nix;
+      homelab-control-plane = import ./core/control-plane.nix;
+      homelab-ai-managed = import ./homelab/ai-managed-module.nix;
     };
 
     nixosConfigurations.dawnstar = lib.nixosSystem {
@@ -79,6 +84,15 @@
           self.nixosModules.niri
           self.nixosModules.home-manager
           self.nixosModules.sops
+          self.nixosModules.homelab-core-interface
+          self.nixosModules.homelab-secrets-interface
+          self.nixosModules.homelab-user-managed-interface
+          self.nixosModules.homelab-control-plane
+          {
+            homelab.aiSecrets = import ./homelab/ai-secrets.nix;
+            homelab.userManaged = import ./homelab/user-managed.nix;
+          }
+          self.nixosModules.homelab-ai-managed
           ./hosts/dawnstar
           homelabModules.router
           homelabModules.firewall
@@ -107,11 +121,21 @@
       modules =
         [
           self.nixosModules.sops
+          self.nixosModules.homelab-core-interface
+          self.nixosModules.homelab-secrets-interface
+          self.nixosModules.homelab-user-managed-interface
+          self.nixosModules.homelab-control-plane
+          {
+            homelab.aiSecrets = import ./homelab/ai-secrets.nix;
+            homelab.userManaged = import ./homelab/user-managed.nix;
+          }
+          self.nixosModules.homelab-ai-managed
           ./hosts/vps
           homelabModules.edge-firewall
           homelabModules.router
           homelabModules.firewall
           homelabModules.netns
+          homelabModules.mqtt
           homelabModules.secrets
           homelabModules.wireguard
           homelabModules.home-assistant

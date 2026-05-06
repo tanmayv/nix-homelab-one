@@ -8,6 +8,11 @@
   hasVpsRootSecret = builtins.pathExists vpsRootSecretFile;
   wgInterface = config.homelab.wireguard.interfaceName or "wg0";
   wgQuickUnit = "wg-quick-${wgInterface}";
+  publicServices = config.homelab.services.publicHosts or [];
+  proxiedDomainsExpr =
+    if publicServices == []
+    then "false"
+    else lib.concatMapStringsSep " || " (domain: "is(${domain})") publicServices;
 in {
   imports = [
     ./users.nix
@@ -111,21 +116,23 @@ in {
     cloudflare.enable = true;
   };
 
+  homelab.services = {
+    integrations.proxy.enable = false;
+    integrations.serviceRegistry.enable = false;
+  };
+
   # Keep public Cloudflare DNS on the public edge host, using the native NixOS
   # Cloudflare DDNS module instead of a custom curl/jq sync script on dawnstar.
   services.cloudflare-ddns = {
     enable = true;
     credentialsFile = config.homelab.secrets.cloudflare.credentialsFile;
-    domains = [
-      "test.mundus.in"
-      "vps.mundus.in"
-    ];
+    domains = publicServices ++ ["vps.mundus.in"];
     provider.ipv6 = "none";
     updateCron = "@every 30m";
     ttl = 1;
     # Public services should be proxied (orange cloud); vps.mundus.in must stay
     # DNS-only so SSH reaches this host directly.
-    proxied = "is(test.mundus.in)";
+    proxied = proxiedDomainsExpr;
   };
 
   # Ensure the WireGuard unit has no hard dependency on any sops systemd unit.

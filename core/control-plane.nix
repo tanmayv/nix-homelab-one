@@ -1,0 +1,148 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  cfg = config.homelab.controlPlane;
+
+  servicesPayload =
+    let
+      svcEntries = lib.attrValues (config.homelab.services.services or {});
+      appEntries = lib.attrValues (config.homelab.services.apps or {});
+      toRow = kind: s: {
+        inherit kind;
+        host = s.host;
+        access = s.access;
+        upstream = s.upstream;
+        websockets = s.websockets or false;
+      };
+    in
+      map (toRow "service") svcEntries ++ map (toRow "app") appEntries;
+
+  dnsRecordsPayload = map (r: {
+    name = r.name;
+    address = r.address;
+  }) (config.homelab.router.dns.aRecords or []);
+
+  runtimeConfig = builtins.toJSON {
+    bindAddress = cfg.bindAddress;
+    port = cfg.port;
+    hostname = config.networking.hostName;
+    domain = config.homelab.router.domain or null;
+    leasesFile = cfg.leasesFile;
+    deploydEnabled = config.homelab.deployd.enable or false;
+    deploydBin = "/run/current-system/sw/bin/homelab-deployd";
+    journalctlBin = "${pkgs.systemd}/bin/journalctl";
+    nixBin = "${pkgs.nix}/bin/nix";
+    userManagedFile = cfg.userManagedFile;
+    managedUsers = ["root" "tanmay"];
+    defaultFlake = cfg.defaultFlake;
+    confirmationTimeout = config.homelab.deployd.confirmationTimeout or "10m";
+    healthProfiles = config.homelab.deployd.healthProfiles or [];
+    services = servicesPayload;
+    dnsRecords = dnsRecordsPayload;
+    pendingSecrets = config.homelab.aiSecrets.pending or [];
+    allowedLogUnits = cfg.allowedLogUnits;
+  };
+
+  controlPlaneBin = pkgs.writeShellScriptBin "homelab-control-plane" ''
+    exec ${pkgs.python3}/bin/python3 ${./control-plane.py} --config /etc/homelab-control-plane/config.json
+  '';
+in {
+  options.homelab.controlPlane = {
+    enable = lib.mkEnableOption "core homelab control plane API/dashboard service";
+
+    publish = {
+      enable = lib.mkEnableOption "publish the control plane through homelab.services";
+
+      host = lib.mkOption {
+        type = lib.types.str;
+        default = "homelab.${config.homelab.router.domain}";
+        description = "Hostname to register for the control plane.";
+      };
+
+      access = lib.mkOption {
+        type = lib.types.enum ["lan" "lan+vpn" "public"];
+        default = "lan+vpn";
+        description = "Access policy for the published control plane.";
+      };
+    };
+
+    bindAddress = lib.mkOption {
+      type = lib.types.str;
+      default = "127.0.0.1";
+      description = "Listen address for the control plane API.";
+    };
+
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 9080;
+      description = "Listen port for the control plane API.";
+    };
+
+    defaultFlake = lib.mkOption {
+      type = lib.types.str;
+      default = "/etc/nixos";
+      description = "Default flake path used by deploy requests triggered via the control plane.";
+    };
+
+    userManagedFile = lib.mkOption {
+      type = lib.types.str;
+      default = "/etc/nixos/homelab/user-managed.nix";
+      description = "Writable declarative user-managed config file edited by the dashboard.";
+    };
+
+    leasesFile = lib.mkOption {
+      type = lib.types.str;
+      default = "/var/lib/dnsmasq/dnsmasq.leases";
+      description = "dnsmasq leases file to expose via the API.";
+    };
+
+    allowedLogUnits = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "homelab-deployd.service"
+        "nginx.service"
+        "dnsmasq.service"
+        "home-assistant.service"
+        "mosquitto.service"
+        "ttyd.service"
+        "ha-status-page.service"
+      ];
+      description = "Systemd units whose logs may be queried through the control plane API.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable (lib.mkMerge [
+    {
+      environment.systemPackages = [controlPlaneBin];
+      environment.etc."homelab-control-plane/config.json".text = runtimeConfig;
+
+      systemd.services.homelab-control-plane = {
+        description = "Homelab control plane API";
+        wantedBy = ["multi-user.target"];
+        after = ["network-online.target" "homelab-deployd.service"];
+        wants = ["network-online.target"];
+        restartTriggers = [config.environment.etc."homelab-control-plane/config.json".source];
+        serviceConfig = {
+          Type = "simple";
+          ExecStart = "${controlPlaneBin}/bin/homelab-control-plane";
+          Restart = "always";
+          RestartSec = "3s";
+          User = "root";
+          Group = "root";
+        };
+      };
+    }
+
+    (lib.mkIf cfg.publish.enable {
+      homelab.services.enable = lib.mkDefault true;
+      homelab.services.apps.${cfg.publish.host} = {
+        access = cfg.publish.access;
+        upstream = "http://${cfg.bindAddress}:${toString cfg.port}";
+        websockets = false;
+      };
+    })
+  ]);
+}

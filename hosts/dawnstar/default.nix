@@ -378,7 +378,6 @@ in {
   imports = [
     ./users.nix
     ./home-manager.nix
-    ../shared/services.nix
   ];
 
   networking.hostName = "dawnstar";
@@ -573,6 +572,17 @@ in {
     verifyPollIntervalSeconds = 10;
   };
 
+  homelab.controlPlane = {
+    enable = true;
+    defaultFlake = configRepoPath;
+    userManagedFile = "${configRepoPath}/homelab/user-managed.nix";
+    publish = {
+      enable = true;
+      host = "homelab.mundus.in";
+      access = "lan+vpn";
+    };
+  };
+
   homelab.neovim = {
     enable = true;
   };
@@ -689,21 +699,8 @@ in {
     publishDns.address = upstreamIp;
   };
 
-  # Shared service catalog lives in `hosts/shared/services.nix`.
-
-  services.ttyd = {
-    enable = true;
-    user = "tanmay";
-    writeable = true;
-    port = 7681;
-    clientOptions.fontSize = "28";
-    entrypoint = ["${pkgs.tmux}/bin/tmux" "new-session" "-A" "-s" "main"];
-  };
-
-  systemd.services.ttyd.serviceConfig = {
-    Restart = "always";
-    RestartSec = "5s";
-  };
+  # AI-managed services/packages live in `homelab/ai-managed-module.nix`.
+  # Networking, firewall internals, and deployd protection stay in `core/interface.nix`.
 
   # LAN DNS publishing backing `homelab.services`.
   # Public Cloudflare DNS is handled on the VPS via `services.cloudflare-ddns`,
@@ -712,18 +709,6 @@ in {
     # LAN DNS should point to the reverse proxy (dawnstar) IP that LAN+upstream clients can reach.
     lanDns.address = upstreamIp;
   };
-
-  homelab.mqtt.enable = true;
-
-  homelab.lan-dashboard.enable = true;
-
-  homelab.helloWorld.enable = true;
-
-  homelab.home-assistant.enable = true;
-  homelab.home-assistant.trustedProxies = [
-    "127.0.0.1"
-    lanIp
-  ];
 
   services.home-assistant.config.automation = let
     motionLightAutomation = {
