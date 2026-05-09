@@ -39,6 +39,15 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    homelab.backups.items.mosquitto = {
+      label = "mosquitto broker state";
+      paths = ["/var/lib/mosquitto"];
+      services = ["mosquitto.service"];
+      recoveryNotes = [
+        "Restore /var/lib/mosquitto if you rely on persistent MQTT state or retained messages."
+      ];
+    };
+
     services.mosquitto = {
       enable = true;
       listeners = [

@@ -144,6 +144,17 @@ in {
     })
 
     (lib.mkIf cfg.enable {
+      homelab.backups.items.home-assistant = {
+        label = "home-assistant state";
+        paths = ["/var/lib/hass"];
+        services = ["home-assistant.service"];
+        requiredSecrets = [tokenFile];
+        recoveryNotes = [
+          "Restore /var/lib/hass before starting Home Assistant so automations, integrations, and local state come back cleanly."
+          "If recorder uses PostgreSQL, also restore the PostgreSQL logical dump captured by homelab.backups.postgresql."
+        ];
+      };
+
       environment.systemPackages = [
         (haApiScript "ha-entities" ''
           ${authHeader}

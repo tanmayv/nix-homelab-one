@@ -51,6 +51,7 @@ This repo is a Nix flake for configuring the N150 machine (host output: `dawnsta
 - Prefer self-registering modules (`homelab.<feature>.publish.*`) over host-local duplicated reverse-proxy/DNS definitions.
 - Keep `homelab.services` as the single source of truth for exposure/access policy, proxy vhosts, and DNS publication.
 - Use `access = "lan" | "lan+vpn" | "public"` instead of ad-hoc nginx allow/deny snippets wherever possible.
+- When adding a service with persistent state, also register its backup coverage in `homelab.backups.items` (state paths, required secrets, and short recovery notes).
 
 ## Testing Guidelines
 - Favor `nix flake check` and `nixos-rebuild test` for validation.

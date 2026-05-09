@@ -58,6 +58,7 @@
       homelab-wireguard = homelabModules.wireguard;
       homelab-home-assistant = homelabModules.home-assistant;
       homelab-databases = homelabModules.databases;
+      homelab-backups = homelabModules.backups;
       homelab-neovim = homelabModules.neovim;
       homelab-nas = homelabModules.nas;
       homelab-edge-https-gateway = homelabModules.edge-https-gateway;
@@ -105,6 +106,7 @@
           homelabModules.wireguard
           homelabModules.home-assistant
           homelabModules.databases
+          homelabModules.backups
           homelabModules.neovim
           homelabModules.nas
           homelabModules.service-registry
@@ -139,6 +141,7 @@
           homelabModules.secrets
           homelabModules.wireguard
           homelabModules.home-assistant
+          homelabModules.backups
           homelabModules.lan-dashboard
           homelabModules.hello-world
           homelabModules.edge-https-gateway

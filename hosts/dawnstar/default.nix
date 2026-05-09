@@ -583,6 +583,43 @@ in {
     };
   };
 
+  homelab.backups = {
+    enable = true;
+    exclude = [
+      "${configRepoPath}/result"
+      "${configRepoPath}/.direnv"
+      "${configRepoPath}/bigrock-vps-config/temp"
+    ];
+    items = {
+      system-config = {
+        label = "homelab flake checkout";
+        paths = [configRepoPath];
+        recoveryNotes = [
+          "Restore the repo checkout first; it is the primary declarative source of truth for host rebuilds."
+          "This path includes encrypted SOPS files and user-managed config fragments used during recovery."
+        ];
+      };
+
+      ssh-access = {
+        label = "tanmay SSH keys";
+        paths = ["/home/tanmay/.ssh"];
+        recoveryNotes = [
+          "Restore SSH keys if this machine is also used as an operator workstation."
+        ];
+      };
+
+      acme = {
+        label = "acme certificates and account state";
+        paths = ["/var/lib/acme"];
+        recoveryNotes = [
+          "Restoring /var/lib/acme avoids unnecessary certificate/account churn after host rebuilds."
+        ];
+      };
+    };
+    # Enable restic once a repository target and password secret are wired in.
+    restic.enable = false;
+  };
+
   homelab.neovim = {
     enable = true;
   };

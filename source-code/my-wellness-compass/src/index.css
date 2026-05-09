@@ -1,0 +1,177 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* ── Deep dark base — near-black with a subtle purple wash ── */
+    --background: 252 22% 6%;
+    --foreground: 240 5% 92%;
+
+    --card: 252 18% 10%;
+    --card-foreground: 240 5% 92%;
+
+    --popover: 252 16% 12%;
+    --popover-foreground: 240 5% 92%;
+
+    /* Soft violet — glows beautifully on dark */
+    --primary: 272 55% 70%;
+    --primary-foreground: 252 22% 8%;
+
+    --secondary: 252 14% 15%;
+    --secondary-foreground: 240 5% 78%;
+
+    --muted: 252 12% 14%;
+    --muted-foreground: 240 5% 50%;
+
+    --accent: 272 25% 18%;
+    --accent-foreground: 272 55% 78%;
+
+    --destructive: 5 72% 58%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 252 12% 18%;
+    --input: 252 12% 16%;
+    --ring: 272 55% 70%;
+
+    --radius: 1.25rem;
+
+    /* Vivid accent palette — saturated so they glow on dark */
+    --sage: 155 55% 52%;
+    --sage-light: 155 28% 11%;
+    --lavender: 272 52% 67%;
+    --lavender-light: 272 28% 11%;
+    --peach: 18 85% 62%;
+    --peach-light: 18 28% 11%;
+    --sky: 205 72% 60%;
+    --sky-light: 205 28% 11%;
+    --sunshine: 42 88% 60%;
+    --sunshine-light: 42 28% 11%;
+    --bubblegum: 340 65% 63%;
+    --bubblegum-light: 340 28% 11%;
+
+    /* Shadows */
+    --shadow-soft:
+      0 2px 8px hsl(252 22% 3% / 0.6),
+      0 0 0 1px rgb(255 255 255 / 0.04);
+    --shadow-pop:
+      0 4px 24px hsl(252 22% 3% / 0.8),
+      0 0 0 1px rgb(255 255 255 / 0.06);
+    --shadow-glow:
+      0 0 24px hsl(var(--ring) / 0.28),
+      0 0 0 1px hsl(var(--ring) / 0.18);
+
+    --sidebar-background: 252 22% 8%;
+    --sidebar-foreground: 240 5% 88%;
+    --sidebar-primary: 272 55% 70%;
+    --sidebar-primary-foreground: 252 22% 8%;
+    --sidebar-accent: 252 14% 15%;
+    --sidebar-accent-foreground: 240 5% 80%;
+    --sidebar-border: 252 12% 18%;
+    --sidebar-ring: 272 55% 70%;
+  }
+
+  /* Legacy dark class — unused but kept for shadcn compatibility */
+  .dark {
+    --background: 252 22% 6%;
+    --foreground: 240 5% 92%;
+    --card: 252 18% 10%;
+    --card-foreground: 240 5% 92%;
+    --popover: 252 16% 12%;
+    --popover-foreground: 240 5% 92%;
+    --primary: 272 55% 70%;
+    --primary-foreground: 252 22% 8%;
+    --secondary: 252 14% 15%;
+    --secondary-foreground: 240 5% 78%;
+    --muted: 252 12% 14%;
+    --muted-foreground: 240 5% 50%;
+    --accent: 272 25% 18%;
+    --accent-foreground: 272 55% 78%;
+    --destructive: 5 72% 58%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 252 12% 18%;
+    --input: 252 12% 16%;
+    --ring: 272 55% 70%;
+  }
+}
+
+@layer base {
+  html {
+    font-size: 17px;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply text-foreground antialiased;
+    background-color: hsl(var(--background));
+    /* Deep dark with a purple bloom top-left and soft blue glow bottom-right */
+    background-image:
+      radial-gradient(ellipse at 28% -8%, hsl(272 55% 18% / 0.7), transparent 52%),
+      radial-gradient(ellipse at 88% 90%, hsl(210 55% 15% / 0.5), transparent 48%);
+    background-attachment: fixed;
+    font-feature-settings: "ss01", "cv11";
+    letter-spacing: -0.005em;
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.022em;
+    font-weight: 600;
+  }
+}
+
+@layer utilities {
+  /* Dark-glass card surface — semi-transparent with blur and hairline border */
+  .glass-card {
+    background: rgb(255 255 255 / 0.04);
+    border: 1px solid rgb(255 255 255 / 0.08);
+    backdrop-filter: blur(24px) saturate(1.3);
+    -webkit-backdrop-filter: blur(24px) saturate(1.3);
+  }
+
+  /* Number glow effects for large display metrics */
+  .number-glow {
+    text-shadow: 0 0 32px currentColor;
+  }
+
+  /* Gradient backgrounds */
+  .bg-gradient-primary {
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(295 48% 55%));
+  }
+  .bg-gradient-sunshine { background-color: hsl(var(--sunshine-light)); }
+  .bg-gradient-mint     { background-color: hsl(var(--sage-light)); }
+  .bg-gradient-berry    { background-color: hsl(var(--bubblegum-light)); }
+  .bg-gradient-card     { background-color: hsl(var(--card)); }
+  .bg-gradient-sky      { background-color: hsl(var(--sky-light)); }
+
+  .shadow-pop  { box-shadow: var(--shadow-pop); }
+  .shadow-soft { box-shadow: var(--shadow-soft); }
+  .shadow-glow { box-shadow: var(--shadow-glow); }
+
+  .text-gradient-primary {
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--bubblegum)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Motion */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-3px); }
+}
+.animate-pop-in { animation: fade-in 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+.animate-float  { animation: float-soft 4s ease-in-out infinite; }
+.animate-wiggle { animation: none; }
+
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring) / 0.45);
+}

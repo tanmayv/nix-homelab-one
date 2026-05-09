@@ -46,6 +46,8 @@ in {
   };
 
   config = lib.mkIf cfg.postgresql.enable {
+    homelab.backups.postgresql.enable = lib.mkDefault true;
+
     services.postgresql = {
       enable = true;
       ensureDatabases = map (d: d.name) cfg.postgresql.databases;

@@ -19,6 +19,7 @@
       wireguard = import ./modules/homelab/wireguard;
       home-assistant = import ./modules/homelab/home-assistant;
       databases = import ./modules/homelab/databases;
+      backups = import ./modules/homelab/backups;
       neovim = import ./modules/homelab/neovim;
       nas = import ./modules/homelab/nas;
       edge-https-gateway = import ./modules/homelab/edge-https-gateway;
@@ -27,10 +28,12 @@
       services = import ./modules/homelab/services;
     };
   in {
-    nixosModules = modules // {
-      default = {
-        imports = builtins.attrValues modules;
+    nixosModules =
+      modules
+      // {
+        default = {
+          imports = builtins.attrValues modules;
+        };
       };
-    };
   };
 }

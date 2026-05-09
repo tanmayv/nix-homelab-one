@@ -4,7 +4,7 @@
   ...
 }: let
   cfg = config.homelab.aiSecrets;
-  baseDir = toString ../secrets/trusted/ai;
+  baseDir = ../secrets/trusted/ai;
   requests = lib.mapAttrs (
     name: req: let
       fileName = req.app + ".yaml";
