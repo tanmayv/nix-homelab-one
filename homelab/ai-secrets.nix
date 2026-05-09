@@ -10,7 +10,37 @@
       group = "root";
       mode = "0400";
       path = "/run/secrets/forgejo-initial-admin-password";
-      restartUnits = [ "forgejo-bootstrap-admin.service" ];
+      restartUnits = ["forgejo-bootstrap-admin.service"];
+    };
+
+    prowlarr-nzbgeek-api-key = {
+      app = "prowlarr";
+      key = "nzbgeek_api_key";
+      owner = "root";
+      group = "root";
+      mode = "0400";
+      path = "/run/secrets/prowlarr-nzbgeek-api-key";
+      restartUnits = ["prowlarr-configure-nzbgeek.service"];
+    };
+
+    music-assistant-home-assistant-token = {
+      app = "music-assistant";
+      key = "home_assistant_token";
+      owner = "hass";
+      group = "hass";
+      mode = "0400";
+      path = "/run/secrets/music-assistant-home-assistant-token";
+      restartUnits = ["home-assistant.service"];
+    };
+
+    beets-acoustid-api-key = {
+      app = "beets";
+      key = "acoustid_api_key";
+      owner = "tanmay";
+      group = "users";
+      mode = "0400";
+      path = "/run/secrets/beets-acoustid-api-key";
+      restartUnits = [];
     };
 
     # Example:
