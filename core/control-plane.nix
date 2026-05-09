@@ -6,19 +6,18 @@
 }: let
   cfg = config.homelab.controlPlane;
 
-  servicesPayload =
-    let
-      svcEntries = lib.attrValues (config.homelab.services.services or {});
-      appEntries = lib.attrValues (config.homelab.services.apps or {});
-      toRow = kind: s: {
-        inherit kind;
-        host = s.host;
-        access = s.access;
-        upstream = s.upstream;
-        websockets = s.websockets or false;
-      };
-    in
-      map (toRow "service") svcEntries ++ map (toRow "app") appEntries;
+  servicesPayload = let
+    svcEntries = lib.attrValues (config.homelab.services.services or {});
+    appEntries = lib.attrValues (config.homelab.services.apps or {});
+    toRow = kind: s: {
+      inherit kind;
+      host = s.host;
+      access = s.access;
+      upstream = s.upstream;
+      websockets = s.websockets or false;
+    };
+  in
+    map (toRow "service") svcEntries ++ map (toRow "app") appEntries;
 
   dnsRecordsPayload = map (r: {
     name = r.name;
@@ -109,6 +108,7 @@ in {
         "mosquitto.service"
         "ttyd.service"
         "ha-status-page.service"
+        "pi-remote-web-ui.service"
       ];
       description = "Systemd units whose logs may be queried through the control plane API.";
     };

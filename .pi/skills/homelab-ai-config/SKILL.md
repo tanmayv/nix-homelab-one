@@ -21,7 +21,9 @@ Do not edit:
 - `flakes/homelab-orchestration/**`
 - `secrets/**`
 
+
 If a task requires changing those files, stop and say the change is outside the AI-managed boundary.
+However if user explicitly asks you to edit the above files, its okay to do that.
 
 ## What this layer is allowed to manage
 
@@ -145,7 +147,27 @@ Never add plaintext secret values.
 nix flake check
 ```
 
-4. Summarize:
+4. If you created a new tracked file (especially under `secrets/**`), run `git add <path>` before validation/deploy. New files that are not added may be invisible to flake evaluation from the git repo.
+
+5. If you need to trigger a deploy/switch without sudo, prefer the control plane HTTP API:
+
+```bash
+curl -X POST http://127.0.0.1:9080/api/deployd/deploy \
+  -H 'content-type: application/json' \
+  -d '{}'
+```
+
+You may also pass explicit deploy parameters:
+
+```bash
+curl -X POST http://127.0.0.1:9080/api/deployd/deploy \
+  -H 'content-type: application/json' \
+  -d '{"flake":"/home/tanmay/nix-homelab-config","host":"dawnstar"}'
+```
+
+Prefer this over direct `homelab-deployd request ...` when the Unix socket is root-only.
+
+6. Summarize:
 - changed files
 - published hosts / ports / services affected
 - backup state/secret coverage added or confirmed stateless
@@ -158,3 +180,4 @@ nix flake check
 - Prefer declarative NixOS options over ad-hoc shell snippets.
 - If a service needs a secret, wire a path under `/run/secrets/...`, not plaintext.
 - If a change affects ingress/listeners, mention that deployd health may need re-checking.
+- For non-sudo deploys, use the control plane HTTP API on `127.0.0.1:9080` instead of assuming direct socket access to `homelab-deployd`.

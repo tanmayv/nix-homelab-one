@@ -1334,10 +1334,17 @@ in {
         name = "hass";
         owner = "hass";
       }
+      {
+        name = "wellness";
+        owner = "wellness";
+      }
     ];
     roles = [
       {
         name = "hass";
+      }
+      {
+        name = "wellness";
       }
     ];
   };

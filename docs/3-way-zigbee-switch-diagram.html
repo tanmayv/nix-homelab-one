@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3-Way Switch: Load-End Box + Zigbee Relay</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121933;
+      --text: #e8ecff;
+      --muted: #aab3d9;
+      --line: #7dd3fc;
+      --trav: #fbbf24;
+      --load: #34d399;
+      --ctl: #c084fc;
+      --warn: #f87171;
+    }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    .card { background: var(--panel); border: 1px solid #24305f; border-radius: 14px; padding: 18px; margin: 18px 0; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    @media (min-width: 1000px) { .grid { grid-template-columns: 1fr 1fr; } }
+    h1,h2,h3 { margin: 0 0 12px; }
+    p,li { color: var(--muted); line-height: 1.45; }
+    code { background: #0f1530; padding: 2px 6px; border-radius: 6px; color: #dbeafe; }
+    svg { width: 100%; height: auto; background: #0a0f24; border-radius: 12px; }
+    .ok { color: #bbf7d0; }
+    .warn { color: #fecaca; }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+    .legend span { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+    .sw { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>3-Way Switch with Load-End Box + Zigbee Relay</h1>
+    <p>This version matches your note: <strong>the switch box near the module has the load wire and two traveler wires</strong>. That means it is the <strong>load-end</strong> 3-way box. Usually the other switch box has the permanent <strong>line/live</strong>.</p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Before: typical existing 3-way</h2>
+        <svg viewBox="0 0 920 560" xmlns="http://www.w3.org/2000/svg">
+          <rect x="40" y="70" width="260" height="220" rx="14" fill="#1b2447" stroke="#3b4b8c"/>
+          <text x="170" y="110" text-anchor="middle" fill="#e8ecff" font-size="24" font-weight="700">Switch A (near module)</text>
+          <text x="170" y="138" text-anchor="middle" fill="#aab3d9" font-size="18">load end box</text>
+          <circle cx="95" cy="190" r="18" fill="#121933" stroke="#fbbf24" stroke-width="3"/>
+          <text x="95" y="196" text-anchor="middle" fill="#e8ecff">C</text>
+          <circle cx="215" cy="170" r="18" fill="#121933" stroke="#fbbf24" stroke-width="3"/>
+          <text x="215" y="176" text-anchor="middle" fill="#e8ecff">T1</text>
+          <circle cx="215" cy="215" r="18" fill="#121933" stroke="#fbbf24" stroke-width="3"/>
+          <text x="215" y="221" text-anchor="middle" fill="#e8ecff">T2</text>
+          <line x1="95" y1="190" x2="197" y2="170" stroke="#e8ecff" stroke-width="4"/>
+          <line x1="95" y1="190" x2="70" y2="330" stroke="#34d399" stroke-width="6"/>
+          <text x="48" y="360" fill="#34d399" font-size="18">to lamp load</text>
+
+          <rect x="360" y="70" width="260" height="220" rx="14" fill="#1b2447" stroke="#3b4b8c"/>
+          <text x="490" y="110" text-anchor="middle" fill="#e8ecff" font-size="24" font-weight="700">Switch B</text>
+          <text x="490" y="138" text-anchor="middle" fill="#aab3d9" font-size="18">other room / line end</text>
+          <circle cx="415" cy="190" r="18" fill="#121933" stroke="#fbbf24" stroke-width="3"/>
+          <text x="415" y="196" text-anchor="middle" fill="#e8ecff">C</text>
+          <circle cx="535" cy="170" r="18" fill="#121933" stroke="#fbbf24" stroke-width="3"/>
+          <text x="535" y="176" text-anchor="middle" fill="#e8ecff">T1</text>
+          <circle cx="535" cy="215" r="18" fill="#121933" stroke="#fbbf24" stroke-width="3"/>
+          <text x="535" y="221" text-anchor="middle" fill="#e8ecff">T2</text>
+          <line x1="415" y1="190" x2="517" y2="170" stroke="#e8ecff" stroke-width="4"/>
+          <line x1="415" y1="70" x2="415" y2="30" stroke="#7dd3fc" stroke-width="5"/>
+          <text x="415" y="22" text-anchor="middle" fill="#7dd3fc">Line/live</text>
+
+          <line x1="233" y1="170" x2="517" y2="170" stroke="#fbbf24" stroke-width="5"/>
+          <line x1="233" y1="215" x2="517" y2="215" stroke="#fbbf24" stroke-width="5"/>
+          <text x="375" y="158" text-anchor="middle" fill="#fbbf24">traveler 1</text>
+          <text x="375" y="243" text-anchor="middle" fill="#fbbf24">traveler 2</text>
+
+          <rect x="700" y="145" width="160" height="110" rx="14" fill="#1b2447" stroke="#3b4b8c"/>
+          <text x="780" y="185" text-anchor="middle" fill="#e8ecff" font-size="24" font-weight="700">Lamp</text>
+          <circle cx="780" cy="220" r="22" fill="#fde68a" stroke="#fbbf24" stroke-width="4"/>
+          <line x1="70" y1="330" x2="70" y2="430" stroke="#34d399" stroke-width="6"/>
+          <line x1="70" y1="430" x2="758" y2="430" stroke="#34d399" stroke-width="6"/>
+          <line x1="758" y1="430" x2="758" y2="242" stroke="#34d399" stroke-width="6"/>
+          <text x="420" y="420" text-anchor="middle" fill="#34d399">switched live reaches lamp from Switch A common</text>
+
+          <text x="455" y="520" text-anchor="middle" fill="#aab3d9" font-size="18">In this setup, the box near the lamp usually does not have permanent line.</text>
+        </svg>
+      </div>
+
+      <div class="card">
+        <h2>After: how control wiring would need to work</h2>
+        <svg viewBox="0 0 920 560" xmlns="http://www.w3.org/2000/svg">
+          <rect x="20" y="110" width="250" height="260" rx="14" fill="#1b2447" stroke="#3b4b8c"/>
+          <text x="145" y="150" text-anchor="middle" fill="#e8ecff" font-size="24" font-weight="700">Zigbee Relay</text>
+          <text x="145" y="176" text-anchor="middle" fill="#aab3d9" font-size="17">needs L and N to power itself</text>
+          <rect x="50" y="210" width="46" height="38" rx="6" fill="#121933" stroke="#7dd3fc"/><text x="73" y="235" text-anchor="middle" fill="#e8ecff">L</text>
+          <rect x="110" y="210" width="46" height="38" rx="6" fill="#121933" stroke="#7dd3fc"/><text x="133" y="235" text-anchor="middle" fill="#e8ecff">N</text>
+          <rect x="50" y="265" width="46" height="38" rx="6" fill="#121933" stroke="#34d399"/><text x="73" y="290" text-anchor="middle" fill="#e8ecff">L1</text>
+          <rect x="50" y="320" width="46" height="38" rx="6" fill="#121933" stroke="#c084fc"/><text x="73" y="345" text-anchor="middle" fill="#e8ecff">COM</text>
+          <rect x="110" y="320" width="46" height="38" rx="6" fill="#121933" stroke="#c084fc"/><text x="133" y="345" text-anchor="middle" fill="#e8ecff">S1</text>
+
+          <rect x="330" y="70" width="240" height="200" rx="14" fill="#1b2447" stroke="#3b4b8c"/>
+          <text x="450" y="110" text-anchor="middle" fill="#e8ecff" font-size="24" font-weight="700">Switch A</text>
+          <text x="450" y="136" text-anchor="middle" fill="#aab3d9" font-size="18">near module / load-end</text>
+          <circle cx="385" cy="185" r="18" fill="#121933" stroke="#c084fc" stroke-width="3"/>
+          <text x="385" y="191" text-anchor="middle" fill="#e8ecff">C</text>
+          <circle cx="490" cy="165" r="18" fill="#121933" stroke="#fbbf24" stroke-width="3"/>
+          <text x="490" y="171" text-anchor="middle" fill="#e8ecff">T1</text>
+          <circle cx="490" cy="210" r="18" fill="#121933" stroke="#fbbf24" stroke-width="3"/>
+          <text x="490" y="216" text-anchor="middle" fill="#e8ecff">T2</text>
+          <line x1="385" y1="185" x2="472" y2="165" stroke="#e8ecff" stroke-width="4"/>
+
+          <rect x="650" y="70" width="240" height="200" rx="14" fill="#1b2447" stroke="#3b4b8c"/>
+          <text x="770" y="110" text-anchor="middle" fill="#e8ecff" font-size="24" font-weight="700">Switch B</text>
+          <text x="770" y="136" text-anchor="middle" fill="#aab3d9" font-size="18">other room</text>
+          <circle cx="705" cy="185" r="18" fill="#121933" stroke="#c084fc" stroke-width="3"/>
+          <text x="705" y="191" text-anchor="middle" fill="#e8ecff">C</text>
+          <circle cx="810" cy="165" r="18" fill="#121933" stroke="#fbbf24" stroke-width="3"/>
+          <text x="810" y="171" text-anchor="middle" fill="#e8ecff">T1</text>
+          <circle cx="810" cy="210" r="18" fill="#121933" stroke="#fbbf24" stroke-width="3"/>
+          <text x="810" y="216" text-anchor="middle" fill="#e8ecff">T2</text>
+          <line x1="705" y1="185" x2="792" y2="165" stroke="#e8ecff" stroke-width="4"/>
+
+          <rect x="680" y="360" width="170" height="110" rx="14" fill="#1b2447" stroke="#3b4b8c"/>
+          <text x="765" y="400" text-anchor="middle" fill="#e8ecff" font-size="24" font-weight="700">Lamp</text>
+          <circle cx="765" cy="435" r="22" fill="#fde68a" stroke="#fbbf24" stroke-width="4"/>
+
+          <line x1="96" y1="338" x2="385" y2="338" stroke="#c084fc" stroke-width="5"/>
+          <line x1="385" y1="338" x2="385" y2="203" stroke="#c084fc" stroke-width="5"/>
+          <text x="240" y="328" text-anchor="middle" fill="#c084fc">COM to common of switch A</text>
+
+          <line x1="156" y1="338" x2="705" y2="338" stroke="#c084fc" stroke-width="5"/>
+          <line x1="705" y1="338" x2="705" y2="203" stroke="#c084fc" stroke-width="5"/>
+          <text x="432" y="362" text-anchor="middle" fill="#c084fc">S1 must also reach switch B common</text>
+
+          <line x1="508" y1="165" x2="792" y2="165" stroke="#fbbf24" stroke-width="5"/>
+          <line x1="508" y1="210" x2="792" y2="210" stroke="#fbbf24" stroke-width="5"/>
+          <text x="650" y="153" text-anchor="middle" fill="#fbbf24">traveler 1</text>
+          <text x="650" y="238" text-anchor="middle" fill="#fbbf24">traveler 2</text>
+
+          <line x1="96" y1="284" x2="650" y2="284" stroke="#34d399" stroke-width="6"/>
+          <line x1="650" y1="284" x2="650" y2="425" stroke="#34d399" stroke-width="6"/>
+          <line x1="650" y1="425" x2="743" y2="425" stroke="#34d399" stroke-width="6"/>
+          <text x="375" y="274" text-anchor="middle" fill="#34d399">L1 to lamp load</text>
+
+          <text x="455" y="520" text-anchor="middle" fill="#fecaca" font-size="18">If the relay is in Switch A box, you still need L, N, and one control wire path to Switch B.</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Answer for your exact case</h2>
+      <ul>
+        <li><strong>Yes</strong>, if you want to use <code>S1</code>/<code>COM</code> with both existing 3-way switches, then one module input wire effectively has to reach the <strong>other switch box</strong> too.</li>
+        <li>With your current box having only <strong>load + traveler 1 + traveler 2</strong>, that box usually does <strong>not</strong> have enough conductors for an easy relay install there.</li>
+        <li>The relay also needs <code>L</code> and <code>N</code>. If the near box only has load and travelers, it likely has <strong>no permanent line</strong>, and maybe no neutral either.</li>
+      </ul>
+      <p class="warn">So the relay usually should <strong>not</strong> be installed in that box unless you also have permanent line and neutral there.</p>
+      <p class="warn">I am not giving exact wire-by-wire mains instructions here because that depends on verifying which conductor is line, load, traveler, and neutral with a meter and on whether <code>S1/COM</code> are dry-contact or line-sensing inputs.</p>
+    </div>
+
+    <div class="card">
+      <h2>Step-by-step planning checklist</h2>
+      <ol>
+        <li>Turn power <strong>off</strong> and verify dead with a proper tester.</li>
+        <li>Identify and label every conductor in both boxes: <code>load</code>, <code>traveler 1</code>, <code>traveler 2</code>, <code>line</code>, and <code>neutral</code>.</li>
+        <li>Confirm from the relay manual whether <code>S1/COM</code> are <strong>dry-contact</strong> inputs or expect <strong>line/live</strong> on <code>COM</code>.</li>
+        <li>Choose the relay location only where <code>L</code>, <code>N</code>, and the lamp <code>load</code> are all available.</li>
+        <li>If the relay is not in the same box as both switches, confirm you still have a conductor path for relay input wiring between switch boxes.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>How the existing wires are usually reused</h2>
+      <ul>
+        <li>The old switched-lamp function is removed from the 3-way switches.</li>
+        <li>The lamp is switched only by the relay output <code>L1</code>.</li>
+        <li>The two existing traveler wires are usually reused as the traveler pair between Switch A and Switch B.</li>
+        <li>The common terminal on Switch A is used for one relay input side, and the common terminal on Switch B is used for the other relay input side.</li>
+        <li>That means one relay input lead must still reach the other switch box.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>What to disconnect conceptually</h2>
+      <ul>
+        <li>Disconnect the lamp <strong>load</strong> from being switched by the old 3-way common.</li>
+        <li>Stop using the 3-way switches to carry lamp mains directly.</li>
+        <li>Keep the traveler pair only for control continuity between the two switches.</li>
+      </ul>
+      <p class="warn">The exact terminal moves depend on which box actually has line and neutral, so verify first before moving any conductors.</p>
+    </div>
+
+    <div class="card">
+      <h2>Practical outcome for your load-end box</h2>
+      <ul>
+        <li>If Switch A really has only <code>load + traveler 1 + traveler 2</code>, then it is usually a poor place for the relay.</li>
+        <li>The relay more likely belongs at the <strong>light fixture</strong> or in the <strong>other switch box</strong> where line and neutral exist.</li>
+        <li>If you keep the relay near Switch A, you likely need extra conductors or a different control approach.</li>
+        <li>The easiest alternative is often: one physical switch on the relay input and a <strong>wireless Zigbee button</strong> for the second location.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Are <code>S1</code> and <code>COM</code> shorted?</h2>
+      <p><strong>No.</strong> They are separate terminals. The two 3-way switches and traveler wires only connect them together in certain switch positions.</p>
+      <ul>
+        <li><code>COM</code> from module → common of switch A</li>
+        <li><code>S1</code> from module → common of switch B</li>
+        <li>travelers stay traveler-to-traveler</li>
+        <li>when switch positions line up, there is continuity between <code>COM</code> and <code>S1</code></li>
+        <li>when they do not line up, the path is open</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Multimeter test procedure</h2>
+      <p class="warn"><strong>Power off first.</strong> Do continuity/ohms tests only with the breaker off and wires disconnected from the switches.</p>
+      <ol>
+        <li>Turn the breaker <strong>off</strong>.</li>
+        <li>Use the meter on <strong>AC volts</strong> to verify nothing in the boxes is live.</li>
+        <li>Take photos of both switch boxes before disconnecting anything.</li>
+        <li>Label each switch terminal before removal: <code>C</code>, <code>T1</code>, <code>T2</code>.</li>
+        <li>Disconnect all three conductors from <strong>Switch A</strong> and all three from <strong>Switch B</strong>.</li>
+        <li>Keep every loose conductor separated so they do not touch.</li>
+      </ol>
+
+      <h3>Test 1: find the traveler pair between Switch A and Switch B</h3>
+      <ol>
+        <li>At <strong>Switch A</strong>, twist together any two loose wires.</li>
+        <li>At <strong>Switch B</strong>, use continuity mode or low-ohms mode and test wire pairs until one pair rings/reads near zero ohms.</li>
+        <li>That matching pair is the traveler pair between the boxes.</li>
+        <li>The one remaining unmatched wire in each box is the old <strong>common-side</strong> conductor.</li>
+      </ol>
+      <p>Expected result:</p>
+      <ul>
+        <li>unmatched wire at <strong>Switch A</strong> = likely <strong>load to lamp</strong></li>
+        <li>unmatched wire at <strong>Switch B</strong> = likely <strong>line/live feed</strong></li>
+      </ul>
+
+      <h3>Test 2: verify each 3-way switch itself</h3>
+      <ol>
+        <li>With the switch fully disconnected, put one probe on the <strong>common</strong> terminal.</li>
+        <li>Put the other probe on one traveler terminal.</li>
+        <li>Flip the switch: one position should show continuity, the other should open.</li>
+        <li>Move the probe to the other traveler and repeat.</li>
+      </ol>
+      <p>Expected result:</p>
+      <ul>
+        <li>position 1: <code>C ↔ T1</code></li>
+        <li>position 2: <code>C ↔ T2</code></li>
+      </ul>
+
+      <h3>Test 3: verify the load conductor at Switch A</h3>
+      <ol>
+        <li>Keep breaker <strong>off</strong>.</li>
+        <li>If you can safely access the light fixture, identify the lamp's switched-live/load conductor.</li>
+        <li>Temporarily disconnect that load conductor from the fixture if needed for a clean reading.</li>
+        <li>Use continuity mode between the suspected unmatched wire at <strong>Switch A</strong> and the lamp switched-live conductor.</li>
+      </ol>
+      <p>Expected result:</p>
+      <ul>
+        <li>continuity = that unmatched wire at Switch A is the <strong>load</strong></li>
+      </ul>
+
+      <h3>Test 4: verify the line/live conductor at Switch B</h3>
+      <p class="warn">This is the only live-power test.</p>
+      <ol>
+        <li>Keep all loose conductors separated so nothing can touch.</li>
+        <li>Turn breaker <strong>on</strong>.</li>
+        <li>Set meter to <strong>AC volts</strong>.</li>
+        <li>Measure each loose wire at <strong>Switch B</strong> to neutral or ground.</li>
+        <li>One wire should show mains voltage all the time: that is the <strong>line/live</strong>.</li>
+        <li>Turn breaker <strong>off again</strong> before touching any wires.</li>
+      </ol>
+
+      <h3>Expected final mapping if your assumption is correct</h3>
+      <ul>
+        <li><strong>Switch A box</strong>: one load wire + two travelers</li>
+        <li><strong>Switch B box</strong>: one line/live wire + two travelers</li>
+      </ul>
+
+      <h3>What this confirms</h3>
+      <ul>
+        <li>If the tests match, then the box near the module is a <strong>load-end</strong> box.</li>
+        <li>That usually means it is <strong>not the best place</strong> for this relay unless line and neutral are also present.</li>
+        <li>The relay will more likely need to go in the <strong>other switch box</strong> or at the <strong>light fixture</strong>.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Recommended options</h2>
+      <ol>
+        <li>Put the relay where <strong>line + neutral + load</strong> are all available, often at the light fixture or the other switch box.</li>
+        <li>Or use only <strong>one physical switch</strong> on <code>S1/COM</code> and make the second location a wireless Zigbee button.</li>
+        <li>Or have an electrician pull an additional conductor if you want to preserve two wired switch locations with this relay.</li>
+      </ol>
+      <p class="ok">That is often much easier than trying to reuse a load-end 3-way box with only 3 conductors.</p>
+    </div>
+
+    <div class="card">
+      <div class="legend">
+        <span><i class="sw" style="background:#7dd3fc"></i> line / neutral</span>
+        <span><i class="sw" style="background:#34d399"></i> lamp load</span>
+        <span><i class="sw" style="background:#fbbf24"></i> travelers</span>
+        <span><i class="sw" style="background:#c084fc"></i> relay switch-input wiring</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
