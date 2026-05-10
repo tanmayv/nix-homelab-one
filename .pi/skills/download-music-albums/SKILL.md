@@ -15,7 +15,7 @@ Use this skill when asked to queue or download an album through the homelab musi
 
 ## Goal
 
-Queue an album in `Lidarr`, let `Prowlarr` provide indexers, and send the release to `NZBGet`.
+Queue an album in `Lidarr`, let `Prowlarr` provide indexers, send the release to `NZBGet`, and after import use `beet-nas` to add/repair MusicBrainz-style tags on the album files in the NAS library.
 
 ## Local services
 
@@ -23,6 +23,8 @@ Queue an album in `Lidarr`, let `Prowlarr` provide indexers, and send the releas
 - Prowlarr: `http://127.0.0.1:9696`
 - NZBGet: `http://127.0.0.1:6789`
 - Lidarr API root: `/api/v1`
+- Music library root: `/mnt/nas/media/Music`
+- Tagging command: `beet-nas` (installed wrapper for beets configured for the NAS music library)
 
 ## Workflow
 
@@ -37,11 +39,14 @@ Queue an album in `Lidarr`, let `Prowlarr` provide indexers, and send the releas
    - `/command`
    - `/queue`
    - NZBGet queue/status if needed
+9. After Lidarr imports the album into `/mnt/nas/media/Music/<Artist>/<Album (Year)>`, run `beet-nas` on the imported album folder to add/repair tags and embedded artwork.
+10. Rescan/refresh Lidarr if beets changed files significantly.
 
 Important:
-- Lidarr can only import into destinations that are under a configured Lidarr root folder.
-- If Lidarr reports `Destination folder ... is not in a Root Folder`, add the destination path as a root folder first.
-- This can matter both for the library path (for example `/mnt/nas/media/Music`) and, in stubborn import cases, the NZBGet completed music path (for example `/var/lib/nzbget/downloads/completed/Music`).
+- Lidarr root folders must be final library paths, not NZBGet completed download paths.
+- The expected/only normal Lidarr root folder is `/mnt/nas/media/Music`.
+- Do not add `/var/lib/nzbget/downloads/completed/Music` as a Lidarr root folder. Use remote path mappings for download-client completed paths instead.
+- If Lidarr reports `Destination folder ... is not in a Root Folder`, fix the artist/root-folder configuration so the artist lives under `/mnt/nas/media/Music`.
 
 ## Example: add Michael Jackson and search for Thriller
 
@@ -96,6 +101,45 @@ curl -fsS -X POST -H "X-Api-Key: $LIDARR_API" -H 'Content-Type: application/json
   -d '{"name":"AlbumSearch","albumIds":[12]}'
 ```
 
+## Post-import tagging with beet-nas
+
+After Lidarr has imported an album, use `beet-nas` to tag the album files in place. The wrapper is configured declaratively to use:
+
+```yaml
+directory: /mnt/nas/media/Music
+move: no
+copy: no
+write: yes
+plugins: musicbrainz, chroma, fetchart, embedart, scrub, mbsync
+```
+
+Typical supervised tagging run:
+
+```bash
+ALBUM_DIR='/mnt/nas/media/Music/Michael Jackson/Dangerous (1991)'
+beet-nas import "$ALBUM_DIR"
+```
+
+Useful checks:
+
+```bash
+beet-nas ls 'artist:Michael Jackson album:Dangerous'
+beet-nas info "$ALBUM_DIR"/*.flac | head -80
+```
+
+If tags were changed, refresh Lidarr's view of the artist/album:
+
+```bash
+curl -fsS -X POST -H "X-Api-Key: $LIDARR_API" -H 'Content-Type: application/json' \
+  "$BASE/command" \
+  -d '{"name":"RescanFolders","folders":["/mnt/nas/media/Music/Michael Jackson"]}'
+```
+
+Notes:
+- Prefer a supervised `beet-nas import` for new albums so bad matches are not accepted silently.
+- Do not point beets at NZBGet completed folders. Tag only the final imported album folder under `/mnt/nas/media/Music`.
+- The command is `beet-nas` in this repo, not `beets-nas`.
+
 ## Root folder note
 
 Check current root folders:
@@ -120,21 +164,7 @@ curl -fsS -X POST -H "X-Api-Key: $LIDARR_API" -H 'Content-Type: application/json
   }'
 ```
 
-If import still fails with `not in a Root Folder`, you may also need to add the completed download path used during import, for example:
-
-```bash
-curl -fsS -X POST -H "X-Api-Key: $LIDARR_API" -H 'Content-Type: application/json' \
-  "$BASE/rootfolder" \
-  -d '{
-    "name":"NZBGet Music Completed",
-    "path":"/var/lib/nzbget/downloads/completed/Music",
-    "defaultMetadataProfileId":1,
-    "defaultQualityProfileId":1,
-    "defaultMonitorOption":"all",
-    "defaultNewItemMonitorOption":"all",
-    "defaultTags":[]
-  }'
-```
+Do not add the NZBGet completed directory as a root folder. If completed-path imports fail, check Lidarr's download-client remote path mappings instead.
 
 ## Verification
 
@@ -149,6 +179,7 @@ If the item is queued in Lidarr but not downloading, check whether NZBGet is pau
 
 - This is usually a live-only app action, not a repo change.
 - Be careful to pick the right artist and album.
-- If `rootfolder` is empty, add the library path before expecting imports to work.
-- Lidarr imports can fail even when downloads succeed if the destination path is not under a configured root folder.
-- Report whether the artist was added, the album search was triggered, and the release was queued successfully.
+- If `rootfolder` is empty, add `/mnt/nas/media/Music` before expecting imports to work.
+- Lidarr imports can fail even when downloads succeed if the artist destination path is not under `/mnt/nas/media/Music`.
+- After import, tag the final album directory with `beet-nas import "$ALBUM_DIR"` and report whether tagging completed or needs user review.
+- Report whether the artist was added, the album search was triggered, the release was queued/imported successfully, and tags/artwork were applied with `beet-nas`.

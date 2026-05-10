@@ -651,6 +651,9 @@ in {
       media_dir = ["A,/mnt/nas/media/Music"];
       inotify = "yes";
       port = 8200;
+      # Present the music navigation tree directly to DLNA clients so they see
+      # Artists/Albums/Genres/Playlists without an extra top-level Music hop.
+      root_container = "M";
       # Bind to both homelab LAN and upstream/home network so DLNA clients on
       # either side can fetch media. SSDP discovery is still link-local; if a
       # client cannot auto-discover it, add dawnstar manually at port 8200.

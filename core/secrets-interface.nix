@@ -5,15 +5,28 @@
 }: let
   cfg = config.homelab.aiSecrets;
   baseDir = ../secrets/trusted/ai;
+  # `builtins.pathExists (baseDir + "/" + fileName)` is unreliable when the
+  # flake source is a dirty-tree store copy: the path coercion can yield a
+  # store path that does not contain the requested file even when the file
+  # exists in the flake source. `builtins.readDir` of `baseDir` resolves
+  # against the same store entry the path literal lives in, so directory
+  # membership is a reliable existence check.
+  baseDirEntries =
+    if builtins.pathExists baseDir
+    then builtins.readDir baseDir
+    else {};
   requests = lib.mapAttrs (
     name: req: let
       fileName = req.app + ".yaml";
-      sopsFile = baseDir + "/" + fileName;
+      # Use string interpolation rather than `baseDir + "/" + fileName`:
+      # `path + "/"` normalizes the trailing slash, so the subsequent
+      # `+ fileName` concatenates with no separator (e.g. `aibeets.yaml`).
+      sopsFile = baseDir + "/${fileName}";
     in
       req
       // {
         inherit fileName sopsFile;
-        exists = builtins.pathExists sopsFile;
+        exists = builtins.hasAttr fileName baseDirEntries;
       }
   ) cfg.requests;
 in {

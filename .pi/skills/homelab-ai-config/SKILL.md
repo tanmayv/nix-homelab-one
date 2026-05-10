@@ -41,7 +41,6 @@ Do not set:
 - `homelab.firewall.*`
 - `homelab.router.*`
 - `homelab.wireguard.*`
-- `homelab.deployd.*`
 
 ## When adding a new service
 
@@ -147,37 +146,18 @@ Never add plaintext secret values.
 nix flake check
 ```
 
-4. If you created a new tracked file (especially under `secrets/**`), run `git add <path>` before validation/deploy. New files that are not added may be invisible to flake evaluation from the git repo.
+4. If you created a new tracked file (especially under `secrets/**`), run `git add <path>` before validation. New files that are not added may be invisible to flake evaluation from the git repo.
 
-5. If you need to trigger a deploy/switch without sudo, prefer the control plane HTTP API:
-
-```bash
-curl -X POST http://127.0.0.1:9080/api/deployd/deploy \
-  -H 'content-type: application/json' \
-  -d '{}'
-```
-
-You may also pass explicit deploy parameters:
-
-```bash
-curl -X POST http://127.0.0.1:9080/api/deployd/deploy \
-  -H 'content-type: application/json' \
-  -d '{"flake":"/home/tanmay/nix-homelab-config","host":"dawnstar"}'
-```
-
-Prefer this over direct `homelab-deployd request ...` when the Unix socket is root-only.
-
-6. Summarize:
+5. Summarize:
 - changed files
 - published hosts / ports / services affected
 - backup state/secret coverage added or confirmed stateless
 - whether a new secret request was added
-- whether deployd health expectations might be affected
+- whether service health expectations might be affected
 
 ## Notes
 
 - Keep `homelab.services` the source of truth for proxy/DNS publication.
 - Prefer declarative NixOS options over ad-hoc shell snippets.
 - If a service needs a secret, wire a path under `/run/secrets/...`, not plaintext.
-- If a change affects ingress/listeners, mention that deployd health may need re-checking.
-- For non-sudo deploys, use the control plane HTTP API on `127.0.0.1:9080` instead of assuming direct socket access to `homelab-deployd`.
+- If a change affects ingress/listeners, mention that service health may need re-checking.

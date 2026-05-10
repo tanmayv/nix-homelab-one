@@ -1,0 +1,21 @@
+{
+  "04-A1-B2-C3-D4": {
+    "type": "album",
+    "name": "21",
+    "player_id": "-675947955"
+  },
+  "04-11-22-33-44": {
+    "type": "playlist",
+    "name": "Best of Michael Jackson and Linkin Park"
+  },
+  "04-AA-BB-CC-DD": {
+    "type": "artist",
+    "name": "Linkin Park",
+    "player_id": "-675947955"
+  },
+  "04-DE-AD-BE-EF": {
+    "type": "track",
+    "uri": "library://track/42",
+    "player_id": "-675947955"
+  }
+}
