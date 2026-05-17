@@ -33,15 +33,19 @@
     deploydEnabled = config.homelab.deployd.enable or false;
     deploydBin = "/run/current-system/sw/bin/homelab-deployd";
     journalctlBin = "${pkgs.systemd}/bin/journalctl";
+    systemctlBin = "${pkgs.systemd}/bin/systemctl";
     nixBin = "${pkgs.nix}/bin/nix";
     userManagedFile = cfg.userManagedFile;
     managedUsers = ["root" "tanmay"];
     defaultFlake = cfg.defaultFlake;
     confirmationTimeout = config.homelab.deployd.confirmationTimeout or "10m";
     healthProfiles = config.homelab.deployd.healthProfiles or [];
+    fulfillSecretScript = cfg.fulfillSecretScript;
+    aiSecretsDirectory = cfg.aiSecretsDirectory;
     services = servicesPayload;
     dnsRecords = dnsRecordsPayload;
     pendingSecrets = config.homelab.aiSecrets.pending or [];
+    secretInventory = config.homelab.aiSecrets.inventory or {};
     allowedLogUnits = cfg.allowedLogUnits;
   };
 
@@ -96,6 +100,18 @@ in {
       type = lib.types.str;
       default = "/var/lib/dnsmasq/dnsmasq.leases";
       description = "dnsmasq leases file to expose via the API.";
+    };
+
+    fulfillSecretScript = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = "${cfg.defaultFlake}/scripts/fulfill-ai-secret.sh";
+      description = "Trusted helper used by the control plane to fulfill requested secrets without returning plaintext.";
+    };
+
+    aiSecretsDirectory = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = "${cfg.defaultFlake}/secrets/trusted/ai";
+      description = "Mutable AI secret directory used to re-check fulfilled secret file existence at runtime.";
     };
 
     allowedLogUnits = lib.mkOption {

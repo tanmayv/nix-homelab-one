@@ -197,21 +197,22 @@
       };
       extension-schema-fixtures = let
         python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
-      in pkgs.runCommand "extension-schema-fixtures" {} ''
-        ${python}/bin/python ${./scripts/validate-extension-schemas.py} \
-          ${./schemas/extensions/source-registry-v1alpha1.schema.json} ${./tests/fixtures/extensions/source-registry.sample.json} \
-          ${./schemas/extensions/instance-v1alpha1.schema.json} ${./tests/fixtures/extensions/instance.sample.json} \
-          ${./schemas/extensions/pack-metadata-v1alpha1.schema.json} ${./tests/fixtures/extensions/pack-metadata.sample.json} \
-          ${./schemas/extensions/extension-ir-v1alpha1.schema.json} ${./tests/fixtures/extensions/extension-ir.sample.json} \
-          ${./schemas/extensions/source-registry-v1alpha1.schema.json} ${./extensions/sources.json} \
-          --dir-schema ${./schemas/extensions/instance-v1alpha1.schema.json} ${./extensions/instances} \
-          --cross-check \
-          ${./tests/fixtures/extensions/source-registry.sample.json} \
-          ${./tests/fixtures/extensions/instance.sample.json} \
-          ${./tests/fixtures/extensions/pack-metadata.sample.json} \
-          ${./tests/fixtures/extensions/extension-ir.sample.json}
-        touch $out
-      '';
+      in
+        pkgs.runCommand "extension-schema-fixtures" {} ''
+          ${python}/bin/python ${./scripts/validate-extension-schemas.py} \
+            ${./schemas/extensions/source-registry-v1alpha1.schema.json} ${./tests/fixtures/extensions/source-registry.sample.json} \
+            ${./schemas/extensions/instance-v1alpha1.schema.json} ${./tests/fixtures/extensions/instance.sample.json} \
+            ${./schemas/extensions/pack-metadata-v1alpha1.schema.json} ${./tests/fixtures/extensions/pack-metadata.sample.json} \
+            ${./schemas/extensions/extension-ir-v1alpha1.schema.json} ${./tests/fixtures/extensions/extension-ir.sample.json} \
+            ${./schemas/extensions/source-registry-v1alpha1.schema.json} ${./extensions/sources.json} \
+            --dir-schema ${./schemas/extensions/instance-v1alpha1.schema.json} ${./extensions/instances} \
+            --cross-check \
+            ${./tests/fixtures/extensions/source-registry.sample.json} \
+            ${./tests/fixtures/extensions/instance.sample.json} \
+            ${./tests/fixtures/extensions/pack-metadata.sample.json} \
+            ${./tests/fixtures/extensions/extension-ir.sample.json}
+          touch $out
+        '';
       extensions-prototype-wellness = import ./tests/extensions-prototype-wellness.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
@@ -223,6 +224,39 @@
       extensions-prototype-state-dirs = import ./tests/extensions-prototype-state-dirs.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
+      };
+      extensions-prototype-publish-lan = import ./tests/extensions-prototype-publish-lan.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+        servicesModule = homelabModules.services;
+        serviceRegistryModule = homelabModules.service-registry;
+        lanHttpsProxyModule = homelabModules.lan-https-proxy;
+        routerModule = homelabModules.router;
+        firewallModule = homelabModules.firewall;
+        netnsModule = homelabModules.netns;
+      };
+      extensions-prototype-secret-requests = import ./tests/extensions-prototype-secret-requests.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+        secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
+      };
+      extensions-prototype-secret-consumption = import ./tests/extensions-prototype-secret-consumption.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+      };
+      extensions-prototype-identifier-validation = import ./tests/extensions-prototype-identifier-validation.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+      };
+      extensions-prototype-wellness-e2e = import ./tests/extensions-prototype-wellness-e2e.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+        secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
+      };
+      extensions-prototype-nfc-music-proxy-e2e = import ./tests/extensions-prototype-nfc-music-proxy-e2e.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+        secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
       };
     };
 

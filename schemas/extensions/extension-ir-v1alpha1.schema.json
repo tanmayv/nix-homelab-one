@@ -26,7 +26,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
           },
           "runtime": {
             "type": "object",
@@ -55,7 +55,7 @@
               "additionalProperties": false,
               "required": ["name", "containerPort", "protocol"],
               "properties": {
-                "name": {"type": "string", "minLength": 1},
+                "name": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
                 "containerPort": {"type": "integer", "minimum": 1, "maximum": 65535},
                 "protocol": {"enum": ["tcp", "udp"]}
               }
@@ -68,7 +68,7 @@
               "additionalProperties": false,
               "required": ["logicalName", "format", "content"],
               "properties": {
-                "logicalName": {"type": "string", "minLength": 1},
+                "logicalName": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
                 "format": {"type": "string", "minLength": 1},
                 "content": {"type": "string"}
               }
@@ -81,7 +81,7 @@
               "additionalProperties": false,
               "required": ["logicalName", "purpose"],
               "properties": {
-                "logicalName": {"type": "string", "minLength": 1},
+                "logicalName": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
                 "purpose": {"type": "string", "minLength": 1}
               }
             }
@@ -93,8 +93,8 @@
               "additionalProperties": false,
               "required": ["logicalName", "secretId"],
               "properties": {
-                "logicalName": {"type": "string", "minLength": 1},
-                "secretId": {"type": "string", "minLength": 1}
+                "logicalName": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
+                "secretId": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"}
               }
             }
           }
@@ -120,8 +120,8 @@
         "required": ["type", "service"],
         "properties": {
           "type": {"enum": ["http", "tcp", "process"]},
-          "service": {"type": "string", "minLength": 1},
-          "portName": {"type": "string", "minLength": 1},
+          "service": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
+          "portName": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
           "path": {"type": "string"},
           "expect": {"type": "integer"}
         }
@@ -135,8 +135,8 @@
         "required": ["host", "service", "portName", "access"],
         "properties": {
           "host": {"type": "string", "minLength": 1},
-          "service": {"type": "string", "minLength": 1},
-          "portName": {"type": "string", "minLength": 1},
+          "service": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
+          "portName": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
           "access": {"enum": ["lan", "lan+vpn", "public"]}
         }
       }
@@ -148,8 +148,8 @@
         "additionalProperties": false,
         "required": ["service", "stateDir", "recoveryNote"],
         "properties": {
-          "service": {"type": "string", "minLength": 1},
-          "stateDir": {"type": "string", "minLength": 1},
+          "service": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
+          "stateDir": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
           "recoveryNote": {"type": "string", "minLength": 1}
         }
       }

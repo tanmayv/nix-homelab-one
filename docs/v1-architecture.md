@@ -176,6 +176,26 @@ Recommended first candidates to prove the model:
 4. `Forgejo`
 5. one media component later, not the full stack at once
 
+## Near-term operator milestone
+Work toward a v1 operator flow where these can run in the new approved-pack/instance model:
+- Forgejo
+- wellness
+- music server components
+- Music Assistant
+
+Target operator experience:
+1. approve or update the extension instance config in git
+2. deploy through `homelab-deployd`
+3. open the control-plane web UI
+4. see which logical secrets are required for each instance
+5. set or update those secret values through the web UI without SSHing into the host
+
+This implies the platform must know, before deployment is considered healthy:
+- which secrets a pack declares
+- which concrete secret ids an instance binds to those logical secrets
+- which units should restart after a secret is fulfilled
+- which instances are still pending secret fulfillment
+
 ---
 
 ## Home Assistant in v1
@@ -787,12 +807,23 @@ Implementation tracking snapshot:
 - [x] minimal generic-app lowerer prototype behind a VM test
 - [x] authoritative-data-driven generic-app lowering prototype in a VM
 - [x] prototype stateDirs lowering in a VM
-- [ ] first two extension migration prototypes (`wellness`, `nfc-music-proxy`)
+- [x] prototype LAN publishRequests lowering into homelab.services/service-registry in a VM
+- [x] prototype secretRefs metadata-only lowering into AI secret request inventory in a VM
+- [x] control-plane read-only secret inventory API/dashboard slice
+- [x] control-plane write-only secret fulfillment API/dashboard prototype slice
+- [x] reduced/redacted AI-facing secret inventory shape + dashboard escaping follow-up
+- [x] durable fulfillment refresh semantics across control-plane restart in the VM fixture (per-secret runtime path when available; file fallback otherwise)
+- [x] prototype runtime secret consumption lowering for one extension service in a VM (systemd credentials from logical secret refs)
+- [x] first real extension migration prototype (`wellness`) end to end in a VM (secret request inventory -> control-plane fulfillment -> runtime secret consumption -> service starts)
+- [x] safe identifier/path validation for secret logical names and resolved secret ids in schemas + prototype lowering
+- [x] pending-secret service activation semantics for prototype services (skip before fulfillment; start/restart declared units after fulfillment)
+- [x] second extension migration prototype (`nfc-music-proxy`-shaped, using the real proxy app code) end to end in a VM
+- [x] first two extension migration prototypes (`wellness`, `nfc-music-proxy`)
 
 Likely next implementation/design tasks:
 - extend authoritative repo data validation beyond source registry + instances to packs and IR
 - validate authoritative repo data files against the registry, instance, pack metadata, and Extension IR contracts
-- extend the prototype lowerer from authoritative-data-driven runtime lowering to service publication and secret-aware generic-app lowering
+- migrate one more real extension service/package/settings path beyond synthetic fixture commands
 - define exact inventory and deployment JSON contracts
 - define MCP tool schemas and auth scopes
 - decide concrete repo paths for instance config and approved source registry

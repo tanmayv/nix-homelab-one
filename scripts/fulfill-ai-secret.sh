@@ -2,12 +2,22 @@
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-  echo "Usage: $0 <secret-name> [value]" >&2
+  echo "Usage: $0 <secret-name> [value|--stdin]" >&2
   exit 2
 fi
 
 secret_name="$1"
-secret_value="${2-}"
+secret_value=""
+secret_source="prompt"
+
+if [ "${2-}" = "--stdin" ]; then
+  secret_value="$(cat)"
+  secret_source="stdin"
+elif [ "$#" -eq 2 ]; then
+  secret_value="$2"
+  secret_source="arg"
+fi
+
 repo_root="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 requests_file="$repo_root/homelab/ai-secrets.nix"
 secrets_dir="$repo_root/secrets/trusted/ai"
@@ -29,7 +39,7 @@ secret_file="$secrets_dir/${app_name}.yaml"
 
 mkdir -p "$secrets_dir"
 
-if [ -z "$secret_value" ]; then
+if [ "$secret_source" = "prompt" ]; then
   read -rsp "Secret value for ${secret_name}: " secret_value
   echo
 fi
@@ -39,10 +49,18 @@ if [ ! -f "$secret_file" ]; then
   printf '{}\n' > "$secret_file"
 fi
 
-sudo --preserve-env=secret_value env \
-  secret_value="$secret_value" \
-  SOPS_AGE_KEY_FILE=/run/secrets.d/age-keys.txt \
-  nix shell nixpkgs#sops -c \
-  sops set "$secret_file" "[\"${key_name}\"]" '"'"$secret_value"'"'
+if [ "$(id -u)" -eq 0 ]; then
+  env \
+    secret_value="$secret_value" \
+    SOPS_AGE_KEY_FILE=/run/secrets.d/age-keys.txt \
+    nix shell nixpkgs#sops -c \
+    sops set "$secret_file" "[\"${key_name}\"]" '"'"'"$secret_value"'"'"'
+else
+  sudo --preserve-env=secret_value env \
+    secret_value="$secret_value" \
+    SOPS_AGE_KEY_FILE=/run/secrets.d/age-keys.txt \
+    nix shell nixpkgs#sops -c \
+    sops set "$secret_file" "[\"${key_name}\"]" '"'"'"$secret_value"'"'"'
+fi
 
 echo "Updated $secret_file key $key_name"

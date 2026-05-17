@@ -67,6 +67,107 @@ def request_deployd(deployd_bin, action, params=None):
     return result
 
 
+def sync_secret_inventory(cfg):
+    inventory = cfg.get("secretInventory", {})
+    secrets_dir = cfg.get("aiSecretsDirectory")
+    for item in inventory.values():
+        secret_path = item.get("path")
+        file_name = item.get("fileName")
+        if secret_path:
+            item["exists"] = os.path.exists(secret_path)
+        elif secrets_dir and file_name:
+            item["exists"] = os.path.exists(os.path.join(secrets_dir, file_name))
+    cfg["pendingSecrets"] = sorted(name for name, item in inventory.items() if not item.get("exists", False))
+    return inventory
+
+
+def public_secret_inventory(cfg):
+    inventory = {}
+    for name, item in sync_secret_inventory(cfg).items():
+        inventory[name] = {
+            "app": item.get("app"),
+            "description": item.get("description"),
+            "requestedBy": item.get("requestedBy"),
+            "exists": bool(item.get("exists", False)),
+        }
+    return inventory
+
+
+def restart_secret_units(cfg, secret_item):
+    systemctl_bin = cfg.get("systemctlBin") or "systemctl"
+    restart_units = list(dict.fromkeys(secret_item.get("restartUnits") or []))
+    restarted_units = []
+    skipped_units = []
+    errors = []
+
+    for unit in restart_units:
+        probe = subprocess.run(
+            [systemctl_bin, "show", "--value", "--property", "LoadState", unit],
+            text=True,
+            capture_output=True,
+        )
+        load_state = (probe.stdout or "").strip()
+        if probe.returncode != 0 or load_state == "not-found":
+            skipped_units.append(unit)
+            continue
+        proc = subprocess.run([systemctl_bin, "restart", unit], text=True, capture_output=True)
+        if proc.returncode != 0:
+            errors.append({"unit": unit, "stderr": (proc.stderr or "").strip()})
+        else:
+            restarted_units.append(unit)
+
+    return {
+        "ok": len(errors) == 0,
+        "restartedUnits": restarted_units,
+        "skippedUnits": skipped_units,
+        "errors": errors,
+    }
+
+
+def fulfill_secret(cfg, secret_name, secret_value):
+    helper = cfg.get("fulfillSecretScript")
+    if not helper:
+        return {"ok": False, "error": "secret fulfillment not configured", "status": 501}
+    if secret_name not in cfg.get("secretInventory", {}):
+        return {"ok": False, "error": "unknown secret request", "status": 400}
+    if not isinstance(secret_value, str) or secret_value == "":
+        return {"ok": False, "error": "secret value must be a non-empty string", "status": 400}
+
+    env = os.environ.copy()
+    secret_item = cfg.get("secretInventory", {}).get(secret_name, {})
+    if cfg.get("aiSecretsDirectory"):
+        env["AI_SECRETS_DIRECTORY"] = cfg["aiSecretsDirectory"]
+    if secret_item.get("fileName"):
+        env["AI_SECRET_FILE_NAME"] = secret_item["fileName"]
+    if secret_item.get("path"):
+        env["AI_SECRET_RUNTIME_PATH"] = secret_item["path"]
+
+    proc = subprocess.run([helper, secret_name, "--stdin"], input=secret_value, text=True, capture_output=True, env=env)
+    if proc.returncode != 0:
+        return {"ok": False, "error": "secret fulfillment failed", "status": 500}
+
+    sync_secret_inventory(cfg)
+    restart_result = restart_secret_units(cfg, secret_item)
+    if not restart_result["ok"]:
+        return {
+            "ok": False,
+            "error": "secret fulfilled but unit restart failed",
+            "status": 500,
+            "exists": bool(cfg.get("secretInventory", {}).get(secret_name, {}).get("exists", False)),
+            "pendingSecretCount": len(cfg.get("pendingSecrets", [])),
+            "restartedUnits": restart_result["restartedUnits"],
+            "skippedUnits": restart_result["skippedUnits"],
+        }
+    return {
+        "ok": True,
+        "secretName": secret_name,
+        "exists": bool(cfg.get("secretInventory", {}).get(secret_name, {}).get("exists", False)),
+        "pendingSecretCount": len(cfg.get("pendingSecrets", [])),
+        "restartedUnits": restart_result["restartedUnits"],
+        "skippedUnits": restart_result["skippedUnits"],
+    }
+
+
 def read_user_managed(cfg):
     expr = f"import {json.dumps(cfg['userManagedFile'])}"
     proc = subprocess.run([cfg["nixBin"], "eval", "--json", "--impure", "--expr", expr], text=True, capture_output=True, check=True)
@@ -159,6 +260,14 @@ def dashboard_html(cfg):
       <div id=\"services\">Loading…</div>
     </section>
     <section class=\"card\">
+      <h2>Secrets</h2>
+      <select id=\"secret-name\"></select>
+      <textarea id=\"secret-value\" rows=\"4\" placeholder=\"secret value\"></textarea>
+      <button onclick=\"fulfillSecret()\">Fulfill secret</button>
+      <pre id=\"secret-result\"></pre>
+      <div id=\"secrets\">Loading…</div>
+    </section>
+    <section class=\"card\">
       <h2>Deployd</h2>
       <button onclick=\"deploy()\">Deploy current repo</button>
       <pre id=\"deploy-result\"></pre>
@@ -173,6 +282,14 @@ def dashboard_html(cfg):
       const r = await fetch(path, {{ method: 'POST', headers: {{'Content-Type': 'application/json'}}, body: JSON.stringify(payload) }});
       return await r.json();
     }}
+    function escapeHtml(value) {{
+      return String(value)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }}
     async function refresh() {{
       const status = await getJson('/api/status');
       document.getElementById('status').textContent = JSON.stringify(status, null, 2);
@@ -180,15 +297,42 @@ def dashboard_html(cfg):
       document.getElementById('domain').value = managed.domain || '';
       renderKeys(managed.ssh || {{}});
       const services = await getJson('/api/services');
-      document.getElementById('services').innerHTML = '<ul>' + services.services.map(s => `<li><strong>${{s.host}}</strong> → ${{s.upstream}} <span class="muted">(${{s.access}})</span></li>`).join('') + '</ul>';
+      document.getElementById('services').innerHTML = '<ul>' + services.services.map(s => `<li><strong>${{escapeHtml(s.host)}}</strong> → ${{escapeHtml(s.upstream)}} <span class="muted">(${{escapeHtml(s.access)}})</span></li>`).join('') + '</ul>';
+      const secrets = await getJson('/api/secrets/inventory');
+      renderSecrets(secrets.inventory || {{}});
     }}
     function renderKeys(ssh) {{
       const root = document.getElementById('ssh-list');
       let html = '';
       for (const [user, cfg] of Object.entries(ssh)) {{
-        html += `<h3>${{user}}</h3><ul>` + (cfg.authorizedKeys || []).map(k => `<li>${{k}}</li>`).join('') + '</ul>';
+        html += `<h3>${{escapeHtml(user)}}</h3><ul>` + (cfg.authorizedKeys || []).map(k => `<li>${{escapeHtml(k)}}</li>`).join('') + '</ul>';
       }}
       root.innerHTML = html;
+    }}
+    function renderSecrets(inventory) {{
+      const root = document.getElementById('secrets');
+      const select = document.getElementById('secret-name');
+      const entries = Object.entries(inventory);
+      select.innerHTML = entries.map(([name, item]) => {{
+        const status = item.exists ? 'present' : 'pending';
+        return `<option value="${{escapeHtml(name)}}">${{escapeHtml(name)}} [${{escapeHtml(status)}}]</option>`;
+      }}).join('');
+      if (!entries.length) {{
+        root.innerHTML = '<p class="muted">No secret requests.</p>';
+        return;
+      }}
+      root.innerHTML = '<ul>' + entries.map(([name, item]) => {{
+        const status = item.exists ? 'present' : 'pending';
+        const owner = item.requestedBy ? ` <span class="muted">(${{escapeHtml(item.requestedBy)}})</span>` : '';
+        const desc = item.description ? `<div class="muted">${{escapeHtml(item.description)}}</div>` : '';
+        return `<li><strong>${{escapeHtml(name)}}</strong>${{owner}} <span class="muted">[${{escapeHtml(status)}}]</span>${{desc}}</li>`;
+      }}).join('') + '</ul>';
+    }}
+    async function fulfillSecret() {{
+      const payload = await postJson('/api/secrets/fulfill', {{ secretName: document.getElementById('secret-name').value, value: document.getElementById('secret-value').value }});
+      document.getElementById('secret-result').textContent = JSON.stringify(payload, null, 2);
+      document.getElementById('secret-value').value = '';
+      await refresh();
     }}
     async function saveDomain() {{
       const payload = await postJson('/api/config/domain', {{ domain: document.getElementById('domain').value }});
@@ -270,6 +414,7 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/status":
             if not self._require_scope("inventory:read"):
                 return
+            sync_secret_inventory(cfg)
             payload = {
                 "ok": True,
                 "hostname": cfg["hostname"],
@@ -278,6 +423,7 @@ class Handler(BaseHTTPRequestHandler):
                 "deploydEnabled": cfg.get("deploydEnabled", False),
                 "serviceCount": len(cfg.get("services", [])),
                 "dnsRecordCount": len(cfg.get("dnsRecords", [])),
+                "secretRequestCount": len(cfg.get("secretInventory", {})),
                 "pendingSecretCount": len(cfg.get("pendingSecrets", [])),
             }
             return self._send(200, payload)
@@ -306,7 +452,13 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/secrets/pending":
             if not self._require_scope("inventory:read"):
                 return
+            sync_secret_inventory(cfg)
             return self._send(200, {"ok": True, "pending": cfg.get("pendingSecrets", [])})
+
+        if parsed.path == "/api/secrets/inventory":
+            if not self._require_scope("inventory:read"):
+                return
+            return self._send(200, {"ok": True, "inventory": public_secret_inventory(cfg)})
 
         if parsed.path == "/api/deployd/status":
             if not self._require_scope("deploy:read"):
@@ -380,6 +532,12 @@ class Handler(BaseHTTPRequestHandler):
             data[cfg["hostname"]]["ssh"][user]["authorizedKeys"] = keys
             write_user_managed(cfg, data)
             return self._send(200, {"ok": True, "user": user, "authorizedKeys": keys})
+
+        if parsed.path == "/api/secrets/fulfill":
+            if not self._require_scope("secrets:write"):
+                return
+            result = fulfill_secret(cfg, body.get("secretName"), body.get("value"))
+            return self._send(result.pop("status", 200), result)
 
         if parsed.path == "/api/deployd/deploy":
             if not self._require_scope("deploy:request"):

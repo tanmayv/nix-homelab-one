@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 from jsonschema import FormatChecker
 from jsonschema.validators import validator_for
+
+
+SAFE_IDENTIFIER_RE = re.compile(r"^[a-z0-9]+(?:[._-][a-z0-9]+)*$")
 
 
 def load_json(path):
@@ -45,6 +49,10 @@ def validate_dir(schema_path, dir_path):
     return rc
 
 
+def is_safe_identifier(value):
+    return isinstance(value, str) and SAFE_IDENTIFIER_RE.fullmatch(value) is not None
+
+
 def cross_validate(registry_path, instance_path, pack_path, ir_path):
     registry = load_json(registry_path)
     instance = load_json(instance_path)
@@ -71,6 +79,13 @@ def cross_validate(registry_path, instance_path, pack_path, ir_path):
     pack_secret_names = {item["name"] for item in pack.get("logicalSecrets", [])}
     pack_capabilities = {item["capability"] for item in pack.get("capabilityRequests", [])}
 
+    if not all(is_safe_identifier(name) for name in instance_secret_names):
+        errors.append("instance.logicalSecrets keys must use safe identifiers")
+    if not all(is_safe_identifier(value) for value in (instance.get("logicalSecrets") or {}).values()):
+        errors.append("instance.logicalSecrets values must use safe identifiers")
+    if not all(is_safe_identifier(name) for name in pack_secret_names):
+        errors.append("pack.logicalSecrets names must use safe identifiers")
+
     for service in ir["services"]:
         runtime = service["runtime"]
         if runtime["type"] == "package-command" and not runtime.get("command"):
@@ -79,6 +94,10 @@ def cross_validate(registry_path, instance_path, pack_path, ir_path):
             errors.append(f"service {service['name']} runtime.type=oci-image requires image")
         for ref in service.get("secretRefs", []):
             logical_name = ref["logicalName"]
+            if not is_safe_identifier(logical_name):
+                errors.append(f"service {service['name']} secretRef logicalName must use a safe identifier: {logical_name}")
+            if not is_safe_identifier(ref["secretId"]):
+                errors.append(f"service {service['name']} secretRef secretId must use a safe identifier: {ref['secretId']}")
             if logical_name not in instance_secret_names:
                 errors.append(f"service {service['name']} secretRef logicalName missing from instance.logicalSecrets: {logical_name}")
             if pack_secret_names and logical_name not in pack_secret_names:
