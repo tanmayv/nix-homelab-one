@@ -39,6 +39,7 @@
   }: let
     system = "x86_64-linux";
     lib = nixpkgs.lib;
+    pkgs = nixpkgs.legacyPackages.${system};
     homelabModules = homelab-services.nixosModules;
     orchestrationModules = homelab-orchestration.nixosModules;
   in {
@@ -160,6 +161,13 @@
       ];
     };
 
-    formatter.${system} = nixpkgs.legacyPackages.${system}.alejandra;
+    checks.${system} = {
+      deployd-basic = import ./tests/deployd-basic.nix {
+        inherit pkgs;
+        orchestrationModule = orchestrationModules.deployd;
+      };
+    };
+
+    formatter.${system} = pkgs.alejandra;
   };
 }

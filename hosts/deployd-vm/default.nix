@@ -2,7 +2,28 @@
   lib,
   pkgs,
   ...
-}: {
+}: let
+  controlPlaneConfig = builtins.toJSON {
+    bindAddress = "127.0.0.1";
+    port = 9080;
+    hostname = "deployd-vm";
+    domain = null;
+    leasesFile = "/var/lib/dnsmasq/dnsmasq.leases";
+    deploydEnabled = true;
+    deploydBin = "/run/current-system/sw/bin/homelab-deployd";
+    journalctlBin = "${pkgs.systemd}/bin/journalctl";
+    nixBin = "${pkgs.nix}/bin/nix";
+    userManagedFile = "/etc/homelab/user-managed.nix";
+    managedUsers = ["root"];
+    defaultFlake = "/tmp/nix-homelab-config";
+    confirmationTimeout = "10m";
+    healthProfiles = ["base" "ingress"];
+    services = [];
+    dnsRecords = [];
+    pendingSecrets = [];
+    allowedLogUnits = ["homelab-deployd.service" "nginx.service"];
+  };
+in {
   networking.hostName = "deployd-vm";
   system.stateVersion = "25.05";
 
@@ -52,6 +73,24 @@
     verifyPollIntervalSeconds = 2;
     switchMode = "test";
     hostName = "deployd-vm";
+  };
+
+  environment.etc."homelab/user-managed.nix".text = "{}\n";
+  environment.etc."homelab-control-plane/config.json".text = controlPlaneConfig;
+
+  systemd.services.homelab-control-plane = {
+    description = "Deployd VM control plane API";
+    wantedBy = ["multi-user.target"];
+    after = ["network-online.target" "homelab-deployd.service"];
+    wants = ["network-online.target"];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${pkgs.python3}/bin/python3 ${../../core/control-plane.py} --config /etc/homelab-control-plane/config.json";
+      Restart = "always";
+      RestartSec = "3s";
+      User = "root";
+      Group = "root";
+    };
   };
 
   environment.systemPackages = with pkgs; [
