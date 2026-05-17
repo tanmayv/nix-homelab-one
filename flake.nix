@@ -174,6 +174,10 @@
         inherit pkgs;
         orchestrationModule = orchestrationModules.deployd;
       };
+      deployd-local-health-failure = import ./tests/deployd-local-health-failure.nix {
+        inherit pkgs;
+        orchestrationModule = orchestrationModules.deployd;
+      };
     };
 
     formatter.${system} = pkgs.alejandra;
