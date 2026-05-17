@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://git.mundus.in/tanmay/nix-homelab-one/schemas/extensions/pack-metadata-v1alpha1.schema.json",
+  "title": "Homelab pack metadata v1alpha1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "packId",
+    "packVersion",
+    "lane",
+    "renderApiVersion",
+    "settingsSchemaPath",
+    "renderer"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "homelab.pack/v1alpha1"
+    },
+    "kind": {
+      "const": "PackMetadata"
+    },
+    "packId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "packVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lane": {
+      "enum": ["generic-app", "bounded-service"]
+    },
+    "renderApiVersion": {
+      "const": "extension-ir/v1alpha1"
+    },
+    "settingsSchemaPath": {
+      "type": "string",
+      "pattern": "^(?!/).+"
+    },
+    "renderer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "entry"],
+      "properties": {
+        "type": {
+          "const": "executable"
+        },
+        "entry": {
+          "type": "string",
+          "pattern": "^(?!/).+"
+        }
+      }
+    },
+    "logicalSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "capabilityRequests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["capability"],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "minLength": 1
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "publicationDefaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requiresExplicitPublicApproval": {
+          "type": "boolean"
+        },
+        "suggestedAccess": {
+          "enum": ["lan", "lan+vpn", "public"]
+        }
+      }
+    },
+    "healthDefaults": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type"],
+        "properties": {
+          "type": {
+            "enum": ["http", "tcp", "process"]
+          },
+          "path": {
+            "type": "string"
+          },
+          "expect": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "backupDefaults": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["logicalName", "recoveryNote"],
+        "properties": {
+          "logicalName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "recoveryNote": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -776,7 +776,7 @@ Implementation tracking snapshot:
 - [x] single-VM deployd smoke and rollback canaries
 - [x] initial control-plane scoped auth for read + write control-plane endpoints
 - [ ] production token provisioning model and authenticated dashboard exposure
-- [x] initial machine-readable schemas for source registry and instance config
+- [x] initial machine-readable schemas for source registry, instance config, and pack metadata
 - [x] fast schema validation over sample fixtures
 - [ ] full typed schemas for source registry, pack metadata, instances, and Extension IR
 - [ ] exact inventory and deployment JSON contracts
@@ -785,7 +785,7 @@ Implementation tracking snapshot:
 - [ ] first two extension migration prototypes (`wellness`, `nfc-music-proxy`)
 
 Likely next implementation/design tasks:
-- extend the initial machine-readable schemas to cover pack metadata and Extension IR
+- extend the initial machine-readable schemas to cover Extension IR
 - validate repo-level authoritative data files against the schemas
 - define exact inventory and deployment JSON contracts
 - define MCP tool schemas and auth scopes

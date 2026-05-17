@@ -1,0 +1,43 @@
+{
+  "apiVersion": "homelab.pack/v1alpha1",
+  "kind": "PackMetadata",
+  "packId": "wellness",
+  "packVersion": "0.1.0",
+  "lane": "generic-app",
+  "renderApiVersion": "extension-ir/v1alpha1",
+  "settingsSchemaPath": "schemas/settings.schema.json",
+  "renderer": {
+    "type": "executable",
+    "entry": "bin/render"
+  },
+  "logicalSecrets": [
+    {
+      "name": "app-env",
+      "required": true,
+      "description": "runtime environment blob"
+    }
+  ],
+  "capabilityRequests": [
+    {
+      "capability": "http-client",
+      "required": true
+    }
+  ],
+  "publicationDefaults": {
+    "requiresExplicitPublicApproval": true,
+    "suggestedAccess": "lan+vpn"
+  },
+  "healthDefaults": [
+    {
+      "type": "http",
+      "path": "/healthz",
+      "expect": 200
+    }
+  ],
+  "backupDefaults": [
+    {
+      "logicalName": "data",
+      "recoveryNote": "restore app state before starting service"
+    }
+  ]
+}
