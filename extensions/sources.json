@@ -1,0 +1,5 @@
+{
+  "apiVersion": "homelab.extensions.sources/v1alpha1",
+  "kind": "SourceRegistry",
+  "sources": []
+}

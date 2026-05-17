@@ -30,6 +30,21 @@ def validate(schema_path, data_path):
     return 0
 
 
+def validate_dir(schema_path, dir_path):
+    path = Path(dir_path)
+    if not path.is_dir():
+        print(f"validation failed: not a directory: {dir_path}", file=sys.stderr)
+        return 1
+    rc = 0
+    files = sorted(path.glob("*.json"))
+    if not files:
+        print(f"ok: no json files in {dir_path}")
+        return 0
+    for item in files:
+        rc |= validate(schema_path, str(item))
+    return rc
+
+
 def cross_validate(registry_path, instance_path, pack_path, ir_path):
     registry = load_json(registry_path)
     instance = load_json(instance_path)
@@ -116,6 +131,7 @@ def cross_validate(registry_path, instance_path, pack_path, ir_path):
 def main(argv):
     parser = argparse.ArgumentParser()
     parser.add_argument("pairs", nargs="*", metavar=("SCHEMA", "DATA"))
+    parser.add_argument("--dir-schema", nargs=2, action="append", default=[], metavar=("SCHEMA", "DIR"))
     parser.add_argument("--cross-check", nargs=4, metavar=("REGISTRY", "INSTANCE", "PACK", "IR"))
     args = parser.parse_args(argv[1:])
 
@@ -126,6 +142,8 @@ def main(argv):
     rc = 0
     for i in range(0, len(args.pairs), 2):
         rc |= validate(args.pairs[i], args.pairs[i + 1])
+    for schema_path, dir_path in args.dir_schema:
+        rc |= validate_dir(schema_path, dir_path)
     if args.cross_check:
         rc |= cross_validate(*args.cross_check)
     return rc

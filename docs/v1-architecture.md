@@ -779,14 +779,15 @@ Implementation tracking snapshot:
 - [x] initial machine-readable schemas for source registry, instance config, pack metadata, and Extension IR
 - [x] fast schema validation over sample fixtures
 - [x] cross-file schema and contract validation over sample registry, instance, pack, and IR fixtures
+- [x] initial authoritative repo paths and validation for source registry + instances
 - [ ] authoritative repo data validation for registry, instances, packs, and IR
 - [ ] exact inventory and deployment JSON contracts
 - [ ] MCP tool schemas and auth scopes
-- [ ] concrete repo paths for instance config and approved source registry
+- [x] concrete repo paths for instance config and approved source registry
 - [ ] first two extension migration prototypes (`wellness`, `nfc-music-proxy`)
 
 Likely next implementation/design tasks:
-- validate repo-level authoritative data files against the schemas
+- extend authoritative repo data validation beyond source registry + instances to packs and IR
 - validate authoritative repo data files against the registry, instance, pack metadata, and Extension IR contracts
 - define exact inventory and deployment JSON contracts
 - define MCP tool schemas and auth scopes
