@@ -771,6 +771,16 @@ Only when required by host profile or deploy:
 
 ## Open items after this document
 
+Implementation tracking snapshot:
+- [x] single-VM deployd smoke and rollback canaries
+- [x] initial control-plane scoped auth for read-only status/deploy/log endpoints
+- [ ] control-plane write-path auth and production token provisioning model
+- [ ] exact typed schemas for source registry, packs, instances, and Extension IR
+- [ ] exact inventory and deployment JSON contracts
+- [ ] MCP tool schemas and auth scopes
+- [ ] concrete repo paths for instance config and approved source registry
+- [ ] first two extension migration prototypes (`wellness`, `nfc-music-proxy`)
+
 Likely next implementation/design tasks:
 - define exact typed schemas for source registry, packs, instances, and Extension IR
 - define exact inventory and deployment JSON contracts

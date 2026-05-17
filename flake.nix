@@ -178,6 +178,10 @@
         inherit pkgs;
         orchestrationModule = orchestrationModules.deployd;
       };
+      control-plane-auth-scopes = import ./tests/control-plane-auth-scopes.nix {
+        inherit pkgs;
+        orchestrationModule = orchestrationModules.deployd;
+      };
     };
 
     formatter.${system} = pkgs.alejandra;

@@ -235,6 +235,30 @@ class Handler(BaseHTTPRequestHandler):
     def _config(self):
         return self.server.runtime_config
 
+    def _require_scope(self, scope):
+        cfg = self._config()
+        tokens = cfg.get("authTokens", {})
+        if not tokens:
+            return True
+
+        auth_header = self.headers.get("Authorization", "")
+        scheme, _, token = auth_header.partition(" ")
+        token = token.strip()
+        if scheme.lower() != "bearer" or not token:
+            self._send(401, {"ok": False, "error": "missing bearer token"})
+            return False
+
+        token_cfg = tokens.get(token)
+        if token_cfg is None:
+            self._send(401, {"ok": False, "error": "invalid token"})
+            return False
+
+        scopes = set(token_cfg.get("scopes", []))
+        if scope not in scopes and "*" not in scopes:
+            self._send(403, {"ok": False, "error": "missing required scope", "requiredScope": scope})
+            return False
+        return True
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         qs = urllib.parse.parse_qs(parsed.query)
@@ -244,6 +268,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, dashboard_html(cfg), "text/html; charset=utf-8")
 
         if parsed.path == "/api/status":
+            if not self._require_scope("inventory:read"):
+                return
             payload = {
                 "ok": True,
                 "hostname": cfg["hostname"],
@@ -257,28 +283,44 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, payload)
 
         if parsed.path == "/api/user-managed":
+            if not self._require_scope("inventory:read"):
+                return
             _all, host_cfg = get_host_user_managed(cfg)
             return self._send(200, {"ok": True, **host_cfg})
 
         if parsed.path == "/api/services":
+            if not self._require_scope("inventory:read"):
+                return
             return self._send(200, {"ok": True, "services": cfg.get("services", [])})
 
         if parsed.path == "/api/leases":
+            if not self._require_scope("inventory:read"):
+                return
             return self._send(200, {"ok": True, "leases": parse_leases(cfg["leasesFile"])})
 
         if parsed.path == "/api/dns":
+            if not self._require_scope("inventory:read"):
+                return
             return self._send(200, {"ok": True, "records": cfg.get("dnsRecords", [])})
 
         if parsed.path == "/api/secrets/pending":
+            if not self._require_scope("inventory:read"):
+                return
             return self._send(200, {"ok": True, "pending": cfg.get("pendingSecrets", [])})
 
         if parsed.path == "/api/deployd/status":
+            if not self._require_scope("deploy:read"):
+                return
             return self._send(200, request_deployd(cfg["deploydBin"], "status"))
 
         if parsed.path == "/api/deployd/health":
+            if not self._require_scope("deploy:read"):
+                return
             return self._send(200, request_deployd(cfg["deploydBin"], "healthcheck", {"healthProfiles": cfg.get("healthProfiles", [])}))
 
         if parsed.path == "/api/logs":
+            if not self._require_scope("logs:read:core"):
+                return
             unit = qs.get("unit", [None])[0]
             lines = int(qs.get("lines", ["100"])[0])
             if not unit or unit not in cfg.get("allowedLogUnits", []):
