@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -29,13 +30,104 @@ def validate(schema_path, data_path):
     return 0
 
 
+def cross_validate(registry_path, instance_path, pack_path, ir_path):
+    registry = load_json(registry_path)
+    instance = load_json(instance_path)
+    pack = load_json(pack_path)
+    ir = load_json(ir_path)
+    errors = []
+
+    sources = {source["id"]: source for source in registry["sources"]}
+    source = sources.get(instance["sourceId"])
+    if source is None:
+        errors.append(f"instance sourceId not found in registry: {instance['sourceId']}")
+    elif instance["revision"] not in {item["rev"] for item in source["approvedRevisions"]}:
+        errors.append(f"instance revision not approved for sourceId {instance['sourceId']}: {instance['revision']}")
+
+    if instance["packId"] != pack["packId"]:
+        errors.append(f"instance packId {instance['packId']} does not match pack metadata {pack['packId']}")
+    if pack["renderApiVersion"] != ir["apiVersion"]:
+        errors.append(f"pack renderApiVersion {pack['renderApiVersion']} does not match IR apiVersion {ir['apiVersion']}")
+    if instance["instanceId"] != ir["instanceId"]:
+        errors.append(f"instanceId mismatch between instance and IR: {instance['instanceId']} vs {ir['instanceId']}")
+
+    services = {service["name"]: service for service in ir["services"]}
+    instance_secret_names = set((instance.get("logicalSecrets") or {}).keys())
+    pack_secret_names = {item["name"] for item in pack.get("logicalSecrets", [])}
+    pack_capabilities = {item["capability"] for item in pack.get("capabilityRequests", [])}
+
+    for service in ir["services"]:
+        runtime = service["runtime"]
+        if runtime["type"] == "package-command" and not runtime.get("command"):
+            errors.append(f"service {service['name']} runtime.type=package-command requires command")
+        if runtime["type"] == "oci-image" and not runtime.get("image"):
+            errors.append(f"service {service['name']} runtime.type=oci-image requires image")
+        for ref in service.get("secretRefs", []):
+            logical_name = ref["logicalName"]
+            if logical_name not in instance_secret_names:
+                errors.append(f"service {service['name']} secretRef logicalName missing from instance.logicalSecrets: {logical_name}")
+            if pack_secret_names and logical_name not in pack_secret_names:
+                errors.append(f"service {service['name']} secretRef logicalName missing from pack.logicalSecrets: {logical_name}")
+
+    for grant in ir.get("capabilityGrants", []):
+        capability = grant["capability"]
+        if pack_capabilities and capability not in pack_capabilities:
+            errors.append(f"IR capabilityGrant not declared by pack metadata: {capability}")
+
+    def service_exists(name):
+        return name in services
+
+    def port_exists(service_name, port_name):
+        return any(port["name"] == port_name for port in services.get(service_name, {}).get("ports", []))
+
+    def state_dir_exists(service_name, logical_name):
+        return any(item["logicalName"] == logical_name for item in services.get(service_name, {}).get("stateDirs", []))
+
+    for check in ir.get("healthChecks", []):
+        if not service_exists(check["service"]):
+            errors.append(f"healthCheck references unknown service: {check['service']}")
+        elif check.get("portName") and not port_exists(check["service"], check["portName"]):
+            errors.append(f"healthCheck references unknown port {check['portName']} on service {check['service']}")
+
+    for publish in ir.get("publishRequests", []):
+        if not service_exists(publish["service"]):
+            errors.append(f"publishRequest references unknown service: {publish['service']}")
+        elif not port_exists(publish["service"], publish["portName"]):
+            errors.append(f"publishRequest references unknown port {publish['portName']} on service {publish['service']}")
+        if publish.get("access") == "public" and not (instance.get("operatorPolicy") or {}).get("allowPublicExposure", False):
+            errors.append(f"public publishRequest requires operatorPolicy.allowPublicExposure for instance {instance['instanceId']}")
+
+    for item in ir.get("backupItems", []):
+        if not service_exists(item["service"]):
+            errors.append(f"backupItem references unknown service: {item['service']}")
+        elif not state_dir_exists(item["service"], item["stateDir"]):
+            errors.append(f"backupItem references unknown stateDir {item['stateDir']} on service {item['service']}")
+
+    if errors:
+        print("cross validation failed:", file=sys.stderr)
+        for error in errors:
+            print(f"  {error}", file=sys.stderr)
+        return 1
+
+    print("ok: cross validation")
+    return 0
+
+
 def main(argv):
-    if len(argv) < 3 or len(argv[1:]) % 2 != 0:
-        print("usage: validate-extension-schemas.py <schema> <data> [<schema> <data> ...]", file=sys.stderr)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("pairs", nargs="*", metavar=("SCHEMA", "DATA"))
+    parser.add_argument("--cross-check", nargs=4, metavar=("REGISTRY", "INSTANCE", "PACK", "IR"))
+    args = parser.parse_args(argv[1:])
+
+    if not args.pairs or len(args.pairs) % 2 != 0:
+        print("usage: validate-extension-schemas.py <schema> <data> [<schema> <data> ...] [--cross-check <registry> <instance> <pack> <ir>]", file=sys.stderr)
         return 2
+
     rc = 0
-    for i in range(1, len(argv), 2):
-        rc |= validate(argv[i], argv[i + 1])
+    for i in range(0, len(args.pairs), 2):
+        rc |= validate(args.pairs[i], args.pairs[i + 1])
+    if args.cross_check:
+        rc |= cross_validate(*args.cross_check)
     return rc
 
 

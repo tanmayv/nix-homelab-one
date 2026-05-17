@@ -778,7 +778,8 @@ Implementation tracking snapshot:
 - [ ] production token provisioning model and authenticated dashboard exposure
 - [x] initial machine-readable schemas for source registry, instance config, pack metadata, and Extension IR
 - [x] fast schema validation over sample fixtures
-- [ ] cross-file schema and contract validation for registry, instances, packs, and IR
+- [x] cross-file schema and contract validation over sample registry, instance, pack, and IR fixtures
+- [ ] authoritative repo data validation for registry, instances, packs, and IR
 - [ ] exact inventory and deployment JSON contracts
 - [ ] MCP tool schemas and auth scopes
 - [ ] concrete repo paths for instance config and approved source registry
@@ -786,7 +787,7 @@ Implementation tracking snapshot:
 
 Likely next implementation/design tasks:
 - validate repo-level authoritative data files against the schemas
-- add cross-file validation for registry, instances, pack metadata, and Extension IR contracts
+- validate authoritative repo data files against the registry, instance, pack metadata, and Extension IR contracts
 - define exact inventory and deployment JSON contracts
 - define MCP tool schemas and auth scopes
 - decide concrete repo paths for instance config and approved source registry

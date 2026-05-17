@@ -12,4 +12,4 @@ These cover the first typed repo artifacts for the v1 extension model:
 
 Still pending in later slices:
 - authoritative repo data validation wiring
-- cross-file schema and contract validation
+- stricter lowering/runtime constraints beyond sample-fixture cross-validation
