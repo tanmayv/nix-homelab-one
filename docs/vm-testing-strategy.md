@@ -173,6 +173,8 @@ Treat the automated single-VM smoke test as the minimum ready-to-develop baselin
 
 The rollback-state test is a useful companion canary, but it only validates rollback-helper state persistence and record writing. It does not prove real nested NixOS build/switch behavior or systemd timer expiry yet.
 
+A later fake-build timer test can validate the deployd request/timer/rollback path without proving real nested NixOS candidate build/switch closure behavior.
+
 If that check stays green, development on:
 - control-plane APIs
 - MCP tools

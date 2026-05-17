@@ -170,6 +170,10 @@
         inherit pkgs;
         orchestrationModule = orchestrationModules.deployd;
       };
+      deployd-rollback-timer = import ./tests/deployd-rollback-timer.nix {
+        inherit pkgs;
+        orchestrationModule = orchestrationModules.deployd;
+      };
     };
 
     formatter.${system} = pkgs.alejandra;
