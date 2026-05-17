@@ -777,6 +777,7 @@ Implementation tracking snapshot:
 - [x] initial control-plane scoped auth for read + write control-plane endpoints
 - [ ] production token provisioning model and authenticated dashboard exposure
 - [x] initial machine-readable schemas for source registry and instance config
+- [x] fast schema validation over sample fixtures
 - [ ] full typed schemas for source registry, pack metadata, instances, and Extension IR
 - [ ] exact inventory and deployment JSON contracts
 - [ ] MCP tool schemas and auth scopes
@@ -785,6 +786,7 @@ Implementation tracking snapshot:
 
 Likely next implementation/design tasks:
 - extend the initial machine-readable schemas to cover pack metadata and Extension IR
+- validate repo-level authoritative data files against the schemas
 - define exact inventory and deployment JSON contracts
 - define MCP tool schemas and auth scopes
 - decide concrete repo paths for instance config and approved source registry

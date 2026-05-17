@@ -1,0 +1,21 @@
+{
+  "apiVersion": "homelab.extensions.sources/v1alpha1",
+  "kind": "SourceRegistry",
+  "sources": [
+    {
+      "id": "wellness-pack",
+      "type": "git",
+      "url": "https://git.mundus.in/tanmay/homelab-pack-wellness.git",
+      "defaultBranch": "main",
+      "metadataPath": "homelab-pack.json",
+      "approvedRevisions": [
+        {
+          "rev": "0123456789abcdef0123456789abcdef01234567",
+          "approvedAt": "2026-05-17T12:00:00Z",
+          "approvedBy": "tanmay",
+          "note": "initial approval"
+        }
+      ]
+    }
+  ]
+}

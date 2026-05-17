@@ -186,6 +186,14 @@
         inherit pkgs;
         orchestrationModule = orchestrationModules.deployd;
       };
+      extension-schema-fixtures = let
+        python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
+      in pkgs.runCommand "extension-schema-fixtures" {} ''
+        ${python}/bin/python ${./scripts/validate-extension-schemas.py} \
+          ${./schemas/extensions/source-registry-v1alpha1.schema.json} ${./tests/fixtures/extensions/source-registry.sample.json} \
+          ${./schemas/extensions/instance-v1alpha1.schema.json} ${./tests/fixtures/extensions/instance.sample.json}
+        touch $out
+      '';
     };
 
     formatter.${system} = pkgs.alejandra;

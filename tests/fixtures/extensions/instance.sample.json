@@ -1,0 +1,24 @@
+{
+  "apiVersion": "homelab.instance/v1alpha1",
+  "kind": "ExtensionInstance",
+  "instanceId": "wellness-main",
+  "enabled": true,
+  "targetHost": "dawnstar",
+  "sourceId": "wellness-pack",
+  "revision": "0123456789abcdef0123456789abcdef01234567",
+  "packId": "wellness",
+  "settings": {
+    "listenPort": 8091
+  },
+  "logicalSecrets": {
+    "app-env": "wellness-app-env"
+  },
+  "publish": {
+    "host": "wellness.mundus.in",
+    "access": "lan+vpn"
+  },
+  "operatorPolicy": {
+    "allowPublicExposure": false,
+    "backupProfile": "default"
+  }
+}
