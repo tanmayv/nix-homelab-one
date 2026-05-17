@@ -146,6 +146,7 @@ Recommended as the implementation matures:
 
 Recommended manual or opt-in tests:
 - `./scripts/run-deployd-vm.sh`
+- `./scripts/run-deployd-vm-gui.sh` (local-only graphical demo path)
 - destructive fault injection in the VM
 - broker/MCP exploratory testing
 - two-VM `vps` + `dawnstar` topology

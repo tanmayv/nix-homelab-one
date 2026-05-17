@@ -31,14 +31,35 @@ This will:
 - build `.#nixosConfigurations.deployd-vm.config.system.build.vm`
 - start the VM
 
+For a disposable GUI variant with Firefox and an autologin desktop session:
+
+```bash
+./scripts/run-deployd-vm-gui.sh
+```
+
+The GUI variant:
+- builds `.#nixosConfigurations.deployd-vm-gui.config.system.build.vm`
+- starts a graphical VM window
+- autologins user `demo`
+- opens Firefox to:
+  - `http://127.0.0.1:9080/` (control plane)
+  - `http://127.0.0.1/` (nginx demo service)
+
+Warnings:
+- this is a disposable local demo VM only
+- the GUI variant uses autologin and weak demo credentials
+- the control-plane UI shown in the GUI guest session is for local/manual testing only
+- do not copy these GUI/demo settings into production hosts
+
 Host forwards:
 - SSH: `localhost:2222`
-- HTTP: `localhost:8080`
+- HTTP demo service: `localhost:8080`
 
-Default VM root password:
+Default credentials:
 
 ```text
-root
+root user password: root
+gui demo user password: demo
 ```
 
 ---
@@ -56,6 +77,8 @@ Expected response:
 ```text
 deployd vm ok
 ```
+
+In the GUI variant, Firefox opens the control-plane UI inside the guest session automatically.
 
 SSH into the VM:
 

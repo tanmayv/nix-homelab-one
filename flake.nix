@@ -162,6 +162,14 @@
       ];
     };
 
+    nixosConfigurations.deployd-vm-gui = lib.nixosSystem {
+      inherit system;
+      modules = [
+        ./hosts/deployd-vm-gui
+        orchestrationModules.deployd
+      ];
+    };
+
     checks.${system} = {
       deployd-basic = import ./tests/deployd-basic.nix {
         inherit pkgs;
