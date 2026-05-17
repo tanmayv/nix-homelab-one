@@ -287,7 +287,7 @@ def command_deploy(config, args):
             state["status"] = "rollback_pending"
             state["lastHealthReport"] = health_payload
             save_state(config, state)
-            subprocess.run([
+            rollback_proc = subprocess.run([
                 command_path(config, "rollbackHelper", "homelab-rollback-helper"),
                 "--config",
                 "/etc/homelab-deployd/config.json",
@@ -297,8 +297,25 @@ def command_deploy(config, args):
                 deployment_id,
                 "--reason",
                 "local-healthcheck-failed",
-            ], check=False)
-            fail_json("local health checks failed; rollback triggered", extra={"deploymentId": deployment_id, "health": health_payload})
+            ], check=False, text=True, capture_output=True)
+            rollback_result = {
+                "ok": rollback_proc.returncode == 0,
+                "returncode": rollback_proc.returncode,
+            }
+            stdout = (rollback_proc.stdout or "").strip()
+            stderr = (rollback_proc.stderr or "").strip()
+            if stdout:
+                try:
+                    rollback_result["payload"] = json.loads(stdout)
+                except json.JSONDecodeError:
+                    rollback_result["stdout"] = stdout
+            if stderr:
+                rollback_result["stderr"] = stderr
+            fail_json("local health checks failed; rollback triggered", extra={
+                "deploymentId": deployment_id,
+                "health": health_payload,
+                "rollbackResult": rollback_result,
+            })
         save_deployment_record(config, deployment_id, {
             "deploymentId": deployment_id,
             "status": "awaiting_confirmation",

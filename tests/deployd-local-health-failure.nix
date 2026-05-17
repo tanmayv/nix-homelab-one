@@ -61,7 +61,7 @@
           > /tmp/deploy.json
       """)
       vm.log(vm.succeed("cat /tmp/deploy.json"))
-      vm.succeed("jq -se '.[-1].ok == false and .[-1].error == \"local health checks failed; rollback triggered\" and .[-1].health.ok == false and .[0].status == \"rolled_back\"' /tmp/deploy.json")
+      vm.succeed("jq -e '.ok == false and .error == \"local health checks failed; rollback triggered\" and .health.ok == false and .rollbackResult.ok == true and .rollbackResult.payload.status == \"rolled_back\" and .rollbackResult.payload.rollbackReason == \"local-healthcheck-failed\"' /tmp/deploy.json")
       vm.succeed("grep -Fx 'build --flake /tmp/nix-homelab-config#deployd-vm' /tmp/fake-nixos-rebuild.log")
       vm.succeed("grep -Fx 'test --flake /tmp/nix-homelab-config#deployd-vm' /tmp/fake-nixos-rebuild.log")
       vm.succeed("test $(wc -l < /tmp/fake-healthcheck.log) -eq 3")
@@ -70,7 +70,7 @@
       vm.succeed("test -f /tmp/rollback-fixture-ran")
       vm.succeed("homelab-deployd request --action status | jq -e '.state.deploymentId == null and .state.candidateGeneration == null and .state.candidatePath == null and .state.rollbackDeadline == null and .state.rollbackUnit == null and .state.lastHealthReport.ok == false'" )
       vm.succeed("""
-        dep_id=$(jq -rs '.[-1].deploymentId' /tmp/deploy.json)
+        dep_id=$(jq -r .deploymentId /tmp/deploy.json)
         jq -e --arg dep_id "$dep_id" '.deploymentId == $dep_id and .status == "rolled_back" and .rollbackReason == "local-healthcheck-failed" and .lastHealthReport.ok == false and .lastHealthReport.attempt == 3 and .lastHealthReport.attempts == 3' /var/lib/homelab-deployd/deployments/"$dep_id".json
       """)
     '';
