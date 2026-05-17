@@ -434,6 +434,7 @@ Required layers:
 - `deploy:request`
 - `deploy:confirm`
 - `rollback:request`
+- `config:write:core`
 - `extensions:read`
 - `extensions:propose`
 - `instances:read`
@@ -773,8 +774,8 @@ Only when required by host profile or deploy:
 
 Implementation tracking snapshot:
 - [x] single-VM deployd smoke and rollback canaries
-- [x] initial control-plane scoped auth for read-only status/deploy/log endpoints
-- [ ] control-plane write-path auth and production token provisioning model
+- [x] initial control-plane scoped auth for read + write control-plane endpoints
+- [ ] production token provisioning model and authenticated dashboard exposure
 - [ ] exact typed schemas for source registry, packs, instances, and Extension IR
 - [ ] exact inventory and deployment JSON contracts
 - [ ] MCP tool schemas and auth scopes

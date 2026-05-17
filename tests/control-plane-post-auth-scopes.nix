@@ -1,0 +1,56 @@
+{pkgs, orchestrationModule}:
+  pkgs.testers.runNixOSTest {
+    name = "control-plane-post-auth-scopes";
+
+    nodes.vm = {
+      ...
+    }: {
+      imports = [
+        ../hosts/deployd-vm
+        orchestrationModule
+      ];
+    };
+
+    testScript = ''
+      start_all()
+
+      vm.wait_for_unit("multi-user.target")
+      vm.wait_for_unit("homelab-control-plane.service")
+      vm.wait_for_unit("homelab-deployd.service")
+      vm.wait_for_open_port(9080)
+
+      vm.succeed("""
+        printf '{}\n' > /tmp/user-managed.nix
+        jq '.authTokens = {
+          "config-token": {"scopes": ["config:write:core"]},
+          "deploy-request-token": {"scopes": ["deploy:request"]},
+          "deploy-confirm-token": {"scopes": ["deploy:confirm"]},
+          "rollback-token": {"scopes": ["rollback:request"]}
+        } | .userManagedFile = "/tmp/user-managed.nix"' /etc/homelab-control-plane/config.json > /tmp/control-plane-config.json
+        mv /tmp/control-plane-config.json /etc/homelab-control-plane/config.json
+        systemctl restart homelab-control-plane.service
+      """)
+
+      vm.wait_for_unit("homelab-control-plane.service")
+      vm.wait_for_open_port(9080)
+
+      vm.succeed("test \"$(curl -sS -o /tmp/domain-missing.json -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{\"domain\":\"mundus.in\"}' http://127.0.0.1:9080/api/config/domain)\" = 401")
+      vm.succeed("jq -e '.ok == false and .error == \"missing bearer token\"' /tmp/domain-missing.json")
+      vm.succeed("test \"$(curl -sS -o /tmp/domain-forbidden.json -w '%{http_code}' -X POST -H 'Authorization: Bearer deploy-request-token' -H 'Content-Type: application/json' -d '{\"domain\":\"mundus.in\"}' http://127.0.0.1:9080/api/config/domain)\" = 403")
+      vm.succeed("jq -e '.ok == false and .requiredScope == \"config:write:core\"' /tmp/domain-forbidden.json")
+      vm.succeed("curl -sS -X POST -H 'Authorization: Bearer config-token' -H 'Content-Type: application/json' -d '{\"domain\":\"mundus.in\"}' http://127.0.0.1:9080/api/config/domain | jq -e '.ok == true and .domain == \"mundus.in\"'")
+      vm.succeed("grep -F 'domain = \"mundus.in\";' /tmp/user-managed.nix")
+
+      vm.succeed("test \"$(curl -sS -o /tmp/deploy-forbidden.json -w '%{http_code}' -X POST -H 'Authorization: Bearer config-token' -H 'Content-Type: application/json' -d '{\"flake\":\"/nope\"}' http://127.0.0.1:9080/api/deployd/deploy)\" = 403")
+      vm.succeed("jq -e '.ok == false and .requiredScope == \"deploy:request\"' /tmp/deploy-forbidden.json")
+      vm.succeed("curl -sS -X POST -H 'Authorization: Bearer deploy-request-token' -H 'Content-Type: application/json' -d '{\"flake\":\"/nope\"}' http://127.0.0.1:9080/api/deployd/deploy | jq -e '.ok == false and .error == \"flake path is not allowed\"'")
+
+      vm.succeed("test \"$(curl -sS -o /tmp/confirm-forbidden.json -w '%{http_code}' -X POST -H 'Authorization: Bearer rollback-token' -H 'Content-Type: application/json' -d '{\"deploymentId\":\"fake\"}' http://127.0.0.1:9080/api/deployd/confirm)\" = 403")
+      vm.succeed("jq -e '.ok == false and .requiredScope == \"deploy:confirm\"' /tmp/confirm-forbidden.json")
+      vm.succeed("curl -sS -X POST -H 'Authorization: Bearer deploy-confirm-token' -H 'Content-Type: application/json' -d '{\"deploymentId\":\"fake\"}' http://127.0.0.1:9080/api/deployd/confirm | jq -e '.ok == false and .error == \"no matching active deployment to confirm\"'")
+
+      vm.succeed("test \"$(curl -sS -o /tmp/rollback-forbidden.json -w '%{http_code}' -X POST -H 'Authorization: Bearer deploy-confirm-token' -H 'Content-Type: application/json' -d '{\"deploymentId\":\"fake\"}' http://127.0.0.1:9080/api/deployd/rollback)\" = 403")
+      vm.succeed("jq -e '.ok == false and .requiredScope == \"rollback:request\"' /tmp/rollback-forbidden.json")
+      vm.succeed("curl -sS -X POST -H 'Authorization: Bearer rollback-token' -H 'Content-Type: application/json' -d '{\"deploymentId\":\"fake\"}' http://127.0.0.1:9080/api/deployd/rollback | jq -e '.ok == true and .message == \"no active matching deployment\"'")
+    '';
+  }

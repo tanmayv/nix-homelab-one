@@ -336,6 +336,8 @@ class Handler(BaseHTTPRequestHandler):
         body = self._read_json()
 
         if parsed.path == "/api/config/domain":
+            if not self._require_scope("config:write:core"):
+                return
             domain = (body.get("domain") or "").strip()
             if not domain or not DOMAIN_RE.fullmatch(domain):
                 return self._send(400, {"ok": False, "error": "invalid domain"})
@@ -346,6 +348,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "domain": domain, "file": cfg["userManagedFile"]})
 
         if parsed.path == "/api/config/ssh-key/add":
+            if not self._require_scope("config:write:core"):
+                return
             user = body.get("user")
             public_key = (body.get("publicKey") or "").strip()
             if user not in cfg.get("managedUsers", []):
@@ -363,6 +367,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "user": user, "authorizedKeys": keys})
 
         if parsed.path == "/api/config/ssh-key/remove":
+            if not self._require_scope("config:write:core"):
+                return
             user = body.get("user")
             public_key = (body.get("publicKey") or "").strip()
             if user not in cfg.get("managedUsers", []):
@@ -376,6 +382,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "user": user, "authorizedKeys": keys})
 
         if parsed.path == "/api/deployd/deploy":
+            if not self._require_scope("deploy:request"):
+                return
             params = {
                 "flake": body.get("flake", cfg.get("defaultFlake")),
                 "host": body.get("host", cfg.get("hostname")),
@@ -385,9 +393,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, request_deployd(cfg["deploydBin"], "deploy", params))
 
         if parsed.path == "/api/deployd/confirm":
+            if not self._require_scope("deploy:confirm"):
+                return
             return self._send(200, request_deployd(cfg["deploydBin"], "confirm", {"deploymentId": body.get("deploymentId")}))
 
         if parsed.path == "/api/deployd/rollback":
+            if not self._require_scope("rollback:request"):
+                return
             params = {"deploymentId": body.get("deploymentId"), "reason": body.get("reason", "control-plane")}
             return self._send(200, request_deployd(cfg["deploydBin"], "rollback", params))
 
