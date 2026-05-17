@@ -64,6 +64,13 @@
   };
   nfcMusicProxyPython = pkgs.python3.withPackages (ps: [ps.aiohttp]);
   nfcMusicProxySrc = ../source-code/nfc-music-proxy;
+  wgOnboardPython = pkgs.python3.withPackages (ps: with ps; [aiohttp qrcode pillow]);
+  wgOnboardSrc = ../source-code/wg-onboard;
+  # Pubkey of the VPS WireGuard hub. Single source of truth lives in dawnstar's
+  # peer entry below (this picks the head peer's publicKey).
+  vpsWgPublicKey = (lib.head config.homelab.wireguard.peers).publicKey;
+  configRepoPath = "/home/tanmay/nix-homelab-config";
+  wgPeersFile = "${configRepoPath}/homelab/wireguard-peers.json";
   forgejoAdminBootstrap = pkgs.writeShellScript "forgejo-admin-bootstrap" ''
     set -euo pipefail
 
@@ -412,7 +419,7 @@ in {
         };
 
         "music.mundus.in" = {
-          access = "lan";
+          access = "lan+vpn";
           # Music Assistant runs in the homelab netns; nginx is in the host
           # namespace, so reach it via the netns LAN IP rather than 127.0.0.1.
           upstream = "http://10.27.0.2:8095";
@@ -433,9 +440,23 @@ in {
           websockets = true;
         };
 
+        "temp.mundus.in" = {
+          access = "lan";
+          upstream = "http://127.0.0.1:8791";
+          websockets = false;
+          enableACME = false;
+          forceSSL = false;
+        };
+
         "wellness.mundus.in" = {
           access = "lan+vpn";
           upstream = "http://127.0.0.1:8081";
+          websockets = false;
+        };
+
+        "register.mundus.in" = {
+          access = "lan+vpn";
+          upstream = "http://127.0.0.1:8096";
           websockets = false;
         };
 
@@ -870,6 +891,35 @@ in {
         recoveryNotes = [
           "Restore /var/lib/nfc-music-proxy/tags.json before starting nfc-music-proxy.service so tag-to-media bindings persist."
         ];
+      };
+
+      systemd.services.wg-onboard = {
+        description = "WireGuard peer onboarding web UI";
+        after = ["network-online.target"];
+        wants = ["network-online.target"];
+        wantedBy = ["multi-user.target"];
+        path = [pkgs.wireguard-tools];
+        serviceConfig = {
+          ExecStart = "${wgOnboardPython}/bin/python3 ${wgOnboardSrc}/server.py";
+          User = "tanmay";
+          Group = "users";
+          Environment = [
+            "HOME=/home/tanmay"
+            "LISTEN_HOST=127.0.0.1"
+            "LISTEN_PORT=8096"
+            "PEERS_FILE=${wgPeersFile}"
+            "SERVER_PUBLIC_KEY=${vpsWgPublicKey}"
+            "VPS_ENDPOINT_HOST=vps.mundus.in"
+            "VPS_ENDPOINT_PORT=51820"
+            "VPN_CIDR=10.80.0.0/24"
+            "SERVER_VPN_IP=10.80.0.1"
+            "HOMELAB_LAN_CIDR=10.27.0.0/24"
+            "UPSTREAM_LAN_CIDR=192.168.0.0/24"
+            "DNS_SERVER=10.27.0.1"
+          ];
+          Restart = "always";
+          RestartSec = "5s";
+        };
       };
 
       systemd.services.forgejo-bootstrap-admin = {

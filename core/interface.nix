@@ -30,24 +30,6 @@
   };
 
   config = {
-    homelab.deployd.enable = lib.mkOverride 0 true;
-    homelab.deployd.socketPath = lib.mkOverride 0 "/run/homelab-deployd.sock";
-
-    assertions = [
-      {
-        assertion = config.homelab.deployd.enable;
-        message = "core/interface.nix: homelab.deployd must remain enabled.";
-      }
-      {
-        assertion = config.systemd.services ? "homelab-deployd";
-        message = "core/interface.nix: homelab-deployd.service must exist.";
-      }
-      {
-        assertion = config.systemd.services ? "homelab-deployd-reconcile";
-        message = "core/interface.nix: homelab-deployd-reconcile.service must exist.";
-      }
-    ];
-
     homelab.firewall.extraLanTcpPorts = lib.mkAfter config.homelab.aiFirewall.lanTcpPorts;
     homelab.firewall.extraLanUdpPorts = lib.mkAfter config.homelab.aiFirewall.lanUdpPorts;
     homelab.firewall.extraVpnTcpPorts = lib.mkAfter config.homelab.aiFirewall.vpnTcpPorts;

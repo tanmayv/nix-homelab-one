@@ -128,7 +128,6 @@
           self.nixosModules.homelab-user-managed-interface
           self.nixosModules.homelab-control-plane
           {
-            homelab.aiSecrets = import ./homelab/ai-secrets.nix;
             homelab.userManaged = import ./homelab/user-managed.nix;
           }
           self.nixosModules.homelab-ai-managed
@@ -148,7 +147,6 @@
           homelabModules.lan-https-proxy
           homelabModules.service-registry
           homelabModules.services
-          orchestrationModules.deployd
         ]
         ++ lib.optional (builtins.pathExists ./hosts/vps/hardware-configuration.nix)
         ./hosts/vps/hardware-configuration.nix;

@@ -1,0 +1,39 @@
+{
+  "peers": [
+    {
+      "name": "dawnstar",
+      "publicKey": "RroWxPQ9bmVeqdNbsUcHZm2oAihws2roC/1IIzi6biI=",
+      "allowedIPs": [
+        "10.80.0.2/32",
+        "10.27.0.0/24",
+        "192.168.0.200/32"
+      ],
+      "persistentKeepalive": 25,
+      "protected": true
+    },
+    {
+      "name": "tanmay-17pro",
+      "publicKey": "J1Le72tRd9OdvCcWi+hXo6UGwjC3YkMnl4Y9oBtxZGk=",
+      "allowedIPs": [
+        "10.80.0.3/32"
+      ],
+      "persistentKeepalive": null
+    },
+    {
+      "name": "phone-4",
+      "publicKey": "UuBNEwyMujuE7PVuA+ODubctUElgdgOrlgTIoRmCXwk=",
+      "allowedIPs": [
+        "10.80.0.4/32"
+      ],
+      "persistentKeepalive": null
+    },
+    {
+      "name": "test-configuration",
+      "publicKey": "Y7BX17KfCfezoryxi12DGZbHU37QL4MBZ9JF2V+aqSU=",
+      "allowedIPs": [
+        "10.80.0.5/32"
+      ],
+      "persistentKeepalive": 25
+    }
+  ]
+}

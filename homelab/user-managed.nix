@@ -16,7 +16,9 @@
         authorizedKeys = [];
       };
       tanmay = {
-        authorizedKeys = [];
+        authorizedKeys = [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG6GPepV+XIWD/fFDX1LMA13LN1yd2WM6iMAZtaZELhX 12tanmayvijay@gmail.com"
+        ];
       };
     };
   };

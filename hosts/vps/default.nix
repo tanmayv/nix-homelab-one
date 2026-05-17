@@ -8,6 +8,13 @@
   hasVpsRootSecret = builtins.pathExists vpsRootSecretFile;
   wgInterface = config.homelab.wireguard.interfaceName or "wg0";
   wgQuickUnit = "wg-quick-${wgInterface}";
+  wgPeerData = builtins.fromJSON (builtins.readFile ../../homelab/wireguard-peers.json);
+  wgPeers =
+    map (p: {
+      inherit (p) publicKey allowedIPs;
+      persistentKeepalive = p.persistentKeepalive or null;
+    })
+    wgPeerData.peers;
   publicServices = config.homelab.services.publicHosts or [];
   proxiedDomainsExpr =
     if publicServices == []
@@ -159,24 +166,7 @@ in {
     address = ["10.80.0.1/24"];
     listenPort = 51820;
     privateKeyFile = "/var/lib/wireguard/wg0.key";
-    peers = [
-      {
-        publicKey = "RroWxPQ9bmVeqdNbsUcHZm2oAihws2roC/1IIzi6biI=";
-        allowedIPs = [
-          "10.80.0.2/32"
-          # Route homelab LAN DNS + services via dawnstar over the tunnel.
-          "10.27.0.0/24"
-          "192.168.0.200/32"
-        ];
-        persistentKeepalive = 25;
-      }
-      {
-        # Tanmay 17Pro (iPhone)
-        publicKey = "J1Le72tRd9OdvCcWi+hXo6UGwjC3YkMnl4Y9oBtxZGk=";
-        allowedIPs = ["10.80.0.3/32"];
-        persistentKeepalive = null;
-      }
-    ];
+    peers = wgPeers;
   };
 
   environment.systemPackages = with pkgs; [
