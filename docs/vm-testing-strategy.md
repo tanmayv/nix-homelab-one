@@ -161,15 +161,17 @@ The repo should have:
 - flake check wiring for `deployd-basic`
 
 Likely next additions:
-- `tests/deployd-rollback.nix`
+- `tests/deployd-rollback-state.nix` for rollback-helper/state transition coverage only
+- a later timer-path rollback test that exercises `deploy -> awaiting_confirmation -> timeout -> rollback` without full nested rebuilds
 - broker/API auth tests
-- helper scripts for host-side smoke and repo copy into the VM
 
 ---
 
 ## Current recommendation
 
 Treat the automated single-VM smoke test as the minimum ready-to-develop baseline.
+
+The rollback-state test is a useful companion canary, but it only validates rollback-helper state persistence and record writing. It does not prove real nested NixOS build/switch behavior or systemd timer expiry yet.
 
 If that check stays green, development on:
 - control-plane APIs

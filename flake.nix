@@ -166,6 +166,10 @@
         inherit pkgs;
         orchestrationModule = orchestrationModules.deployd;
       };
+      deployd-rollback-state = import ./tests/deployd-rollback-state.nix {
+        inherit pkgs;
+        orchestrationModule = orchestrationModules.deployd;
+      };
     };
 
     formatter.${system} = pkgs.alejandra;
