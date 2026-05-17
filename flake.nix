@@ -208,6 +208,10 @@
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
       };
+      extensions-prototype-authoritative-wellness = import ./tests/extensions-prototype-authoritative-wellness.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+      };
     };
 
     formatter.${system} = pkgs.alejandra;
