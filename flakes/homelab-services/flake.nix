@@ -26,6 +26,7 @@
       service-registry = import ./modules/homelab/service-registry;
       hello-world = import ./modules/homelab/hello-world;
       services = import ./modules/homelab/services;
+      extensions-prototype = import ./modules/homelab/extensions-prototype;
     };
   in {
     nixosModules =

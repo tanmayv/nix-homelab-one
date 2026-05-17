@@ -66,6 +66,7 @@
       homelab-service-registry = homelabModules.service-registry;
       homelab-hello-world = homelabModules.hello-world;
       homelab-services = homelabModules.services;
+      homelab-extensions-prototype = homelabModules.extensions-prototype;
       homelab-deployd = orchestrationModules.deployd;
       homelab-core-interface = import ./core/interface.nix;
       homelab-secrets-interface = import ./core/secrets-interface.nix;
@@ -203,6 +204,10 @@
           ${./tests/fixtures/extensions/extension-ir.sample.json}
         touch $out
       '';
+      extensions-prototype-wellness = import ./tests/extensions-prototype-wellness.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+      };
     };
 
     formatter.${system} = pkgs.alejandra;
