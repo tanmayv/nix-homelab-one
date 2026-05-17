@@ -786,12 +786,13 @@ Implementation tracking snapshot:
 - [x] concrete repo paths for instance config and approved source registry
 - [x] minimal generic-app lowerer prototype behind a VM test
 - [x] authoritative-data-driven generic-app lowering prototype in a VM
+- [x] prototype stateDirs lowering in a VM
 - [ ] first two extension migration prototypes (`wellness`, `nfc-music-proxy`)
 
 Likely next implementation/design tasks:
 - extend authoritative repo data validation beyond source registry + instances to packs and IR
 - validate authoritative repo data files against the registry, instance, pack metadata, and Extension IR contracts
-- extend the prototype lowerer from authoritative-data-driven runtime lowering to service publication/state/secret-aware generic-app lowering
+- extend the prototype lowerer from authoritative-data-driven runtime lowering to service publication and secret-aware generic-app lowering
 - define exact inventory and deployment JSON contracts
 - define MCP tool schemas and auth scopes
 - decide concrete repo paths for instance config and approved source registry

@@ -14,6 +14,7 @@
   pack = if authoritativeMode then builtins.fromJSON (builtins.readFile cfg.packMetadataFile) else null;
   source = if authoritativeMode then lib.findFirst (item: item.id == instance.sourceId) null registry.sources else null;
   approvedRevisions = if source == null then [] else map (item: item.rev) source.approvedRevisions;
+  mkStateDirectoryName = service: dir: "extension-${ir.instanceId}-${service.name}-${dir.logicalName}";
   mkService = service: {
     name = "extension-${ir.instanceId}-${service.name}";
     value = {
@@ -24,6 +25,7 @@
         DynamicUser = true;
         Restart = "always";
         RestartSec = "5s";
+        StateDirectory = map (dir: mkStateDirectoryName service dir) (service.stateDirs or []);
       };
     };
   };
