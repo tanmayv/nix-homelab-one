@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://git.mundus.in/tanmay/nix-homelab-one/schemas/extensions/instance-v1alpha1.schema.json",
+  "title": "Homelab extension instance v1alpha1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "instanceId",
+    "enabled",
+    "targetHost",
+    "sourceId",
+    "revision",
+    "packId",
+    "settings"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "homelab.instance/v1alpha1"
+    },
+    "kind": {
+      "const": "ExtensionInstance"
+    },
+    "instanceId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "targetHost": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9-]+)*$"
+    },
+    "sourceId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "packId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "settings": {
+      "type": "object"
+    },
+    "logicalSecrets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "publish": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "access"],
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "access": {
+          "enum": ["lan", "lan+vpn", "public"]
+        }
+      }
+    },
+    "operatorPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowPublicExposure": {
+          "type": "boolean"
+        },
+        "backupProfile": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

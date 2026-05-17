@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://git.mundus.in/tanmay/nix-homelab-one/schemas/extensions/source-registry-v1alpha1.schema.json",
+  "title": "Homelab extension source registry v1alpha1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "sources"],
+  "properties": {
+    "apiVersion": {
+      "const": "homelab.extensions.sources/v1alpha1"
+    },
+    "kind": {
+      "const": "SourceRegistry"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type", "url", "metadataPath", "approvedRevisions"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "type": {
+            "const": "git"
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "defaultBranch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "metadataPath": {
+            "type": "string",
+            "pattern": "^(?!/).+"
+          },
+          "approvedRevisions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["rev", "approvedAt", "approvedBy"],
+              "properties": {
+                "rev": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "approvedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "approvedBy": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
