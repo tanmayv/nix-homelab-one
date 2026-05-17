@@ -192,7 +192,8 @@
         ${python}/bin/python ${./scripts/validate-extension-schemas.py} \
           ${./schemas/extensions/source-registry-v1alpha1.schema.json} ${./tests/fixtures/extensions/source-registry.sample.json} \
           ${./schemas/extensions/instance-v1alpha1.schema.json} ${./tests/fixtures/extensions/instance.sample.json} \
-          ${./schemas/extensions/pack-metadata-v1alpha1.schema.json} ${./tests/fixtures/extensions/pack-metadata.sample.json}
+          ${./schemas/extensions/pack-metadata-v1alpha1.schema.json} ${./tests/fixtures/extensions/pack-metadata.sample.json} \
+          ${./schemas/extensions/extension-ir-v1alpha1.schema.json} ${./tests/fixtures/extensions/extension-ir.sample.json}
         touch $out
       '';
     };

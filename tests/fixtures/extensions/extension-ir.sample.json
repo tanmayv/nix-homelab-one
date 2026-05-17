@@ -1,0 +1,73 @@
+{
+  "apiVersion": "extension-ir/v1alpha1",
+  "kind": "ExtensionIR",
+  "instanceId": "wellness-main",
+  "services": [
+    {
+      "name": "app",
+      "runtime": {
+        "type": "package-command",
+        "command": [
+          "/bin/my-app",
+          "--config",
+          "${configFile}"
+        ]
+      },
+      "ports": [
+        {
+          "name": "http",
+          "containerPort": 8091,
+          "protocol": "tcp"
+        }
+      ],
+      "configFiles": [
+        {
+          "logicalName": "app-config",
+          "format": "yaml",
+          "content": "listen: 8091\n"
+        }
+      ],
+      "stateDirs": [
+        {
+          "logicalName": "data",
+          "purpose": "data"
+        }
+      ],
+      "secretRefs": [
+        {
+          "logicalName": "app-env",
+          "secretId": "wellness-app-env"
+        }
+      ]
+    }
+  ],
+  "capabilityGrants": [
+    {
+      "capability": "http-client"
+    }
+  ],
+  "healthChecks": [
+    {
+      "type": "http",
+      "service": "app",
+      "portName": "http",
+      "path": "/healthz",
+      "expect": 200
+    }
+  ],
+  "publishRequests": [
+    {
+      "host": "wellness.mundus.in",
+      "service": "app",
+      "portName": "http",
+      "access": "lan+vpn"
+    }
+  ],
+  "backupItems": [
+    {
+      "service": "app",
+      "stateDir": "data",
+      "recoveryNote": "restore before service start"
+    }
+  ]
+}
