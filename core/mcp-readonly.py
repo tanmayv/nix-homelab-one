@@ -2,6 +2,7 @@
 import argparse
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -13,8 +14,10 @@ SUPPORTED_TOOLS = [
     "list_secret_requests",
     "get_deployd_status",
     "get_deployd_health",
+    "get_service_logs",
 ]
 STATUS_FILTERS = {"all", "pending", "present"}
+MAX_SERVICE_LOG_LINES = 200
 
 
 TOOL_DEFS = {
@@ -52,6 +55,27 @@ TOOL_DEFS = {
         "name": "get_deployd_health",
         "description": "Get raw deployd healthcheck data via the control-plane facade.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    "get_service_logs": {
+        "name": "get_service_logs",
+        "description": "Get bounded logs for an approved published homelab service host.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "host": {
+                    "type": "string",
+                    "description": "Published host to fetch logs for.",
+                },
+                "lines": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Maximum number of recent log lines to return.",
+                },
+            },
+            "required": ["host"],
+            "additionalProperties": False,
+        },
     },
 }
 
@@ -258,12 +282,42 @@ def tool_get_deployd_health(cfg, args):
     return mcp_tool_result(result)
 
 
+def tool_get_service_logs(cfg, args):
+    host = (args or {}).get("host")
+    if not isinstance(host, str) or not host.strip():
+        return mcp_tool_result({"ok": False, "error": "host is required"}, is_error=True)
+    raw_lines = (args or {}).get("lines", 50)
+    if not isinstance(raw_lines, int):
+        return mcp_tool_result({"ok": False, "error": "lines must be an integer"}, is_error=True)
+    lines = raw_lines
+    if lines < 1:
+        lines = 1
+    if lines > MAX_SERVICE_LOG_LINES:
+        lines = MAX_SERVICE_LOG_LINES
+    query = urllib.parse.urlencode({"host": host.strip(), "lines": lines})
+    payload, error = fetch_control_plane_json(cfg, f"/api/logs/service?{query}")
+    if error:
+        return mcp_tool_result(error, is_error=True)
+    result = {
+        "ok": bool(payload.get("ok", True)),
+        "host": payload.get("host"),
+        "kind": payload.get("kind"),
+        "access": payload.get("access"),
+        "lines": payload.get("lines", lines),
+        "text": payload.get("text") or "",
+    }
+    if payload.get("error"):
+        result["error"] = payload.get("error")
+    return mcp_tool_result(result, is_error=not result["ok"])
+
+
 TOOL_HANDLERS = {
     "get_status": tool_get_status,
     "list_services": tool_list_services,
     "list_secret_requests": tool_list_secret_requests,
     "get_deployd_status": tool_get_deployd_status,
     "get_deployd_health": tool_get_deployd_health,
+    "get_service_logs": tool_get_service_logs,
 }
 
 

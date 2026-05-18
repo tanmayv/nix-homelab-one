@@ -574,8 +574,22 @@ in {
   homelab.controlPlane.publish.enable = true;
   homelab.controlPlane.publish.host = "control.mundus.in";
   homelab.controlPlane.publish.access = "lan+vpn";
+  homelab.controlPlane.allowedLogUnits = lib.mkAfter ["homelab-mcp-readonly.service"];
+  homelab.controlPlane.serviceLogs."homelab-mcp.mundus.in" = {
+    kind = "app";
+    access = "lan+vpn";
+    unit = "homelab-mcp-readonly.service";
+  };
 
   homelab.core.mcp.readOnly.enable = true;
+  homelab.core.mcp.readOnly.allowedTools = [
+    "get_status"
+    "list_services"
+    "list_secret_requests"
+    "get_deployd_status"
+    "get_deployd_health"
+    "get_service_logs"
+  ];
   homelab.core.mcp.readOnly.redactUpstreams = true;
 
   homelab.services.apps."homelab-mcp.mundus.in" = {

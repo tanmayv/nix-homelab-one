@@ -12,7 +12,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 SSH_KEY_RE = re.compile(r"^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/=]+(?: .*)?$")
 DOMAIN_LABEL_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
+ANSI_ESCAPE_RE = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
+AUTHORIZATION_RE = re.compile(r"(?i)(authorization\s*[:=]\s*)([^\n]+)")
+BEARER_RE = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+\b")
+TOKEN_VALUE_RE = re.compile(r"(?i)\b(token(?:[_-]?\w*)?|api[_-]?key|access[_-]?token|auth[_-]?token)\b(\s*[:=]\s*)([^\s,;\"']+)")
+RUN_SECRETS_RE = re.compile(r"/run/secrets(?:/[^\s\"'`]+)?")
+NIX_STORE_RE = re.compile(r"/nix/store/[A-Za-z0-9]{32}-[^\s\"'`]+")
 MAX_DNS_UPSTREAM_SERVERS = 8
+MAX_SERVICE_LOG_LINES = 200
+MAX_SERVICE_LOG_BYTES = 16 * 1024
 
 
 def load_json(path):
@@ -94,6 +102,35 @@ def public_secret_inventory(cfg):
             "exists": bool(item.get("exists", False)),
         }
     return inventory
+
+
+def parse_service_log_lines(raw_value):
+    try:
+        lines = int(raw_value)
+    except (TypeError, ValueError):
+        return 50
+    if lines < 1:
+        return 1
+    if lines > MAX_SERVICE_LOG_LINES:
+        return MAX_SERVICE_LOG_LINES
+    return lines
+
+
+def sanitize_service_log_text(text):
+    if not isinstance(text, str):
+        return ""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = ANSI_ESCAPE_RE.sub("", text)
+    text = "".join(ch for ch in text if ch in {"\n", "\t"} or ord(ch) >= 32)
+    text = AUTHORIZATION_RE.sub("[REDACTED_HEADER]", text)
+    text = BEARER_RE.sub("[REDACTED_BEARER]", text)
+    text = TOKEN_VALUE_RE.sub("[REDACTED_TOKEN]", text)
+    text = RUN_SECRETS_RE.sub("[REDACTED_SECRET_PATH]", text)
+    text = NIX_STORE_RE.sub("[REDACTED_NIX_STORE_PATH]", text)
+    data = text.encode("utf-8")
+    if len(data) > MAX_SERVICE_LOG_BYTES:
+        text = data[:MAX_SERVICE_LOG_BYTES].decode("utf-8", errors="ignore").rstrip() + "\n[truncated]"
+    return text
 
 
 def get_nested(data, path, default=None):
@@ -1487,6 +1524,31 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"ok": False, "error": "unit not allowed"})
             proc = subprocess.run([cfg["journalctlBin"], "-u", unit, "-n", str(lines), "--no-pager"], text=True, capture_output=True)
             return self._send(200, {"ok": proc.returncode == 0, "unit": unit, "lines": lines, "text": proc.stdout, "stderr": proc.stderr})
+
+        if parsed.path == "/api/logs/service":
+            if not self._require_scope("logs:read:core"):
+                return
+            host = qs.get("host", [None])[0]
+            service_logs = cfg.get("serviceLogs", {})
+            entry = service_logs.get(host) if host else None
+            if not entry or not isinstance(entry, dict):
+                return self._send(400, {"ok": False, "error": "service logs not allowed for host", "host": host})
+            unit = entry.get("unit")
+            if not unit or unit not in cfg.get("allowedLogUnits", []):
+                return self._send(400, {"ok": False, "error": "service logs unit not allowed", "host": host})
+            lines = parse_service_log_lines(qs.get("lines", ["50"])[0])
+            proc = subprocess.run([cfg["journalctlBin"], "-u", unit, "-n", str(lines), "--no-pager"], text=True, capture_output=True)
+            payload = {
+                "ok": proc.returncode == 0,
+                "host": host,
+                "kind": entry.get("kind"),
+                "access": entry.get("access"),
+                "lines": lines,
+                "text": sanitize_service_log_text(proc.stdout),
+            }
+            if proc.returncode != 0:
+                payload["error"] = "journalctl failed"
+            return self._send(200, payload)
 
         return self._send(404, {"ok": False, "error": "not found"})
 

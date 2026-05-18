@@ -47,6 +47,7 @@
     pendingSecrets = config.homelab.core.secrets.pending or [];
     secretInventory = config.homelab.core.secrets.inventory or {};
     allowedLogUnits = cfg.allowedLogUnits;
+    serviceLogs = cfg.serviceLogs;
   };
 
   controlPlaneBin = pkgs.writeShellScriptBin "homelab-control-plane" ''
@@ -127,6 +128,29 @@ in {
         "pi-remote-web-ui.service"
       ];
       description = "Systemd units whose logs may be queried through the control plane API.";
+    };
+
+    serviceLogs = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule ({ ... }: {
+        options = {
+          kind = lib.mkOption {
+            type = lib.types.enum ["service" "app"];
+            description = "Published item kind for service-scoped log access.";
+          };
+
+          access = lib.mkOption {
+            type = lib.types.enum ["lan" "lan+vpn" "public"];
+            description = "Access class associated with the published host.";
+          };
+
+          unit = lib.mkOption {
+            type = lib.types.str;
+            description = "Approved systemd unit that backs this published host's logs.";
+          };
+        };
+      }));
+      default = {};
+      description = "Allowlisted published hosts that may expose logs through the service-scoped control-plane logs API.";
     };
   };
 

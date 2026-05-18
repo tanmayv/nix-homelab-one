@@ -267,6 +267,10 @@
         inherit pkgs;
         orchestrationModule = orchestrationModules.deployd;
       };
+      control-plane-service-logs-api = import ./tests/control-plane-service-logs-api.nix {
+        inherit pkgs;
+        orchestrationModule = orchestrationModules.deployd;
+      };
       mcp-readonly-api = import ./tests/mcp-readonly-api.nix {
         inherit pkgs;
         orchestrationModule = orchestrationModules.deployd;

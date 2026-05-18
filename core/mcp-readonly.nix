@@ -57,6 +57,7 @@ in {
         "list_secret_requests"
         "get_deployd_status"
         "get_deployd_health"
+        "get_service_logs"
       ]);
       default = [
         "get_status"

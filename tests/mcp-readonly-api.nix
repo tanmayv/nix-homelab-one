@@ -150,6 +150,16 @@
 
     ThreadingHTTPServer(("127.0.0.1", 9085), Handler).serve_forever()
   '';
+
+  fakeLogEmitter = pkgs.writeShellScript "fake-log-emitter" ''
+    printf '\033[31mansi\033[0m\tOK\n'
+    printf 'Authorization: top-secret-header\n'
+    printf 'Bearer very-secret-token\n'
+    printf 'token=abc123\n'
+    printf '/run/secrets/demo\n'
+    printf '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-secret-path\n'
+    while true; do sleep 3600; done
+  '';
 in
   pkgs.testers.runNixOSTest {
     name = "mcp-readonly-api";
@@ -162,6 +172,14 @@ in
       ];
 
       homelab.core.mcp.readOnly.enable = true;
+      homelab.core.mcp.readOnly.allowedTools = [
+        "get_status"
+        "list_services"
+        "list_secret_requests"
+        "get_deployd_status"
+        "get_deployd_health"
+        "get_service_logs"
+      ];
 
       systemd.services.invalid-json-server = {
         description = "Invalid JSON backend fixture";
@@ -214,6 +232,18 @@ in
           RestartSec = "1s";
         };
       };
+
+      systemd.services.fake-log-emitter = {
+        description = "Fake service log emitter";
+        wantedBy = ["multi-user.target"];
+        after = ["multi-user.target"];
+        serviceConfig = {
+          Type = "simple";
+          ExecStart = fakeLogEmitter;
+          Restart = "always";
+          RestartSec = "1s";
+        };
+      };
     };
 
     testScript = ''
@@ -225,6 +255,7 @@ in
       vm.wait_for_unit("invalid-json-server.service")
       vm.wait_for_unit("rich-control-plane-server.service")
       vm.wait_for_unit("auth-control-plane-server.service")
+      vm.wait_for_unit("fake-log-emitter.service")
       vm.wait_for_open_port(9080)
       vm.wait_for_open_port(9091)
       vm.wait_for_open_port(9082)
@@ -245,7 +276,20 @@ in
         jq '.services = [
           {"kind":"service","host":"ha.mundus.in","access":"lan+vpn","upstream":"http://127.0.0.1:8123","websockets":true},
           {"kind":"app","host":"hello.mundus.in","access":"lan","upstream":"http://127.0.0.1:8088","websockets":false}
-        ]' /etc/homelab-control-plane/config.json > /tmp/control-plane-config.json
+        ]
+        | .allowedLogUnits = ["fake-log-emitter.service"]
+        | .serviceLogs = {
+          "homelab-mcp.mundus.in": {
+            "kind": "app",
+            "access": "lan+vpn",
+            "unit": "fake-log-emitter.service"
+          },
+          "denied.mundus.in": {
+            "kind": "app",
+            "access": "lan",
+            "unit": "not-allowed.service"
+          }
+        }' /etc/homelab-control-plane/config.json > /tmp/control-plane-config.json
         mv /tmp/control-plane-config.json /etc/homelab-control-plane/config.json
         systemctl restart homelab-control-plane.service
       """)
@@ -269,13 +313,55 @@ in
 
       vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' http://127.0.0.1:9091/mcp | jq -e '.result.protocolVersion == "2024-11-05" and .result.serverInfo.name == "homelab-mcp-readonly"'""")
       vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' http://127.0.0.1:9091/mcp > /tmp/mcp-tools.json""")
-      vm.succeed("""jq -e '(.result.tools | length) == 5 and ([.result.tools[].name] | sort) == [\"get_deployd_health\",\"get_deployd_status\",\"get_status\",\"list_secret_requests\",\"list_services\"]' /tmp/mcp-tools.json""")
+      vm.succeed("""jq -e '(.result.tools | length) == 6 and ([.result.tools[].name] | sort) == [\"get_deployd_health\",\"get_deployd_status\",\"get_service_logs\",\"get_status\",\"list_secret_requests\",\"list_services\"]' /tmp/mcp-tools.json""")
 
       vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-status.json""")
       vm.succeed("jq -e '.result.isError == false and .result.structuredContent.ok == true and .result.structuredContent.deploydEnabled == true and .result.structuredContent.secretRequestCount == 2 and .result.structuredContent.pendingSecretCount == 1' /tmp/mcp-status.json")
 
       vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_services","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-services.json""")
       vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.summary.total == 2 and .result.structuredContent.summary.services == 1 and .result.structuredContent.summary.apps == 1 and .result.structuredContent.services[0].upstream == \"http://127.0.0.1:8123\" and .result.structuredContent.services[1].upstream == \"http://127.0.0.1:8088\"' /tmp/mcp-services.json""")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":41,"method":"tools/call","params":{"name":"get_service_logs","arguments":{"host":"homelab-mcp.mundus.in","lines":999}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-service-logs.json""")
+      vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.ok == true and .result.structuredContent.host == "homelab-mcp.mundus.in" and .result.structuredContent.kind == "app" and .result.structuredContent.access == "lan+vpn" and .result.structuredContent.lines == 200 and (.result.structuredContent.text | type == "string")' /tmp/mcp-service-logs.json""")
+      vm.fail("grep -F 'Authorization' /tmp/mcp-service-logs.json")
+      vm.fail("grep -F 'Bearer' /tmp/mcp-service-logs.json")
+      vm.fail("grep -F '/run/secrets' /tmp/mcp-service-logs.json")
+      vm.fail("grep -F '/nix/store' /tmp/mcp-service-logs.json")
+      vm.fail("grep -F 'token=abc123' /tmp/mcp-service-logs.json")
+      vm.succeed("grep -F '[REDACTED_HEADER]' /tmp/mcp-service-logs.json")
+      vm.succeed("grep -F '[REDACTED_BEARER]' /tmp/mcp-service-logs.json")
+      vm.succeed("grep -F '[REDACTED_TOKEN]' /tmp/mcp-service-logs.json")
+      vm.succeed("grep -F '[REDACTED_SECRET_PATH]' /tmp/mcp-service-logs.json")
+      vm.succeed("grep -F '[REDACTED_NIX_STORE_PATH]' /tmp/mcp-service-logs.json")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":42,"method":"tools/call","params":{"name":"get_service_logs","arguments":{"host":"unknown.mundus.in","lines":25}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-service-logs-denied.json""")
+      vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "service logs not allowed for host" and .result.structuredContent.backendStatus == 400' /tmp/mcp-service-logs-denied.json""")
+      vm.fail("grep -F 'Traceback' /tmp/mcp-service-logs-denied.json")
+      vm.fail("grep -F '/nix/store' /tmp/mcp-service-logs-denied.json")
+      vm.fail("grep -F '/run/secrets' /tmp/mcp-service-logs-denied.json")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":43,"method":"tools/call","params":{"name":"get_service_logs","arguments":{"host":"denied.mundus.in","lines":25}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-service-logs-denied-unit.json""")
+      vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "service logs unit not allowed" and .result.structuredContent.backendStatus == 400' /tmp/mcp-service-logs-denied-unit.json""")
+      vm.fail("grep -F 'Traceback' /tmp/mcp-service-logs-denied-unit.json")
+      vm.fail("grep -F '/nix/store' /tmp/mcp-service-logs-denied-unit.json")
+      vm.fail("grep -F '/run/secrets' /tmp/mcp-service-logs-denied-unit.json")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":44,"method":"tools/call","params":{"name":"get_service_logs","arguments":{"host":"homelab-mcp.mundus.in","lines":"oops"}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-service-logs-invalid-lines.json""")
+      vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "lines must be an integer"' /tmp/mcp-service-logs-invalid-lines.json""")
+
+      vm.succeed("""
+        jq '.journalctlBin = "/run/current-system/sw/bin/false"' /etc/homelab-control-plane/config.json > /tmp/control-plane-config.json
+        mv /tmp/control-plane-config.json /etc/homelab-control-plane/config.json
+        systemctl restart homelab-control-plane.service
+      """)
+      vm.wait_for_unit("homelab-control-plane.service")
+      vm.wait_for_open_port(9080)
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":45,"method":"tools/call","params":{"name":"get_service_logs","arguments":{"host":"homelab-mcp.mundus.in","lines":25}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-service-logs-journalctl-failed.json""")
+      vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.ok == false and .result.structuredContent.error == "journalctl failed" and .result.structuredContent.host == "homelab-mcp.mundus.in"' /tmp/mcp-service-logs-journalctl-failed.json""")
+      vm.fail("grep -F 'Traceback' /tmp/mcp-service-logs-journalctl-failed.json")
+      vm.fail("grep -F '/nix/store' /tmp/mcp-service-logs-journalctl-failed.json")
+      vm.fail("grep -F '/run/secrets' /tmp/mcp-service-logs-journalctl-failed.json")
 
       vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"list_secret_requests","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-secrets-all.json""")
       vm.succeed("jq -e '.result.isError == false and .result.structuredContent.summary.total == 2 and .result.structuredContent.summary.pending == 1 and .result.structuredContent.summary.present == 1' /tmp/mcp-secrets-all.json")
