@@ -264,6 +264,10 @@
         compatCoreDataModule = self.nixosModules.homelab-namespace-compat-core-data;
         sopsModule = self.nixosModules.sops;
       };
+      user-managed-network-overlay-eval = import ./tests/user-managed-network-overlay-eval.nix {
+        inherit pkgs lib;
+        userManagedInterfaceModule = self.nixosModules.homelab-user-managed-interface;
+      };
       extension-schema-fixtures = let
         python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
       in

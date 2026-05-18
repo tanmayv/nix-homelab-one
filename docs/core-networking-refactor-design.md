@@ -179,26 +179,53 @@ This should initially lower to the existing router/firewall/netns/proxy/service-
 
 ### User-managed overlay
 
-The web UI should write only a constrained, validated overlay, for example:
+Implemented in the current Nix-side overlay slice:
 
 ```nix
 {
   dawnstar = {
+    # legacy back-compat still supported
+    domain = "example.com";
+
     network = {
-      domain.base = "example.com";
+      domain.base = "example.com"; # preferred over legacy `domain` when set
+      acme.email = "operator@example.com";
+      dns.upstreamServers = [ "1.1.1.1" "8.8.8.8" ];
       cloudflare = {
         zone = "example.com";
         publicDnsAddress = "203.0.113.10";
         publicProxied = true;
       };
-      acme.email = "operator@example.com";
-      lanDns.upstreamServers = [ "1.1.1.1" "8.8.8.8" ];
+      cloudflared = {
+        enable = null;
+        tunnelName = null;
+        tokenSecretRequest = null;
+      };
     };
   };
 }
 ```
 
-The UI should not write secrets. For Cloudflare tokens it should create/track metadata requests under the protected core secret-request flow, for example `homelab.core.secrets.requests.cloudflare-dns-api-token`, while keeping compatibility with the current `homelab.aiSecrets.requests` implementation until renamed.
+What is implemented now:
+- legacy `homelab.userManaged.<host>.domain` still lowers for back-compat
+- `network.domain.base` takes precedence when set
+- safe lowering into canonical core paths only when those target options exist:
+  - `homelab.core.network.router.domain`
+  - `homelab.core.ingress.lanProxy.acme.email`
+  - `homelab.core.network.router.dns.upstreamServers`
+  - `homelab.core.serviceRegistry.cloudflare.zone`
+  - `homelab.core.serviceRegistry.cloudflare.address`
+  - `homelab.core.serviceRegistry.cloudflare.publicProxied`
+- `ssh.*.authorizedKeys` behavior remains unchanged
+
+What is reserved/planning-only in this slice:
+- `network.cloudflared.enable`
+- `network.cloudflared.tunnelName`
+- `network.cloudflared.tokenSecretRequest`
+
+These fields are typed and preserved in the user-managed overlay, but they do **not** lower to runtime behavior or secret requests yet.
+
+The UI should not write secrets. If a later slice adds Cloudflare/cloudflared token metadata requests, it should do so through the protected core secret-request flow (for example `homelab.core.secrets.requests.cloudflare-dns-api-token`) without exposing plaintext values.
 
 ## Web UI change model
 
