@@ -330,6 +330,11 @@
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
       };
+      extensions-prototype-nfc-canary-secret-bootstrap = import ./tests/extensions-prototype-nfc-canary-secret-bootstrap.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+        secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
+      };
       extensions-prototype-state-dirs = import ./tests/extensions-prototype-state-dirs.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;

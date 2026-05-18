@@ -178,6 +178,22 @@
         }
     ) {}
     secretRefBindings;
+
+  extensionSecretRequestsForOptions =
+    lib.mapAttrs (
+      _: req: {
+        app = lib.mkDefault req.app;
+        key = lib.mkDefault req.key;
+        owner = lib.mkDefault req.owner;
+        group = lib.mkDefault req.group;
+        mode = lib.mkDefault req.mode;
+        path = lib.mkDefault req.path;
+        restartUnits = lib.mkAfter req.restartUnits;
+        reloadUnits = lib.mkDefault req.reloadUnits;
+        description = lib.mkDefault req.description;
+        requestedBy = lib.mkDefault req.requestedBy;
+      }
+    ) extensionSecretRequests;
 in {
   options.homelab.extensionsPrototype = {
     enable = lib.mkEnableOption "experimental/test-only prototype generic-app lowering from Extension IR";
@@ -304,7 +320,7 @@ in {
     })
 
     (lib.mkIf (secretRefBindings != []) {
-      homelab.aiSecrets.requests = extensionSecretRequests;
+      homelab.aiSecrets.requests = extensionSecretRequestsForOptions;
     })
   ]);
 }

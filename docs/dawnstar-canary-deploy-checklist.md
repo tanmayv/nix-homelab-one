@@ -108,8 +108,9 @@ homelab-deployd request --action rollback --params '{"deploymentId":"<id-from-st
 ## Next canaries
 
 1. `nfc-music-proxy-canary`
-   - requires metadata-only/write-only token fulfillment for `nfc-music-proxy-canary-token`
    - reuse current `music-assistant-token`
+   - bootstrap `nfc-music-proxy-canary-token` from the already-present trusted `nfc-music-proxy` SOPS secret by materializing the same `proxy_token` key to `/run/secrets/nfc-music-proxy-canary-token`
+   - do not request or paste plaintext token values when bootstrapping the canary path
 2. `wellness-canary`
    - keep PostgreSQL/core DB provisioning core-owned in the first pass
    - migrate app/publish/health/backup/secret metadata first
