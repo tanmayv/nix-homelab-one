@@ -502,6 +502,17 @@ def dashboard_html(cfg):
     pre {{ white-space: pre-wrap; overflow-wrap: anywhere; background: #020617; padding: 12px; border-radius: 12px; }}
     ul {{ padding-left: 20px; }}
     .muted {{ color: #94a3b8; }}
+    fieldset {{ border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; margin-top: 12px; }}
+    legend {{ color: #94a3b8; font-size: 0.82em; padding: 0 6px; }}
+    .deploy-notice {{ background: #172554; border: 1px solid #1d4ed8; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 0.88em; line-height: 1.5; }}
+    .field-hint {{ color: #64748b; font-size: 0.8em; font-weight: normal; margin-left: 4px; }}
+    .reserved-fieldset {{ opacity: 0.55; }}
+    .badge-reserved {{ background: #1e293b; color: #64748b; font-size: 0.72em; padding: 2px 7px; border-radius: 6px; margin-left: 6px; vertical-align: middle; border: 1px solid #334155; font-weight: normal; }}
+    .small {{ font-size: 0.82em; margin: 2px 0 8px; }}
+    .status-ok {{ background: #14532d; border: 1px solid #16a34a; color: #bbf7d0; border-radius: 8px; padding: 8px 12px; margin-top: 8px; font-size: 0.88em; }}
+    .status-err {{ background: #450a0a; border: 1px solid #dc2626; color: #fca5a5; border-radius: 8px; padding: 8px 12px; margin-top: 8px; font-size: 0.88em; }}
+    .hidden {{ display: none; }}
+    input:disabled, textarea:disabled {{ opacity: 0.45; cursor: not-allowed; }}
   </style>
 </head>
 <body>
@@ -513,10 +524,48 @@ def dashboard_html(cfg):
       <pre id=\"status\">Loading…</pre>
     </section>
     <section class=\"card\">
-      <h2>Domain</h2>
-      <input id=\"domain\" placeholder=\"mundus.in\" />
-      <button onclick=\"saveDomain()\">Save domain</button>
-      <pre id=\"domain-result\"></pre>
+      <h2>Network Settings</h2>
+      <div class=\"deploy-notice\">
+        <strong>Saves overlay only.</strong> Changes do not take effect until a deployd candidate is built and confirmed by the operator.
+      </div>
+      <fieldset>
+        <legend>Domain &amp; ACME</legend>
+        <label for=\"network-domain\">Base domain <span class=\"field-hint\">e.g. mundus.in</span></label>
+        <input id=\"network-domain\" placeholder=\"mundus.in\" />
+        <label for=\"network-acme-email\">ACME email <span class=\"field-hint\">for TLS certificate requests</span></label>
+        <input id=\"network-acme-email\" placeholder=\"operator@example.com\" />
+      </fieldset>
+      <fieldset>
+        <legend>DNS</legend>
+        <label for=\"network-dns-upstreams\">Upstream servers <span class=\"field-hint\">one per line or comma-separated, max 8</span></label>
+        <textarea id=\"network-dns-upstreams\" rows=\"3\" placeholder=\"1.1.1.1&#10;8.8.8.8\"></textarea>
+      </fieldset>
+      <fieldset>
+        <legend>Cloudflare</legend>
+        <label for=\"network-cloudflare-zone\">Zone</label>
+        <input id=\"network-cloudflare-zone\" placeholder=\"mundus.in\" />
+        <label for=\"network-cloudflare-address\">Public DNS address <span class=\"field-hint\">IPv4 for A records</span></label>
+        <input id=\"network-cloudflare-address\" placeholder=\"203.0.113.10\" />
+        <label for=\"network-cloudflare-proxied\">Public proxied</label>
+        <select id=\"network-cloudflare-proxied\">
+          <option value=\"\">inherit / unset</option>
+          <option value=\"true\">true — orange cloud</option>
+          <option value=\"false\">false — DNS only</option>
+        </select>
+      </fieldset>
+      <fieldset class=\"reserved-fieldset\">
+        <legend>Cloudflared <span class=\"badge-reserved\">planning only</span></legend>
+        <p class=\"muted small\">Reserved in the overlay schema for a future slice; not editable here and has no backend effect yet. No token input is available here.</p>
+        <label for=\"network-cloudflared-enable\">Enable tunnel</label>
+        <input id=\"network-cloudflared-enable\" disabled placeholder=\"(not yet active)\" />
+        <label for=\"network-cloudflared-tunnel-name\">Tunnel name</label>
+        <input id=\"network-cloudflared-tunnel-name\" disabled placeholder=\"(not yet active)\" />
+        <label for=\"network-cloudflared-token-secret\">Token secret request</label>
+        <input id=\"network-cloudflared-token-secret\" disabled placeholder=\"(not yet active)\" />
+      </fieldset>
+      <button id=\"save-network-btn\" onclick=\"saveNetwork()\">Save network overlay</button>
+      <div id=\"network-save-status\"></div>
+      <pre id=\"network-result\" class=\"hidden\"></pre>
     </section>
     <section class=\"card\">
       <h2>SSH Keys</h2>
@@ -565,8 +614,9 @@ def dashboard_html(cfg):
       const status = await getJson('/api/status');
       document.getElementById('status').textContent = JSON.stringify(status, null, 2);
       const managed = await getJson('/api/user-managed');
-      document.getElementById('domain').value = managed.domain || '';
       renderKeys(managed.ssh || {{}});
+      const network = await getJson('/api/config/network');
+      populateNetwork(network);
       const services = await getJson('/api/services');
       document.getElementById('services').innerHTML = '<ul>' + services.services.map(s => `<li><strong>${{escapeHtml(s.host)}}</strong> → ${{escapeHtml(s.upstream)}} <span class="muted">(${{escapeHtml(s.access)}})</span></li>`).join('') + '</ul>';
       const secrets = await getJson('/api/secrets/inventory');
@@ -605,10 +655,68 @@ def dashboard_html(cfg):
       document.getElementById('secret-value').value = '';
       await refresh();
     }}
-    async function saveDomain() {{
-      const payload = await postJson('/api/config/domain', {{ domain: document.getElementById('domain').value }});
-      document.getElementById('domain-result').textContent = JSON.stringify(payload, null, 2);
-      await refresh();
+    function parseNullableString(value) {{
+      const trimmed = String(value || '').trim();
+      return trimmed === '' ? null : trimmed;
+    }}
+    function parseNullableBool(value) {{
+      if (value === '') return null;
+      return value === 'true';
+    }}
+    function parseDnsUpstreams(value) {{
+      const items = String(value || '')
+        .split(/[\n,]/)
+        .map(item => item.trim())
+        .filter(Boolean);
+      return items.length ? items : null;
+    }}
+    function populateNetwork(payload) {{
+      const network = payload.network || {{}};
+      document.getElementById('network-domain').value = (network.domain && network.domain.base) || payload.effectiveDomain || '';
+      document.getElementById('network-acme-email').value = (network.acme && network.acme.email) || '';
+      document.getElementById('network-dns-upstreams').value = ((network.dns && network.dns.upstreamServers) || []).join('\n');
+      document.getElementById('network-cloudflare-zone').value = (network.cloudflare && network.cloudflare.zone) || '';
+      document.getElementById('network-cloudflare-address').value = (network.cloudflare && network.cloudflare.publicDnsAddress) || '';
+      const proxied = network.cloudflare ? network.cloudflare.publicProxied : null;
+      document.getElementById('network-cloudflare-proxied').value = proxied === null || proxied === undefined ? '' : String(proxied);
+    }}
+    async function saveNetwork() {{
+      const btn = document.getElementById('save-network-btn');
+      const statusDiv = document.getElementById('network-save-status');
+      const resultPre = document.getElementById('network-result');
+      btn.disabled = true;
+      btn.textContent = 'Saving…';
+      statusDiv.className = '';
+      statusDiv.textContent = '';
+      resultPre.classList.add('hidden');
+      try {{
+        const payload = await postJson('/api/config/network', {{
+          domain: {{ base: parseNullableString(document.getElementById('network-domain').value) }},
+          acme: {{ email: parseNullableString(document.getElementById('network-acme-email').value) }},
+          dns: {{ upstreamServers: parseDnsUpstreams(document.getElementById('network-dns-upstreams').value) }},
+          cloudflare: {{
+            zone: parseNullableString(document.getElementById('network-cloudflare-zone').value),
+            publicDnsAddress: parseNullableString(document.getElementById('network-cloudflare-address').value),
+            publicProxied: parseNullableBool(document.getElementById('network-cloudflare-proxied').value),
+          }},
+        }});
+        if (payload.ok) {{
+          statusDiv.className = 'status-ok';
+          statusDiv.textContent = 'Overlay saved. Deploy through deployd to apply.';
+          await refresh();
+        }} else {{
+          statusDiv.className = 'status-err';
+          statusDiv.textContent = 'Error: ' + (payload.error || 'unknown error');
+          resultPre.textContent = JSON.stringify(payload, null, 2);
+          resultPre.classList.remove('hidden');
+        }}
+      }} catch (e) {{
+        statusDiv.className = 'status-err';
+        statusDiv.textContent = 'Request failed: ' + e.message;
+      }} finally {{
+        btn.disabled = false;
+        btn.textContent = 'Save network overlay';
+      }}
     }}
     async function addKey() {{
       const payload = await postJson('/api/config/ssh-key/add', {{ user: document.getElementById('ssh-user').value, publicKey: document.getElementById('ssh-key').value }});
