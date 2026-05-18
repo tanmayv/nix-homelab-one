@@ -1,0 +1,142 @@
+{
+  "apiVersion": "homelab.service-actions/v1alpha1",
+  "kind": "ServiceActionRegistry",
+  "actions": [
+    {
+      "id": "nfc-music-proxy.list_tags",
+      "service": "nfc-music-proxy",
+      "instanceId": "nfc-music-proxy-main",
+      "description": "List configured NFC tag bindings via the local proxy API.",
+      "runner": {
+        "type": "service-http",
+        "serviceName": "app",
+        "portName": "http"
+      },
+      "requiredSecrets": ["proxy-token"],
+      "allowedUpstreamRequests": [
+        {
+          "method": "GET",
+          "path": "/tags"
+        }
+      ],
+      "authScope": "actions:read:nfc-music-proxy",
+      "confirmation": "none",
+      "auditFields": ["requestId", "actionId", "instanceId", "resultCount"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "id": "nfc-music-proxy.bind_tag",
+      "service": "nfc-music-proxy",
+      "instanceId": "nfc-music-proxy-main",
+      "description": "Bind an NFC tag to a media URI using the local proxy API.",
+      "runner": {
+        "type": "service-http",
+        "serviceName": "app",
+        "portName": "http"
+      },
+      "requiredSecrets": ["proxy-token"],
+      "allowedUpstreamRequests": [
+        {
+          "method": "POST",
+          "path": "/tag/{tag_id}"
+        }
+      ],
+      "authScope": "actions:write:nfc-music-proxy",
+      "confirmation": "on-write",
+      "auditFields": ["requestId", "actionId", "instanceId", "tagId", "uri", "playerId"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tagId", "uri"],
+        "properties": {
+          "tagId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uri": {
+            "type": "string",
+            "minLength": 1
+          },
+          "playerId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "enum": ["artist", "album", "playlist", "track"]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tagId", "status"],
+        "properties": {
+          "tagId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["bound"]
+          }
+        }
+      }
+    },
+    {
+      "id": "media.radarr.search_movie",
+      "service": "radarr",
+      "description": "Search for a movie in Radarr without exposing the API key to AI.",
+      "runner": {
+        "type": "service-http",
+        "handler": "radarr-search"
+      },
+      "requiredSecrets": ["radarr-api-key"],
+      "allowedUpstreamRequests": [
+        {
+          "method": "GET",
+          "path": "/api/v3/movie/lookup"
+        }
+      ],
+      "authScope": "media:read:radarr",
+      "confirmation": "none",
+      "auditFields": ["requestId", "actionId", "query", "selectedTmdbId"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["query"],
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ok", "results"],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

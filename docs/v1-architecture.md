@@ -511,6 +511,115 @@ Those belong in the control plane.
 
 ---
 
+## Trusted service action tools
+
+Some useful AI workflows require existing service tokens: for example asking an agent to search or request a movie in Radarr, bind an NFC tag, or trigger a bounded Music Assistant operation. The v1 architecture should support these workflows without allowing the AI to read raw secrets, use SSH, or run arbitrary shell commands.
+
+The recommended pattern is a **trusted service action** lane:
+
+```text
+AI intent
+  -> MCP tool / control-plane action API
+  -> trusted action runner
+  -> service API call using internal credentials
+  -> sanitized structured result back to AI/user
+```
+
+Trusted actions are not extension deployment packs. They are bounded operational tools for already-installed services. Each action should declare:
+- action id, for example `media.radarr.request_movie`
+- owning service/app instance
+- strict input schema and output schema
+- required secret refs, supplied to the runner as systemd credentials or equivalent trusted runtime materialization
+- allowed upstream API endpoints and HTTP methods
+- required auth scope, for example `media:write:radarr`
+- confirmation policy for side effects
+- audit fields to record, excluding secret values
+
+AI may invoke the action, but must not receive the token. The action runner reads the token internally from a trusted path such as:
+
+```text
+$CREDENTIALS_DIRECTORY/radarr-api-key
+/run/secrets/radarr-api-key
+```
+
+and returns only a redacted response such as:
+
+```json
+{
+  "ok": true,
+  "movie": "Arrival",
+  "radarrId": 123,
+  "status": "queued"
+}
+```
+
+It must never return:
+- API keys or tokens
+- raw secret file contents
+- broad upstream responses containing sensitive headers
+- arbitrary filesystem paths unless explicitly part of a safe schema
+
+## Per-service tool packs
+
+For each service that should expose helpful AI operations, define a small tool pack next to or referenced by the service/extension metadata. Examples:
+
+| Service | Example tools | Secret used internally | Typical policy |
+| --- | --- | --- | --- |
+| Radarr | `search_movie`, `request_movie`, `get_queue` | Radarr API key | request/download may need confirmation or quota policy |
+| Sonarr | `search_series`, `request_episode`, `get_queue` | Sonarr API key | side effects audited |
+| Music Assistant | `search_library`, `play_on_player` | MA token | playback may be allowed on selected players |
+| `nfc-music-proxy` | `bind_tag`, `list_tags`, `delete_tag` | proxy token | delete requires confirmation |
+| Home Assistant | read-only integration/status tools in v1 | HA token if needed | no arbitrary service calls in v1 |
+
+Tool packs should be typed and allowlisted. They may be implemented as:
+- a control-plane internal Python action module
+- a small packaged CLI invoked by a control-plane action runner
+- a systemd transient or oneshot service with `LoadCredential`
+
+For production, prefer long-lived control-plane action handlers for low-latency read operations and short-lived oneshot runners for sensitive write operations. In both cases, secrets are injected by the platform and are not visible to the AI.
+
+## Action scopes, confirmation, and audit
+
+Actions require scopes separate from inventory/deploy/secrets. Suggested scope shape:
+- `actions:read:<service>` for safe read-only tools
+- `actions:write:<service>` for bounded side effects
+- narrower service-specific scopes when useful, e.g. `media:request:radarr`
+
+Side effects should be classified:
+- **Auto-allowed within policy:** low-risk reads, queue/status, idempotent tag list operations
+- **Allowed with bounded policy:** request a movie if quality/root folder/profile are allowlisted
+- **Human confirmation required:** deletes, public exposure, destructive data changes, purchases/subscriptions, broad Home Assistant control
+
+Every action call should be audited with:
+- actor/tool token identity
+- action id
+- sanitized input arguments
+- target service/app instance
+- result status and upstream object ids
+- timestamp and request id
+
+Audit logs must not include secret values.
+
+## Radarr example
+
+User request:
+
+```text
+Download Arrival (2016)
+```
+
+AI workflow:
+1. call `media.radarr.search_movie` with title/year
+2. present the selected match if confidence or policy requires confirmation
+3. call `media.radarr.request_movie` with the chosen Radarr id, quality profile, and allowlisted root folder
+4. report queue/status back to the user
+
+The AI never gets the Radarr API key. The trusted action runner reads it from a credential, calls Radarr, and returns a bounded result.
+
+This model lets the current helpful dawnstar agent behavior continue, but through typed tools rather than broad secret access. Existing direct secret-readable workflows should be migrated into trusted actions before removing direct agent secret access.
+
+---
+
 ## MCP v1 capability set
 
 ## Inventory / topology
@@ -558,6 +667,12 @@ Those belong in the control plane.
 - `secrets.get_status`
 - `secrets.list_pending`
 
+## Trusted service actions
+- `actions.list_available`
+- `actions.get_schema`
+- `actions.invoke`
+- service-specific aliases such as `media.radarr.search_movie` may be exposed by MCP, but should map back to the same control-plane action registry and scopes
+
 ## Home Assistant read-only
 - `ha.list_integrations`
 - `ha.get_integration_status`
@@ -586,6 +701,8 @@ Examples:
 - `debug_failed_deploy`
 - `inspect_service_exposure`
 - `inspect_home_assistant_integrations`
+- `request_movie_download` through a trusted Radarr action, not by reading the Radarr token
+- `bind_nfc_tag` through a trusted `nfc-music-proxy` action
 
 Skills are workflow glue, not a privilege boundary.
 They must not bypass:
@@ -802,6 +919,7 @@ Implementation tracking snapshot:
 - [x] initial authoritative repo paths and validation for source registry + instances
 - [ ] authoritative repo data validation for registry, instances, packs, and IR
 - [ ] exact inventory and deployment JSON contracts
+- [x] trusted service action registry/schema for per-service tools that can use secrets internally without exposing them to AI
 - [ ] MCP tool schemas and auth scopes
 - [x] concrete repo paths for instance config and approved source registry
 - [x] minimal generic-app lowerer prototype behind a VM test
@@ -826,6 +944,7 @@ Likely next implementation/design tasks:
 - validate authoritative repo data files against the registry, instance, pack metadata, and Extension IR contracts
 - start converging prototype health metadata with deployd healthcheck inputs
 - define exact inventory and deployment JSON contracts
+- prototype a trusted service action runner/registry consumer for services such as Radarr or `nfc-music-proxy`
 - define MCP tool schemas and auth scopes
 - decide concrete repo paths for instance config and approved source registry
 - decide whether `pi remote web UI` is extension-candidate or management-critical

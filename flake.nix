@@ -213,6 +213,15 @@
             ${./tests/fixtures/extensions/extension-ir.sample.json}
           touch $out
         '';
+      trusted-service-action-schema-fixtures = let
+        python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
+      in
+        pkgs.runCommand "trusted-service-action-schema-fixtures" {} ''
+          ${python}/bin/python ${./scripts/validate-extension-schemas.py} \
+            ${./schemas/actions/service-action-registry-v1alpha1.schema.json} ${./tests/fixtures/actions/service-action-registry.sample.json} \
+            ${./schemas/actions/service-action-registry-v1alpha1.schema.json} ${./actions/registry.json}
+          touch $out
+        '';
       extensions-prototype-wellness = import ./tests/extensions-prototype-wellness.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
