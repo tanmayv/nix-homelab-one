@@ -256,6 +256,10 @@
         inherit pkgs;
         orchestrationModule = orchestrationModules.deployd;
       };
+      control-plane-deployd-api-contract = import ./tests/control-plane-deployd-api-contract.nix {
+        inherit pkgs;
+        orchestrationModule = orchestrationModules.deployd;
+      };
       namespace-compat-eval = import ./tests/namespace-compat-eval.nix {
         inherit pkgs lib homelabModules;
         nixosSystem = lib.nixosSystem;
