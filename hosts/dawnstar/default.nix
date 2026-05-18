@@ -575,6 +575,15 @@ in {
   homelab.controlPlane.publish.host = "control.mundus.in";
   homelab.controlPlane.publish.access = "lan+vpn";
 
+  homelab.core.mcp.readOnly.enable = true;
+  homelab.core.mcp.readOnly.redactUpstreams = true;
+
+  homelab.services.apps."homelab-mcp.mundus.in" = {
+    access = "lan+vpn";
+    upstream = "http://127.0.0.1:9091";
+    websockets = false;
+  };
+
   homelab.backups.enable = true;
   homelab.backups.exclude = [
     "${configRepoPath}/result"

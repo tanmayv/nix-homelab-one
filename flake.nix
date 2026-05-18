@@ -268,6 +268,10 @@
         orchestrationModule = orchestrationModules.deployd;
         mcpModule = self.nixosModules.homelab-mcp-readonly;
       };
+      dawnstar-mcp-readonly-publish-eval = import ./tests/dawnstar-mcp-readonly-publish-eval.nix {
+        inherit pkgs lib;
+        dawnstarConfig = self.nixosConfigurations.dawnstar.config;
+      };
       namespace-compat-eval = import ./tests/namespace-compat-eval.nix {
         inherit pkgs lib homelabModules;
         nixosSystem = lib.nixosSystem;
