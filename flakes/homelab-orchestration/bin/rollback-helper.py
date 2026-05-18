@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import subprocess
+import sys
 from common import (
     load_effective_config,
     load_state,
@@ -39,7 +40,28 @@ def main():
     state["status"] = "rollback_pending"
     save_state(config, state)
 
-    subprocess.run([f"{stable_path}/bin/switch-to-configuration", "switch"], check=True)
+    switch_proc = subprocess.run(
+        [f"{stable_path}/bin/switch-to-configuration", "switch"],
+        text=True,
+        capture_output=True,
+    )
+    switch_stdout = (switch_proc.stdout or "").strip()
+    switch_stderr = (switch_proc.stderr or "").strip()
+    if switch_stdout:
+        print(switch_stdout, file=sys.stderr)
+    if switch_stderr:
+        print(switch_stderr, file=sys.stderr)
+    if switch_proc.returncode != 0:
+        state["status"] = "failed"
+        state["lastError"] = "rollback switch failed"
+        save_state(config, state)
+        print_json({
+            "ok": False,
+            "deploymentId": deployment_id,
+            "error": "rollback switch failed",
+            "returncode": switch_proc.returncode,
+        })
+        raise SystemExit(switch_proc.returncode)
 
     rolled_back_to = stable_path
     state["status"] = "rolled_back"
