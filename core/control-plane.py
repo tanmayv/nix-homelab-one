@@ -1064,14 +1064,14 @@ def dashboard_html(cfg):
   function parseNullableString(v) {{ const t = String(v || '').trim(); return t || null; }}
   function parseNullableBool(v)   {{ return v === '' ? null : v === 'true'; }}
   function parseDnsUpstreams(v)   {{
-    const items = String(v || '').split(/[\n,]/).map(s => s.trim()).filter(Boolean);
+    const items = String(v || '').split(/[\\n,]/).map(s => s.trim()).filter(Boolean);
     return items.length ? items : null;
   }}
   function populateNetwork(payload) {{
     const n = payload.network || {{}};
     document.getElementById('network-domain').value             = (n.domain     && n.domain.base)             || payload.effectiveDomain || '';
     document.getElementById('network-acme-email').value         = (n.acme       && n.acme.email)               || '';
-    document.getElementById('network-dns-upstreams').value      = ((n.dns       && n.dns.upstreamServers)      || []).join('\n');
+    document.getElementById('network-dns-upstreams').value      = ((n.dns       && n.dns.upstreamServers)      || []).join('\\n');
     document.getElementById('network-cloudflare-zone').value    = (n.cloudflare && n.cloudflare.zone)          || '';
     document.getElementById('network-cloudflare-address').value = (n.cloudflare && n.cloudflare.publicDnsAddress) || '';
     const proxied = n.cloudflare ? n.cloudflare.publicProxied : null;
