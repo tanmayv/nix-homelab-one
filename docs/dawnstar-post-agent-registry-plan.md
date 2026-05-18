@@ -32,8 +32,8 @@ Canary shape:
 
 Secret handling:
 - `music-assistant-token` reused as the existing concrete secret
-- `nfc-music-proxy-canary-token` should be bootstrapped from the already-present trusted `nfc-music-proxy` SOPS secret by materializing the same `proxy_token` key to a second runtime path (`/run/secrets/nfc-music-proxy-canary-token`)
-- this avoids asking any agent to reveal or paste token plaintext
+- in the same host-prep/enablement slice, add a canary-specific alias request so `nfc-music-proxy-canary-token` is bootstrapped from the already-present trusted `nfc-music-proxy` SOPS secret by materializing the same `proxy_token` key to a second runtime path (`/run/secrets/nfc-music-proxy-canary-token`)
+- this avoids asking any agent to reveal or paste token plaintext and avoids materializing the unused canary runtime path earlier than needed
 - use `dawnstar/nix-expert` only for metadata/info or write-only secret fulfillment when needed
 - do not ask `dawnstar/nix-expert` to deploy, restart, inspect repo checkout, or switch configs
 

@@ -67,7 +67,7 @@ Expected:
 Run from `dawnstar` using the checked-out repo path configured on the host:
 
 ```bash
-homelab-deployd request --action deploy --params '{"flake":"/home/tanmay/nix-homelab-config","host":"dawnstar"}'
+homelab-deployd request --action deploy --params '{"flake":"/home/tanmay/nix-homelab-one","host":"dawnstar"}'
 ```
 
 Then inspect status:
@@ -109,7 +109,7 @@ homelab-deployd request --action rollback --params '{"deploymentId":"<id-from-st
 
 1. `nfc-music-proxy-canary`
    - reuse current `music-assistant-token`
-   - bootstrap `nfc-music-proxy-canary-token` from the already-present trusted `nfc-music-proxy` SOPS secret by materializing the same `proxy_token` key to `/run/secrets/nfc-music-proxy-canary-token`
+   - in the same host-prep/enablement slice, add a canary-specific alias request so `nfc-music-proxy-canary-token` is materialized from the already-present trusted `nfc-music-proxy` SOPS secret (`proxy_token`) to `/run/secrets/nfc-music-proxy-canary-token`
    - do not request or paste plaintext token values when bootstrapping the canary path
 2. `wellness-canary`
    - keep PostgreSQL/core DB provisioning core-owned in the first pass

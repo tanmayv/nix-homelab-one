@@ -53,17 +53,6 @@
       restartUnits = ["nfc-music-proxy.service"];
     };
 
-    nfc-music-proxy-canary-token = {
-      app = "nfc-music-proxy";
-      key = "proxy_token";
-      owner = "root";
-      group = "root";
-      mode = "0400";
-      path = "/run/secrets/nfc-music-proxy-canary-token";
-      restartUnits = [];
-      description = "canary runtime alias for the existing nfc proxy token";
-    };
-
     beets-acoustid-api-key = {
       app = "beets";
       key = "acoustid_api_key";
