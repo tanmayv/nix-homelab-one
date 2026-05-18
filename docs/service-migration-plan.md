@@ -226,33 +226,21 @@ Steps:
 
 Current inventory on `dawnstar`:
 
-- **Primary service**: `music-assistant.service` via `services.music-assistant.enable = true`
-- **Published endpoint**: `music.mundus.in` -> `http://10.27.0.2:8095`, `access = "lan+vpn"`, `websockets = true`
-- **Network topology**:
-  - runs inside the `homelab` network namespace via `NetworkNamespacePath = "/run/netns/homelab"`
-  - nginx stays in the host namespace, so it reaches Music Assistant over netns IP `10.27.0.2`
-  - effective Music Assistant ports inside the netns are `8095` (frontend/API/WebSocket) and `8097` (streams)
-- **Mount/storage dependencies**:
-  - `RequiresMountsFor = /mnt/nas/media/Music`
-  - persisted app state under `/var/lib/music-assistant`
-  - backup item already registered for `/var/lib/music-assistant`
-- **Service dependencies**:
-  - `requires = [ "homelab-netns.service" ]`
-  - `after/wants = [ "home-assistant.service" "minidlna.service" ]`
-  - `SupplementaryGroups = [ "media_users" ]`
-  - custom resolv.conf bind mount to use `10.27.0.1` DNS inside the netns
-- **Nearby/core-adjacent components**:
-  - `home-assistant.service` remains protected/core in v1
-  - `minidlna.service` remains core-owned initially for Denon native DLNA browsing
-  - NAS media mount at `/mnt/nas/media` remains core-owned initially
-- **Secrets/tokens in the current ecosystem**:
-  - `/run/secrets/music-assistant-token` is used by external helpers/callers such as `nfc-music-proxy` and playlist sync tooling; it is not the boot-time contract for the current Music Assistant service
-  - `/run/secrets/home_assistant_long_lived_token` exists as a core SOPS-backed HA token for local helper/provider setup
-  - provider and HA integration state are effectively part of `/var/lib/music-assistant` and should be treated as restored state, not casually re-rendered in the first canary
-- **Health/backup/publication notes**:
-  - current backup item: `homelab.backups.items.music-assistant`
-  - current deployd `services` profile does **not** explicitly check `music-assistant.service`
-  - current externally meaningful health surface is the published `music.mundus.in` endpoint and Music Assistant's own API status
+### Actual runtime inventory by component
+
+| Component | Current runtime shape | Current publication / reachability | State / backup | Important dependencies / notes |
+| --- | --- | --- | --- | --- |
+| `music-assistant.service` | `services.music-assistant.enable = true`; providers include AirPlay/Chromecast/DLNA/filesystem/HA/HEOS; runs inside `NetworkNamespacePath = "/run/netns/homelab"`; `SupplementaryGroups = [ "media_users" ]` | `music.mundus.in` -> `http://10.27.0.2:8095`, `access = "lan+vpn"`, `websockets = true`; effective netns ports are `8095` (frontend/API/WebSocket) and `8097` (streams) | `/var/lib/music-assistant`; backed up by `homelab.backups.items.music-assistant` | `RequiresMountsFor = /mnt/nas/media/Music`; `requires = [ "homelab-netns.service" ]`; `after/wants = [ "home-assistant.service" "minidlna.service" ]`; bind-mounted resolv.conf uses `10.27.0.1` DNS inside the netns |
+| `minidlna.service` | `services.minidlna.enable = true`; friendly name `Dawnstar Music`; media root `A,/mnt/nas/media/Music`; `root_container = "M"`; `network_interface = "br-lan,enp4s0"`; `SupplementaryGroups = [ "media_users" ]` | direct DLNA, not reverse-proxied; TCP `8200` open on LAN/upstream/VPN, UDP SSDP `1900` open on LAN/upstream only | indexes `/mnt/nas/media`; no separate extension-managed backup item today | bound to `mnt-nas-media.mount`; `RequiresMountsFor = /mnt/nas/media`; stays core-owned initially for Denon/native browsing |
+| `sync-ma-playlists` wrapper | shell wrapper around `scripts/sync-ma-minidlna-playlists.py`; defaults: `--target root --prune-non-target --restart-minidlna --wait-music-assistant` | local operator/helper command only | no dedicated state beyond playlist files it normalizes under `/mnt/nas/media/Music` and optional MA internal playlist sources | token lookup: `MUSIC_ASSISTANT_TOKEN`, then `/run/secrets/music-assistant-token`; restarts `minidlna.service`; waits for Music Assistant API when requested |
+| `create-music-playlist` wrapper | local shell helper that writes `/mnt/nas/media/Music/<playlist>.m3u` then invokes `sync-ma-playlists` | local operator/helper command only | writes playlist files directly into the NAS music tree | validates tracks stay under `/mnt/nas/media/Music`; currently the safest bounded music workflow to wrap first |
+
+### Current secrets / state expectations
+
+- `/run/secrets/music-assistant-token` is used by external helpers/callers such as `nfc-music-proxy` and playlist sync tooling; it is **not** the boot-time contract for the current Music Assistant service.
+- `/run/secrets/home_assistant_long_lived_token` exists as a core SOPS-backed HA token for local helper/provider setup.
+- Music Assistant provider and HA integration state are effectively part of `/var/lib/music-assistant` and should be treated as restored state, not casually re-rendered in the first canary.
+- The current deployd `services` profile does **not** explicitly check `music-assistant.service`; the most meaningful externally visible surface today is still `music.mundus.in` and Music Assistant's API behavior.
 
 Boundary decision for the first music migration:
 
@@ -307,6 +295,88 @@ Proposed first music canary shape:
   - during helper/canary slices, keep the existing `music-assistant.service`, `music.mundus.in` publication, MiniDLNA config, NAS/core config, and ad-hoc helper wrappers in place
   - after a new music workflow or service path is proven and the production cutover is complete, remove the superseded hand-written definitions promptly
   - future cleanup candidates include old hand-written Music Assistant service overrides, old `homelab.backups.items.music-assistant`, old `homelab.services.services."music.mundus.in"`, and old `sync-ma-playlists` / `create-music-playlist` wrappers once their replacement path is tested and documented
+
+### Planning metadata skeletons (non-authoritative)
+
+These are planning skeletons for the next music migration slices. They are not yet authoritative source files and should not be deployed as-is.
+
+#### 1. Helper-first skeleton: `music-playlists-canary`
+
+This stays aligned with the current bounded-helper strategy and can later be upgraded from the metadata-only proof to a real wrapper around the playlist sync/create workflow.
+
+```json
+{
+  "packId": "music-playlists",
+  "instanceId": "music-playlists-canary",
+  "targetHost": "dawnstar",
+  "settings": {
+    "mediaRoot": "/mnt/nas/media/Music",
+    "playlistOutputDir": "/mnt/nas/media/Music",
+    "listenPort": 18110,
+    "mode": "metadata-only-now-then-real-wrapper"
+  },
+  "publish": {
+    "host": "music-playlists-canary.mundus.in",
+    "access": "lan"
+  },
+  "notes": [
+    "keep NAS mount core-owned",
+    "start without MA token if proving filesystem-only workflow",
+    "add music-assistant-token only when MA API-trigger parity is needed"
+  ]
+}
+```
+
+#### 2. Full-service planning skeleton: `music-assistant-canary`
+
+This captures the shape of a later full Music Assistant extension canary without enabling it yet.
+
+```json
+{
+  "packId": "music-assistant",
+  "instanceId": "music-assistant-canary",
+  "targetHost": "dawnstar",
+  "enabled": false,
+  "settings": {
+    "listenPort": 18095,
+    "streamPort": 18097,
+    "publishHost": "music-assistant-canary.mundus.in",
+    "publishAccess": "lan",
+    "networkNamespacePath": "/run/netns/homelab",
+    "resolver": "10.27.0.1",
+    "musicRoot": "/mnt/nas/media/Music",
+    "stateRoot": "/var/lib/music-assistant-canary",
+    "providersMode": "restore-state-first"
+  },
+  "notes": [
+    "treat provider and HA integration state as restored data, not first-render config",
+    "keep current production music.mundus.in and music-assistant.service untouched during canary",
+    "confirm the real MA health endpoint in VM before finalizing healthChecks"
+  ]
+}
+```
+
+Expected IR shape for that later canary:
+- one `app` service with ports for UI/API and stream traffic
+- one `data` stateDir mapped to isolated Music Assistant canary state
+- publish request for the canary host only
+- backup item for the isolated canary state
+- no `secretRefs` unless a future renderer proves a real boot-time secret contract beyond restored state
+
+#### 3. MiniDLNA boundary skeleton: keep core, model as prerequisite
+
+MiniDLNA should **not** become the first music extension. For the current migration plan, treat it as a core prerequisite for any music helper or Music Assistant canary.
+
+```text
+core prerequisite only:
+- service: minidlna.service
+- media root: /mnt/nas/media/Music
+- direct TCP port: 8200
+- direct UDP discovery: 1900 on LAN/upstream
+- no reverse-proxy publication
+```
+
+This keeps the first extension metadata focused on the helper path and avoids mixing DLNA/firewall/core-network ownership into the first app migration slice.
 
 Home Assistant remains core/protected in v1:
 
