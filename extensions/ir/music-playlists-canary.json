@@ -10,7 +10,7 @@
         "command": [
           "/run/current-system/sw/bin/sh",
           "-c",
-          "set -e; export MUSIC_LIBRARY_ROOT=/mnt/nas/media/Music PLAYLIST_OUTPUT_DIR=/mnt/nas/media/Music PLAYLIST_CANARY_MODE=metadata-only PLAYLIST_STATE_DIR=\"$STATE_DIRECTORY\"; exec /run/current-system/sw/bin/sleep infinity"
+          "set -e; export PLAYLIST_LISTEN_HOST=127.0.0.1 PLAYLIST_LISTEN_PORT=18110 MUSIC_LIBRARY_ROOT=/mnt/nas/media/Music PLAYLIST_OUTPUT_DIR=/mnt/nas/media/Music PLAYLIST_CANARY_MODE=metadata-only PLAYLIST_STATE_DIR=\"$STATE_DIRECTORY\"; exec /run/current-system/sw/bin/run-music-playlists-canary"
         ]
       },
       "ports": [

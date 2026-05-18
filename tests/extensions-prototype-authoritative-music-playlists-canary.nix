@@ -76,11 +76,13 @@ assert service["wantedBy"] == ["multi-user.target"], service
 assert service.get("unitConfig", {}) == {}, service
 assert service["serviceConfig"]["StateDirectory"] == ["extension-music-playlists-canary-app-data"], service
 assert service["serviceConfig"]["LoadCredential"] == [], service
+assert "PLAYLIST_LISTEN_HOST=127.0.0.1" in service["serviceConfig"]["ExecStart"], service
+assert "PLAYLIST_LISTEN_PORT=18110" in service["serviceConfig"]["ExecStart"], service
 assert "MUSIC_LIBRARY_ROOT=/mnt/nas/media/Music" in service["serviceConfig"]["ExecStart"], service
 assert "PLAYLIST_OUTPUT_DIR=/mnt/nas/media/Music" in service["serviceConfig"]["ExecStart"], service
 assert "PLAYLIST_CANARY_MODE=metadata-only" in service["serviceConfig"]["ExecStart"], service
 assert 'PLAYLIST_STATE_DIR="$STATE_DIRECTORY"' in service["serviceConfig"]["ExecStart"], service
-assert "/run/current-system/sw/bin/sleep infinity" in service["serviceConfig"]["ExecStart"], service
+assert "/run/current-system/sw/bin/run-music-playlists-canary" in service["serviceConfig"]["ExecStart"], service
 
 assert requests == {}, requests
 

@@ -326,6 +326,10 @@
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
       };
+      extensions-prototype-music-playlists-canary-runtime = import ./tests/extensions-prototype-music-playlists-canary-runtime.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+      };
       extensions-prototype-state-dirs = import ./tests/extensions-prototype-state-dirs.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
