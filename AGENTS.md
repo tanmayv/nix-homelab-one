@@ -57,6 +57,12 @@ Historical/deprecated docs are clearly marked. Do not use deprecated docs as aut
    - No arbitrary SSH/root/shell workflows as the product path.
    - Use structured control-plane/deployd/action interfaces.
 
+6. **Follow namespace boundaries**
+   - `homelab.core.*` is protected platform-owned configuration.
+   - `homelab.extension.*` is the extension/agent request surface.
+   - `homelab.userManaged.*` is the constrained operator/dashboard overlay.
+   - Extensions and AI-managed flows should request capabilities through `homelab.extension.*`; they should not directly mutate `homelab.core.*` internals unless the task is explicitly a reviewed core refactor.
+
 ## Repo layout
 
 Key paths:
@@ -230,6 +236,31 @@ For new action prototypes:
 4. Assert exact upstream method/path/body/header behavior.
 
 Do not continue action work if current product priority is service migration/deploy readiness.
+
+## Current namespace direction
+
+During the namespace refactor, prefer these targets for new work and internal rewrites:
+
+- `homelab.router` -> `homelab.core.network.router`
+- `homelab.firewall` -> `homelab.core.network.firewall`
+- `homelab.netns` -> `homelab.core.network.netns`
+- `homelab.wireguard` -> `homelab.core.network.vpn.wireguard`
+- `homelab.lanHttpsProxy` -> `homelab.core.ingress.lanProxy`
+- `homelab.serviceRegistry` -> `homelab.core.serviceRegistry`
+- `homelab.services` -> `homelab.core.publish`
+- `homelab.edgeFirewall` -> `homelab.core.edge.firewall`
+- `homelab.edgeHttpsGateway` -> `homelab.core.edge.httpsGateway`
+- `homelab.secrets` -> `homelab.core.secrets.materialization`
+- `homelab.aiSecrets.requests` -> `homelab.core.secrets.requests`
+- `homelab.aiSecrets.pending` -> `homelab.core.secrets.pending`
+- `homelab.aiSecrets.inventory` -> `homelab.core.secrets.inventory`
+- `homelab.controlPlane` -> `homelab.core.controlPlane`
+- `homelab.deployd` -> `homelab.core.deployd`
+- `homelab.backups` -> `homelab.core.backups`
+- `homelab.aiFirewall` -> `homelab.extension.firewallRequests`
+- `homelab.extensionsPrototype` -> `homelab.extension.prototype`
+
+Keep compatibility aliases while migrating; do not remove legacy paths in the same slice that introduces the new ones unless explicitly approved.
 
 ## Core/protected changes
 

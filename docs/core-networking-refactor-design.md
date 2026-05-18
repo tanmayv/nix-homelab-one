@@ -1,6 +1,6 @@
 # Core networking refactor design
 
-Status: draft / design seed. This should be revisited after the Music Assistant and MiniDLNA/music-server extension migrations are complete enough that their netns, DNS, proxy, and firewall needs are concrete.
+Status: active planning input for the next namespace/compatibility slice. The current priority is to define the `homelab.core.*` and `homelab.extension.*` mapping before the bulk namespace refactor, then land compatibility aliases before wider internal rewrites.
 
 ## Purpose
 
@@ -78,6 +78,55 @@ Introduce two explicit namespaces:
 - `homelab.extension.*` for extension-accessible request surfaces. Extensions may declare desired exposure/capabilities here, but core policy decides whether and how to lower them.
 
 A small user-managed overlay may feed approved values into `homelab.core.*`, but the UI should not let extensions or agents mutate protected core internals directly.
+
+## Exact namespace mapping for the first refactor
+
+The first bulk refactor should use the following canonical mapping.
+
+| Current path | Target path | Classification | Notes |
+| --- | --- | --- | --- |
+| `homelab.router` | `homelab.core.network.router` | core/protected | Router/LAN/DHCP/DNS topology source of truth. |
+| `homelab.firewall` | `homelab.core.network.firewall` | core/protected | Raw nftables/NAT policy stays core-owned. |
+| `homelab.netns` | `homelab.core.network.netns` | core/protected | Namespace placement and veth topology stay protected. |
+| `homelab.wireguard` | `homelab.core.network.vpn.wireguard` | core/protected | VPN topology and peer policy stay protected. |
+| `homelab.lanHttpsProxy` | `homelab.core.ingress.lanProxy` | core/protected | Reverse proxy + ACME ingress policy. |
+| `homelab.serviceRegistry` | `homelab.core.serviceRegistry` | core/protected | Canonical DNS/service publication inventory. |
+| `homelab.services` | `homelab.core.publish` | core/protected | High-level publish/access-policy catalog lowered into proxy + registry. |
+| `homelab.edgeFirewall` | `homelab.core.edge.firewall` | core/protected | VPS/public edge firewall policy. |
+| `homelab.edgeHttpsGateway` | `homelab.core.edge.httpsGateway` | core/protected | VPS HTTP/HTTPS TCP forwarding path. |
+| `homelab.secrets` | `homelab.core.secrets.materialization` | core/protected | Trusted SOPS/runtime secret materialization layer. |
+| `homelab.aiSecrets.requests` | `homelab.core.secrets.requests` | core/protected request inventory | Metadata-only secret requests remain core-owned even when requested by extensions. |
+| `homelab.aiSecrets.pending` | `homelab.core.secrets.pending` | core/protected inventory | Read-only pending-secret view under the new core namespace. |
+| `homelab.aiSecrets.inventory` | `homelab.core.secrets.inventory` | core/protected inventory | Read-only redacted secret inventory under the new core namespace. |
+| `homelab.controlPlane` | `homelab.core.controlPlane` | core/protected | Dashboard/API stays protected. |
+| `homelab.deployd` | `homelab.core.deployd` | core/protected | Candidate deploy/confirm/rollback stays protected. |
+| `homelab.backups` | `homelab.core.backups` | core/protected | Backup inventory/policy remains protected. |
+| `homelab.aiFirewall` | `homelab.extension.firewallRequests` | extension request surface | This is the main request bridge agents/extensions may write. |
+| `homelab.extensionsPrototype` | `homelab.extension.prototype` | extension request/runtime surface | Experimental lowering surface stays explicitly under `extension`. |
+| `homelab.userManaged` | `homelab.userManaged` | operator/user overlay | Keep as the constrained dashboard-written overlay feeding core. |
+
+Modules intentionally deferred from the first bulk rename because they are app/runtime modules rather than core networking/request surfaces:
+
+- `homelab.home-assistant`
+- `homelab.mqtt`
+- `homelab.lan-dashboard`
+- `homelab.helloWorld`
+- `homelab.databases.*`
+- `homelab.nas`
+- `homelab.gpgAgent`
+- `homelab.neovim`
+
+Where they are clearly protected platform services, a later cleanup may move them under `homelab.core.apps.*`, `homelab.core.data.*`, or `homelab.core.storage.*`, but that is not required for the networking/request-surface refactor.
+
+### Compatibility strategy
+
+The first implementation slice should:
+
+1. introduce the new canonical paths above,
+2. keep old paths building via `lib.mkRenamedOptionModule` or `lib.mkAliasOptionModule`, and
+3. avoid any intended runtime behavior change.
+
+Only after that lands should internal references be bulk-updated to prefer the new canonical paths.
 
 ### Protected core-owned profile
 
@@ -373,9 +422,8 @@ Runtime checks after deployd candidate:
 
 ## Immediate next steps
 
-1. Finish the upstream agent-registry/agent-tracker logging work.
-2. Finish Music Assistant and MiniDLNA/music-server extension migration design/proofs.
-3. After music canaries clarify netns/NAS/DNS needs, perform a focused networking inventory pass.
-4. Add eval-only networking invariants before refactoring code.
-5. Implement the `homelab.core.network` facade as a compatibility layer, not a disruptive rewrite.
-6. Define the `homelab.extension.*` request namespace and lower approved extension requests through core policy.
+1. Add the first compatibility slice introducing the canonical paths above while keeping legacy paths working.
+2. Add eval checks proving selected old/new paths resolve to equivalent values for key surfaces (`aiFirewall`, `aiSecrets`, `deployd`, proxy/registry wiring).
+3. Bulk-update internal references to prefer `homelab.core.*` and `homelab.extension.*` only after compatibility aliases land.
+4. Update control-plane and operator docs to state that extensions/agents may request only `homelab.extension.*`, while `homelab.core.*` stays protected.
+5. After the namespace compatibility layer is in place, resume Music Assistant / MiniDLNA migration work against the new naming.

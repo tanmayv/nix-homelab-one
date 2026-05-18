@@ -87,6 +87,10 @@
       homelab-core-interface = import ./core/interface.nix;
       homelab-secrets-interface = import ./core/secrets-interface.nix;
       homelab-user-managed-interface = import ./core/user-managed-interface.nix;
+      homelab-namespace-compat = import ./core/namespace-compat.nix;
+      homelab-namespace-compat-edge = import ./core/namespace-compat-edge.nix;
+      homelab-namespace-compat-deployd = import ./core/namespace-compat-deployd.nix;
+      homelab-namespace-compat-extensions = import ./core/namespace-compat-extensions.nix;
       homelab-control-plane = import ./core/control-plane.nix;
       homelab-ai-managed = import ./homelab/ai-managed-module.nix;
     };
@@ -108,6 +112,9 @@
           self.nixosModules.homelab-core-interface
           self.nixosModules.homelab-secrets-interface
           self.nixosModules.homelab-user-managed-interface
+          self.nixosModules.homelab-namespace-compat
+          self.nixosModules.homelab-namespace-compat-deployd
+          self.nixosModules.homelab-namespace-compat-extensions
           self.nixosModules.homelab-control-plane
           {
             homelab.aiSecrets = import ./homelab/ai-secrets.nix;
@@ -159,6 +166,8 @@
           self.nixosModules.homelab-core-interface
           self.nixosModules.homelab-secrets-interface
           self.nixosModules.homelab-user-managed-interface
+          self.nixosModules.homelab-namespace-compat
+          self.nixosModules.homelab-namespace-compat-edge
           self.nixosModules.homelab-control-plane
           {
             homelab.userManaged = import ./homelab/user-managed.nix;
@@ -225,6 +234,15 @@
       control-plane-post-auth-scopes = import ./tests/control-plane-post-auth-scopes.nix {
         inherit pkgs;
         orchestrationModule = orchestrationModules.deployd;
+      };
+      namespace-compat-eval = import ./tests/namespace-compat-eval.nix {
+        inherit pkgs lib homelabModules;
+        nixosSystem = lib.nixosSystem;
+        dawnstarConfig = self.nixosConfigurations.dawnstar.config;
+        sopsModule = self.nixosModules.sops;
+        compatModule = self.nixosModules.homelab-namespace-compat;
+        coreInterfaceModule = self.nixosModules.homelab-core-interface;
+        secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
       };
       extension-schema-fixtures = let
         python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
