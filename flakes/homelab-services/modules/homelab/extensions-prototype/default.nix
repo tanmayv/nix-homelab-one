@@ -7,9 +7,9 @@
   # Experimental/test-only prototype lowerer. Do not import into production host configs
   # until authoritative registry/instance/pack validation and runtime hardening are wired.
   cfg = config.homelab.extensionsPrototype;
-  ir = builtins.fromJSON (builtins.readFile cfg.irFile);
+  ir = if cfg.enable then builtins.fromJSON (builtins.readFile cfg.irFile) else null;
   hasBackupsOption = lib.hasAttrByPath ["homelab" "backups" "items"] options;
-  authoritativeMode = cfg.instanceId != null;
+  authoritativeMode = cfg.enable && cfg.instanceId != null;
   instanceFile =
     if authoritativeMode
     then "${cfg.instancesDir}/${cfg.instanceId}.json"
@@ -182,7 +182,8 @@ in {
     enable = lib.mkEnableOption "experimental/test-only prototype generic-app lowering from Extension IR";
 
     irFile = lib.mkOption {
-      type = lib.types.path;
+      type = lib.types.nullOr lib.types.path;
+      default = null;
       description = "JSON file containing one Extension IR document.";
     };
 
@@ -220,6 +221,10 @@ in {
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
       assertions = [
+        {
+          assertion = cfg.irFile != null;
+          message = "homelab.extensionsPrototype.enable requires irFile to be set.";
+        }
         {
           assertion = ir.apiVersion == "extension-ir/v1alpha1" && ir.kind == "ExtensionIR";
           message = "homelab.extensionsPrototype requires an Extension IR v1alpha1 document.";

@@ -1,0 +1,3 @@
+{...}: {
+  homelab.extensionsPrototype.enable = false;
+}

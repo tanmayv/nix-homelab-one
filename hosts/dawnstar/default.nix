@@ -378,6 +378,7 @@ in {
   imports = [
     ./users.nix
     ./home-manager.nix
+    ./migrations/extensions-canary.nix
   ];
 
   networking.hostName = "dawnstar";

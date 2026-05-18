@@ -114,6 +114,7 @@
           homelabModules.service-registry
           homelabModules.hello-world
           homelabModules.services
+          homelabModules.extensions-prototype
           orchestrationModules.deployd
         ]
         ++ lib.optional (builtins.pathExists ./hosts/dawnstar/hardware-configuration.nix)
