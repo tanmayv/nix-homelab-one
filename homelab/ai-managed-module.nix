@@ -440,6 +440,15 @@ in {
           websockets = true;
         };
 
+        "agents.mundus.in" = {
+          # Existing host-local agent-registry service used by agent-tracker
+          # cross-host discovery/delivery. Keep this on the stable service at
+          # 8097; the extension canary uses agent-registry-canary.mundus.in.
+          access = "public";
+          upstream = "http://127.0.0.1:8097";
+          websockets = false;
+        };
+
         "temp.mundus.in" = {
           access = "lan";
           upstream = "http://127.0.0.1:8791";
