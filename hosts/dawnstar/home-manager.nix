@@ -3,9 +3,19 @@
   home-manager-core,
   home-manager-extensions,
   inputs,
+  lib,
+  pkgs,
   ...
 }: let
   trackerSidecarPort = 19876;
+  patchedAgentTrackerFiles = pkgs.stdenv.mkDerivation {
+    name = "agent-tracker-patched-files";
+    src = ../../source-code/agent-tracker-patched;
+    installPhase = ''
+      mkdir -p $out
+      cp -r $src/* $out/
+    '';
+  };
 in {
   assertions = [
     {
@@ -38,5 +48,10 @@ in {
     userSettings = import ./home-settings.nix;
   };
 
-  home-manager.users.tanmay = import ./home.nix;
+  home-manager.users.tanmay = {
+    imports = [./home.nix];
+
+    systemd.user.services.agent-tracker.Service.ExecStart = lib.mkForce
+      "${pkgs.python3}/bin/python3 ${patchedAgentTrackerFiles}/agent-tracker.py";
+  };
 }

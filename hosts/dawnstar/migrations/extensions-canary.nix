@@ -12,7 +12,7 @@
     exec ${nfcMusicProxyPython}/bin/python3 ${../../../source-code/nfc-music-proxy/proxy.py} "$@"
   '';
   runAgentRegistryCanary = pkgs.writeShellScriptBin "run-agent-registry-canary" ''
-    exec ${pkgs.python3}/bin/python3 ${home-manager-core}/agent-registry/server.py "$@"
+    exec ${pkgs.python3}/bin/python3 ${../../../source-code/agent-registry-patched/server.py} "$@"
   '';
 in {
   assertions = [

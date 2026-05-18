@@ -7,7 +7,7 @@
 }: let
   agentRegistryPort = 8097;
   runAgentRegistry = pkgs.writeShellScriptBin "run-agent-registry" ''
-    exec ${pkgs.python3}/bin/python3 ${home-manager-core}/agent-registry/server.py "$@"
+    exec ${pkgs.python3}/bin/python3 ${../../source-code/agent-registry-patched/server.py} "$@"
   '';
 in {
   assertions = [
