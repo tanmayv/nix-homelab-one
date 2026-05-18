@@ -9,29 +9,30 @@ Use this for the first real extension-backed canaries on `dawnstar`.
 - Do **not** ask `dawnstar/nix-expert` to deploy, restart, switch, or inspect this repo checkout.
 - For secreted canaries later, use `dawnstar/nix-expert` only for metadata-only, write-only secret fulfillment.
 
-## First canary
+## Canary status
 
-Current first canary target:
+First real extension canary already proven:
 - `agent-registry-canary`
+- stable published registry endpoint remains `agents.mundus.in` on the core-managed service
 
-Why first:
-- no runtime secret fulfillment
-- separate hostname and port
-- lower operational risk than `nfc-music-proxy-canary`
+Current prepared canary target:
+- `nfc-music-proxy-canary`
+
+Why next:
+- closer to a real service migration than the registry canary
+- exercises secret-aware canary behavior while keeping the handwritten production service intact
 
 Current host-local enablement file:
 - `hosts/dawnstar/migrations/extensions-canary.nix`
 
-## Important safety note
+## Important safety notes
 
-`agent-registry` binds `0.0.0.0` internally and auth is disabled for the canary.
+`nfc-music-proxy-canary`:
+- do **not** open raw port `18090` in AI firewall or extra firewall rules
+- keep access via reverse-proxy/service metadata only
+- keep the handwritten `nfc-music-proxy.service` and `nfc-player.mundus.in` production path intact during canary phase
 
-So:
-- do **not** open raw port `18091` in AI firewall or extra firewall rules
-- keep access LAN-only
-- use the normal homelab reverse-proxy path for operator access
-
-The migration module has assertions to fail evaluation if `18091` is opened via:
+The migration module has assertions to fail evaluation if `18090` is opened via:
 - `homelab.aiFirewall.lanTcpPorts`
 - `homelab.aiFirewall.vpnTcpPorts`
 - `homelab.firewall.extraLanTcpPorts`
@@ -44,8 +45,10 @@ From this repo checkout:
 
 ```bash
 nix build .#checks.x86_64-linux.extension-schema-fixtures --no-link
-nix build .#checks.x86_64-linux.extension-authoritative-agent-registry-canary --no-link
-nix build .#checks.x86_64-linux.extensions-prototype-authoritative-agent-registry-canary --no-link
+nix build .#checks.x86_64-linux.extension-authoritative-nfc-music-proxy-canary --no-link
+nix build .#checks.x86_64-linux.extensions-prototype-authoritative-nfc-music-proxy-canary --no-link
+nix build .#checks.x86_64-linux.extensions-prototype-nfc-canary-secret-bootstrap --no-link
+nix build .#checks.x86_64-linux.dawnstar-nfc-canary-host-prep --no-link
 nix build .#nixosConfigurations.dawnstar.config.system.build.toplevel --no-link
 ```
 
@@ -54,13 +57,15 @@ Useful eval sanity checks:
 ```bash
 nix eval --json .#nixosConfigurations.dawnstar.config.homelab.extensionsPrototype.instanceId
 nix eval --json .#nixosConfigurations.dawnstar.config.homelab.services.integrations.proxy.enable
-nix eval --json .#nixosConfigurations.dawnstar.config.homelab.services.apps."agent-registry-canary.mundus.in"
+nix eval --json .#nixosConfigurations.dawnstar.config.homelab.services.apps."nfc-player-canary.mundus.in"
+nix eval --json .#nixosConfigurations.dawnstar.config.homelab.aiSecrets.requests."nfc-music-proxy-canary-token"
 ```
 
 Expected:
-- instance id = `"agent-registry-canary"`
+- instance id = `"nfc-music-proxy-canary"`
 - proxy integration = `true`
-- canary app upstream = `http://127.0.0.1:18091`
+- canary app upstream = `http://127.0.0.1:18090`
+- canary secret alias request uses app/key/path = `nfc-music-proxy` / `proxy_token` / `/run/secrets/nfc-music-proxy-canary-token`
 
 ## Deploy on dawnstar
 
@@ -81,15 +86,18 @@ homelab-deployd request --action status
 On `dawnstar`, verify:
 
 ```bash
-systemctl status extension-agent-registry-canary-app.service --no-pager
-journalctl -u extension-agent-registry-canary-app.service -n 50 --no-pager
-curl -fsS http://127.0.0.1:18091/healthz
+systemctl status extension-nfc-music-proxy-canary-app.service --no-pager
+journalctl -u extension-nfc-music-proxy-canary-app.service -n 50 --no-pager
+curl -fsS http://127.0.0.1:18090/health
+systemctl status nfc-music-proxy.service --no-pager
+curl -fsS http://127.0.0.1:8090/health
 ```
 
 Also confirm:
-- existing `agent-registry.service` on `8097` is still running
-- raw port `18091` was not opened directly
-- reverse-proxy/service publication for `agent-registry-canary.mundus.in` looks correct
+- current handwritten `nfc-music-proxy.service` remains healthy
+- raw port `18090` was not opened directly
+- reverse-proxy/service publication for `nfc-player-canary.mundus.in` looks correct
+- `music-assistant-token` and `nfc-music-proxy-canary-token` are present at their runtime paths if the candidate is expected to start immediately
 
 ## Confirm or rollback
 

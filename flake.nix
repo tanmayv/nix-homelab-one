@@ -335,6 +335,10 @@
         extensionsPrototypeModule = homelabModules.extensions-prototype;
         secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
       };
+      dawnstar-nfc-canary-host-prep = import ./tests/dawnstar-nfc-canary-host-prep.nix {
+        inherit pkgs;
+        nixosConfig = self.nixosConfigurations.dawnstar.config;
+      };
       extensions-prototype-state-dirs = import ./tests/extensions-prototype-state-dirs.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
