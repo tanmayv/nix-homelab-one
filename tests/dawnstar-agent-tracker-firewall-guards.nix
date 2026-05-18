@@ -9,6 +9,9 @@
     fwLan = nixosConfig.homelab.core.network.firewall.extraLanTcpPorts;
     fwVpn = nixosConfig.homelab.core.network.firewall.extraVpnTcpPorts;
     fwUpstream = nixosConfig.homelab.core.network.firewall.extraUpstreamTcpPorts;
+    agentRegistryApp = nixosConfig.homelab.services.apps."agents.mundus.in";
+    publicHosts = nixosConfig.homelab.services.publicHosts;
+    lanVpnHosts = nixosConfig.homelab.services.lanVpnHosts;
   });
 in
   pkgs.runCommand "dawnstar-agent-tracker-firewall-guards" {} ''
@@ -21,6 +24,9 @@ env = data["env"]
 assert "AGENT_REGISTRY_URL=https://agents.mundus.in" in env, env
 assert "AGENT_TRACKER_HTTP_PORT=19876" in env, env
 assert not any(v.startswith("AGENT_TRACKER_ADDRESS=") for v in env), env
+assert data["agentRegistryApp"]["access"] == "lan+vpn", data["agentRegistryApp"]
+assert "agents.mundus.in" not in data["publicHosts"], data["publicHosts"]
+assert "agents.mundus.in" in data["lanVpnHosts"], data["lanVpnHosts"]
 for key in ("aiLan", "aiVpn", "fwLan", "fwVpn", "fwUpstream"):
     assert 19876 not in data[key], (key, data[key])
 PY

@@ -438,7 +438,9 @@ in {
           # Stable host-local agent-registry endpoint used by agent-tracker
           # cross-host discovery/delivery. Keep this on the existing service at
           # 8097; the extension canary uses agent-registry-canary.mundus.in.
-          access = "public";
+          # This endpoint is intentionally LAN/VPN-only while registry auth is
+          # disabled.
+          access = "lan+vpn";
           upstream = "http://127.0.0.1:8097";
           websockets = false;
         };
