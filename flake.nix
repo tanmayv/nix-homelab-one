@@ -223,6 +223,7 @@
           touch $out
         '';
       trusted-service-action-schema-conditions = import ./tests/trusted-service-action-schema-conditions.nix {inherit pkgs;};
+      trusted-service-action-runner-guardrails = import ./tests/trusted-service-action-runner-guardrails.nix {inherit pkgs;};
       extensions-prototype-wellness = import ./tests/extensions-prototype-wellness.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;

@@ -30,8 +30,24 @@
       },
       "outputSchema": {
         "type": "object",
-        "additionalProperties": {
-          "type": "object"
+        "additionalProperties": false,
+        "required": ["ok", "actionId", "resultCount", "tags"],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "actionId": {
+            "type": "string"
+          },
+          "resultCount": {
+            "type": "integer"
+          },
+          "tags": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          }
         }
       }
     },
@@ -91,10 +107,13 @@
       "outputSchema": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["ok", "tagId", "status"],
+        "required": ["ok", "actionId", "tagId", "status"],
         "properties": {
           "ok": {
             "type": "boolean"
+          },
+          "actionId": {
+            "type": "string"
           },
           "tagId": {
             "type": "string"
