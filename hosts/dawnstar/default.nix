@@ -572,7 +572,7 @@ in {
   homelab.controlPlane.defaultFlake = configRepoPath;
   homelab.controlPlane.userManagedFile = "${configRepoPath}/homelab/user-managed.nix";
   homelab.controlPlane.publish.enable = true;
-  homelab.controlPlane.publish.host = "homelab.mundus.in";
+  homelab.controlPlane.publish.host = "control.mundus.in";
   homelab.controlPlane.publish.access = "lan+vpn";
 
   homelab.backups.enable = true;
