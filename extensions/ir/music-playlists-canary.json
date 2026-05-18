@@ -1,0 +1,55 @@
+{
+  "apiVersion": "extension-ir/v1alpha1",
+  "kind": "ExtensionIR",
+  "instanceId": "music-playlists-canary",
+  "services": [
+    {
+      "name": "app",
+      "runtime": {
+        "type": "package-command",
+        "command": [
+          "/run/current-system/sw/bin/sh",
+          "-c",
+          "set -e; export MUSIC_LIBRARY_ROOT=/mnt/nas/media/Music PLAYLIST_OUTPUT_DIR=/mnt/nas/media/Music PLAYLIST_CANARY_MODE=metadata-only PLAYLIST_STATE_DIR=\"$STATE_DIRECTORY\"; exec /run/current-system/sw/bin/sleep infinity"
+        ]
+      },
+      "ports": [
+        {
+          "name": "http",
+          "containerPort": 18110,
+          "protocol": "tcp"
+        }
+      ],
+      "stateDirs": [
+        {
+          "logicalName": "data",
+          "purpose": "helper canary state"
+        }
+      ]
+    }
+  ],
+  "healthChecks": [
+    {
+      "type": "http",
+      "service": "app",
+      "portName": "http",
+      "path": "/healthz",
+      "expect": 200
+    }
+  ],
+  "publishRequests": [
+    {
+      "host": "music-playlists-canary.mundus.in",
+      "service": "app",
+      "portName": "http",
+      "access": "lan"
+    }
+  ],
+  "backupItems": [
+    {
+      "service": "app",
+      "stateDir": "data",
+      "recoveryNote": "restore helper canary state before starting the service if prior playlist test metadata should be preserved"
+    }
+  ]
+}

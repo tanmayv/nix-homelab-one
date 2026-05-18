@@ -31,6 +31,21 @@
           "note": "approved runtime source for agent-registry canary; authoritative pack metadata/IR live in nix-homelab-config"
         }
       ]
+    },
+    {
+      "id": "music-playlists-pack",
+      "type": "git",
+      "url": "https://git.mundus.in/tanmay/nix-homelab-one.git",
+      "defaultBranch": "master",
+      "metadataPath": "extensions/packs/music-playlists/metadata.json",
+      "approvedRevisions": [
+        {
+          "rev": "2e6c70f34338d2b2f5e0cb04ece9ea3df0656dd5",
+          "approvedAt": "2026-05-18T04:02:31Z",
+          "approvedBy": "tanmay",
+          "note": "music helper canary metadata skeleton before runtime helper implementation"
+        }
+      ]
     }
   ]
 }

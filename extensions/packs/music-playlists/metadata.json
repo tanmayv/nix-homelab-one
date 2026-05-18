@@ -1,0 +1,30 @@
+{
+  "apiVersion": "homelab.pack/v1alpha1",
+  "kind": "PackMetadata",
+  "packId": "music-playlists",
+  "packVersion": "0.1.0",
+  "lane": "generic-app",
+  "renderApiVersion": "extension-ir/v1alpha1",
+  "settingsSchemaPath": "schemas/settings.schema.json",
+  "renderer": {
+    "type": "executable",
+    "entry": "bin/render"
+  },
+  "publicationDefaults": {
+    "requiresExplicitPublicApproval": true,
+    "suggestedAccess": "lan"
+  },
+  "healthDefaults": [
+    {
+      "type": "http",
+      "path": "/healthz",
+      "expect": 200
+    }
+  ],
+  "backupDefaults": [
+    {
+      "logicalName": "data",
+      "recoveryNote": "restore helper canary state before starting the service if prior playlist test metadata should be preserved"
+    }
+  ]
+}

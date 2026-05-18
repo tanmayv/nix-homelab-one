@@ -1,0 +1,24 @@
+{
+  "apiVersion": "homelab.instance/v1alpha1",
+  "kind": "ExtensionInstance",
+  "instanceId": "music-playlists-canary",
+  "enabled": true,
+  "targetHost": "dawnstar",
+  "sourceId": "music-playlists-pack",
+  "revision": "2e6c70f34338d2b2f5e0cb04ece9ea3df0656dd5",
+  "packId": "music-playlists",
+  "settings": {
+    "mediaRoot": "/mnt/nas/media/Music",
+    "playlistOutputDir": "/mnt/nas/media/Music",
+    "listenPort": 18110,
+    "mode": "metadata-only"
+  },
+  "publish": {
+    "host": "music-playlists-canary.mundus.in",
+    "access": "lan"
+  },
+  "operatorPolicy": {
+    "allowPublicExposure": false,
+    "backupProfile": "default"
+  }
+}

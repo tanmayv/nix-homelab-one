@@ -287,6 +287,23 @@
             ${./extensions/ir/agent-registry-canary.json}
           touch $out
         '';
+      extension-authoritative-music-playlists-canary = let
+        python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
+      in
+        pkgs.runCommand "extension-authoritative-music-playlists-canary" {} ''
+          ${python}/bin/python ${./scripts/validate-extension-schemas.py} \
+            ${./schemas/extensions/source-registry-v1alpha1.schema.json} ${./extensions/sources.json} \
+            ${./schemas/extensions/instance-v1alpha1.schema.json} ${./extensions/instances/music-playlists-canary.json} \
+            ${./schemas/extensions/pack-metadata-v1alpha1.schema.json} ${./extensions/packs/music-playlists/metadata.json} \
+            ${./schemas/extensions/extension-ir-v1alpha1.schema.json} ${./extensions/ir/music-playlists-canary.json} \
+            --dir-schema ${./schemas/extensions/instance-v1alpha1.schema.json} ${./extensions/instances} \
+            --cross-check \
+            ${./extensions/sources.json} \
+            ${./extensions/instances/music-playlists-canary.json} \
+            ${./extensions/packs/music-playlists/metadata.json} \
+            ${./extensions/ir/music-playlists-canary.json}
+          touch $out
+        '';
       trusted-service-action-schema-conditions = import ./tests/trusted-service-action-schema-conditions.nix {inherit pkgs;};
       trusted-service-action-runner-guardrails = import ./tests/trusted-service-action-runner-guardrails.nix {inherit pkgs;};
       extensions-prototype-wellness = import ./tests/extensions-prototype-wellness.nix {
@@ -302,6 +319,10 @@
         extensionsPrototypeModule = homelabModules.extensions-prototype;
       };
       extensions-prototype-authoritative-agent-registry-canary = import ./tests/extensions-prototype-authoritative-agent-registry-canary.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+      };
+      extensions-prototype-authoritative-music-playlists-canary = import ./tests/extensions-prototype-authoritative-music-playlists-canary.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
       };

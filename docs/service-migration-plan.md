@@ -24,6 +24,7 @@ Status terms:
 4. **Use trusted actions for helpful operations.** AI should invoke typed tools like `media.radarr.request_movie`; it should not read API keys.
 5. **Deploy must tolerate pending secrets.** Secret-dependent services should skip cleanly until secrets are fulfilled, then start/restart via allowlisted `restartUnits`.
 6. **No production enablement until proven.** New packs/actions are VM/test-vm first, then deployd canary.
+7. **Clean up old hand-written config after cutover.** Keep the old production definition during the canary phase, but once the canary is proven and production cutover is complete, remove or disable the old hand-written service/publication/backup/helper definitions in the same or immediate follow-up commit.
 
 ---
 
@@ -302,6 +303,10 @@ Proposed first music canary shape:
   - non-conflicting canary hostname/port (for example `music-canary.mundus.in` or `music-assistant-canary.mundus.in`)
   - backup coverage for canary state
   - deployd verification that the existing production Music Assistant remains healthy throughout
+- cleanup policy for music migrations:
+  - during helper/canary slices, keep the existing `music-assistant.service`, `music.mundus.in` publication, MiniDLNA config, NAS/core config, and ad-hoc helper wrappers in place
+  - after a new music workflow or service path is proven and the production cutover is complete, remove the superseded hand-written definitions promptly
+  - future cleanup candidates include old hand-written Music Assistant service overrides, old `homelab.backups.items.music-assistant`, old `homelab.services.services."music.mundus.in"`, and old `sync-ma-playlists` / `create-music-playlist` wrappers once their replacement path is tested and documented
 
 Home Assistant remains core/protected in v1:
 
