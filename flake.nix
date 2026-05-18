@@ -241,8 +241,11 @@
         dawnstarConfig = self.nixosConfigurations.dawnstar.config;
         sopsModule = self.nixosModules.sops;
         compatModule = self.nixosModules.homelab-namespace-compat;
+        compatEdgeModule = self.nixosModules.homelab-namespace-compat-edge;
+        compatExtensionsModule = self.nixosModules.homelab-namespace-compat-extensions;
         coreInterfaceModule = self.nixosModules.homelab-core-interface;
         secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
+        controlPlaneModule = self.nixosModules.homelab-control-plane;
       };
       extension-schema-fixtures = let
         python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
