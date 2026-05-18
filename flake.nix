@@ -117,7 +117,7 @@
           self.nixosModules.homelab-namespace-compat-extensions
           self.nixosModules.homelab-control-plane
           {
-            homelab.aiSecrets = import ./homelab/ai-secrets.nix;
+            homelab.core.secrets.requests = (import ./homelab/ai-secrets.nix).requests;
             homelab.userManaged = import ./homelab/user-managed.nix;
           }
           self.nixosModules.homelab-ai-managed
@@ -368,6 +368,7 @@
         inherit pkgs home-manager-core;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
         secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
+        compatExtensionsModule = self.nixosModules.homelab-namespace-compat-extensions;
       };
       extensions-prototype-state-dirs = import ./tests/extensions-prototype-state-dirs.nix {
         inherit pkgs;

@@ -68,7 +68,7 @@
   wgOnboardSrc = ../source-code/wg-onboard;
   # Pubkey of the VPS WireGuard hub. Single source of truth lives in dawnstar's
   # peer entry below (this picks the head peer's publicKey).
-  vpsWgPublicKey = (lib.head config.homelab.wireguard.peers).publicKey;
+  vpsWgPublicKey = (lib.head config.homelab.core.network.vpn.wireguard.peers).publicKey;
   configRepoPath = "/home/tanmay/nix-homelab-one";
   wgPeersFile = "${configRepoPath}/homelab/wireguard-peers.json";
   forgejoAdminBootstrap = pkgs.writeShellScript "forgejo-admin-bootstrap" ''
@@ -735,7 +735,7 @@ in {
           # Override the host's /etc/resolv.conf (which points at 127.0.0.53,
           # the systemd-resolved stub running in the host namespace and
           # unreachable from inside the homelab netns). Use the dnsmasq
-          # served by homelab.router on the netns gateway instead.
+          # served by homelab.core.network.router on the netns gateway instead.
           BindReadOnlyPaths = [
             "${pkgs.writeText "music-assistant-resolv.conf" "nameserver 10.27.0.1\noptions edns0 trust-ad\n"}:/etc/resolv.conf"
           ];
@@ -817,7 +817,7 @@ in {
         wantedBy = ["multi-user.target"];
         serviceConfig = {
           ExecStart = "${piRemoteWebUi}/bin/pi-remote-web-ui";
-          WorkingDirectory = config.homelab.controlPlane.defaultFlake;
+          WorkingDirectory = config.homelab.core.controlPlane.defaultFlake;
           User = "tanmay";
           Group = "users";
           Environment = [
@@ -849,7 +849,7 @@ in {
           Environment = [
             # Bind on every interface so the ESP32 on the homelab LAN can hit
             # the proxy directly (avoids the nginx HTTPS redirect). The LAN
-            # firewall (homelab.aiFirewall.lanTcpPorts below) is the gate;
+            # firewall (homelab.extension.firewallRequests.lanTcpPorts below) is the gate;
             # upstream traffic stays out by default.
             "LISTEN_HOST=0.0.0.0"
             "LISTEN_PORT=8090"
@@ -1141,13 +1141,11 @@ in {
         '')
       ];
 
-      homelab.aiFirewall = {
-        # 8090: nfc-music-proxy direct (ESP32 -> proxy without nginx/TLS).
-        lanTcpPorts = [8090];
-        lanUdpPorts = [];
-        vpnTcpPorts = [8090];
-        vpnUdpPorts = [];
-      };
+      # 8090: nfc-music-proxy direct (ESP32 -> proxy without nginx/TLS).
+      homelab.extension.firewallRequests.lanTcpPorts = [8090];
+      homelab.extension.firewallRequests.lanUdpPorts = [];
+      homelab.extension.firewallRequests.vpnTcpPorts = [8090];
+      homelab.extension.firewallRequests.vpnUdpPorts = [];
     })
   ];
 }

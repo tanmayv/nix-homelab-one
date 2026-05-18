@@ -30,9 +30,9 @@
   };
 
   config = {
-    homelab.firewall.extraLanTcpPorts = lib.mkAfter config.homelab.aiFirewall.lanTcpPorts;
-    homelab.firewall.extraLanUdpPorts = lib.mkAfter config.homelab.aiFirewall.lanUdpPorts;
-    homelab.firewall.extraVpnTcpPorts = lib.mkAfter config.homelab.aiFirewall.vpnTcpPorts;
-    homelab.firewall.extraVpnUdpPorts = lib.mkAfter config.homelab.aiFirewall.vpnUdpPorts;
+    homelab.firewall.extraLanTcpPorts = lib.mkAfter config.homelab.extension.firewallRequests.lanTcpPorts;
+    homelab.firewall.extraLanUdpPorts = lib.mkAfter config.homelab.extension.firewallRequests.lanUdpPorts;
+    homelab.firewall.extraVpnTcpPorts = lib.mkAfter config.homelab.extension.firewallRequests.vpnTcpPorts;
+    homelab.firewall.extraVpnUdpPorts = lib.mkAfter config.homelab.extension.firewallRequests.vpnUdpPorts;
   };
 }

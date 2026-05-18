@@ -12,24 +12,24 @@
 in {
   assertions = [
     {
-      assertion = !(builtins.elem agentRegistryPort config.homelab.aiFirewall.lanTcpPorts);
-      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.aiFirewall.lanTcpPorts.";
+      assertion = !(builtins.elem agentRegistryPort config.homelab.extension.firewallRequests.lanTcpPorts);
+      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.extension.firewallRequests.lanTcpPorts.";
     }
     {
-      assertion = !(builtins.elem agentRegistryPort config.homelab.aiFirewall.vpnTcpPorts);
-      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.aiFirewall.vpnTcpPorts.";
+      assertion = !(builtins.elem agentRegistryPort config.homelab.extension.firewallRequests.vpnTcpPorts);
+      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.extension.firewallRequests.vpnTcpPorts.";
     }
     {
-      assertion = !(builtins.elem agentRegistryPort config.homelab.firewall.extraLanTcpPorts);
-      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.firewall.extraLanTcpPorts.";
+      assertion = !(builtins.elem agentRegistryPort config.homelab.core.network.firewall.extraLanTcpPorts);
+      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.core.network.firewall.extraLanTcpPorts.";
     }
     {
-      assertion = !(builtins.elem agentRegistryPort config.homelab.firewall.extraVpnTcpPorts);
-      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.firewall.extraVpnTcpPorts.";
+      assertion = !(builtins.elem agentRegistryPort config.homelab.core.network.firewall.extraVpnTcpPorts);
+      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.core.network.firewall.extraVpnTcpPorts.";
     }
     {
-      assertion = !(builtins.elem agentRegistryPort config.homelab.firewall.extraUpstreamTcpPorts);
-      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.firewall.extraUpstreamTcpPorts.";
+      assertion = !(builtins.elem agentRegistryPort config.homelab.core.network.firewall.extraUpstreamTcpPorts);
+      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.core.network.firewall.extraUpstreamTcpPorts.";
     }
   ];
 

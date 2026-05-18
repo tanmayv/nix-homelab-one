@@ -9,24 +9,24 @@
 in {
   assertions = [
     {
-      assertion = !(builtins.elem trackerSidecarPort config.homelab.aiFirewall.lanTcpPorts);
-      message = "agent-tracker sidecar binds 0.0.0.0; do not expose port 19876 via homelab.aiFirewall.lanTcpPorts.";
+      assertion = !(builtins.elem trackerSidecarPort config.homelab.extension.firewallRequests.lanTcpPorts);
+      message = "agent-tracker sidecar binds 0.0.0.0; do not expose port 19876 via homelab.extension.firewallRequests.lanTcpPorts.";
     }
     {
-      assertion = !(builtins.elem trackerSidecarPort config.homelab.aiFirewall.vpnTcpPorts);
-      message = "agent-tracker sidecar binds 0.0.0.0; do not expose port 19876 via homelab.aiFirewall.vpnTcpPorts.";
+      assertion = !(builtins.elem trackerSidecarPort config.homelab.extension.firewallRequests.vpnTcpPorts);
+      message = "agent-tracker sidecar binds 0.0.0.0; do not expose port 19876 via homelab.extension.firewallRequests.vpnTcpPorts.";
     }
     {
-      assertion = !(builtins.elem trackerSidecarPort config.homelab.firewall.extraLanTcpPorts);
-      message = "agent-tracker sidecar binds 0.0.0.0; do not expose port 19876 via homelab.firewall.extraLanTcpPorts.";
+      assertion = !(builtins.elem trackerSidecarPort config.homelab.core.network.firewall.extraLanTcpPorts);
+      message = "agent-tracker sidecar binds 0.0.0.0; do not expose port 19876 via homelab.core.network.firewall.extraLanTcpPorts.";
     }
     {
-      assertion = !(builtins.elem trackerSidecarPort config.homelab.firewall.extraVpnTcpPorts);
-      message = "agent-tracker sidecar binds 0.0.0.0; do not expose port 19876 via homelab.firewall.extraVpnTcpPorts.";
+      assertion = !(builtins.elem trackerSidecarPort config.homelab.core.network.firewall.extraVpnTcpPorts);
+      message = "agent-tracker sidecar binds 0.0.0.0; do not expose port 19876 via homelab.core.network.firewall.extraVpnTcpPorts.";
     }
     {
-      assertion = !(builtins.elem trackerSidecarPort config.homelab.firewall.extraUpstreamTcpPorts);
-      message = "agent-tracker sidecar binds 0.0.0.0; do not expose port 19876 via homelab.firewall.extraUpstreamTcpPorts.";
+      assertion = !(builtins.elem trackerSidecarPort config.homelab.core.network.firewall.extraUpstreamTcpPorts);
+      message = "agent-tracker sidecar binds 0.0.0.0; do not expose port 19876 via homelab.core.network.firewall.extraUpstreamTcpPorts.";
     }
   ];
 

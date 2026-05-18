@@ -3,6 +3,7 @@
   home-manager-core,
   extensionsPrototypeModule,
   secretsInterfaceModule,
+  compatExtensionsModule,
 }: let
   nfcMusicProxyPython = pkgs.python3.withPackages (ps: [ps.aiohttp]);
 in
@@ -33,6 +34,14 @@ in
       imports = [
         extensionsPrototypeModule
         secretsInterfaceModule
+        ({lib, ...}: {
+          imports = [
+            (lib.mkAliasOptionModule ["homelab" "extension" "firewallRequests"] ["homelab" "aiFirewall"])
+            (lib.mkAliasOptionModule ["homelab" "core" "network" "firewall"] ["homelab" "firewall"])
+            (lib.mkAliasOptionModule ["homelab" "core" "secrets" "requests"] ["homelab" "aiSecrets" "requests"])
+          ];
+        })
+        compatExtensionsModule
         ../hosts/dawnstar/migrations/extensions-canary.nix
         { _module.args.home-manager-core = home-manager-core; }
         ({lib, ...}: {

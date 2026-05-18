@@ -6,7 +6,7 @@
 }: let
   vpsRootSecretFile = ../../secrets/trusted/vps.yaml;
   hasVpsRootSecret = builtins.pathExists vpsRootSecretFile;
-  wgInterface = config.homelab.wireguard.interfaceName or "wg0";
+  wgInterface = config.homelab.core.network.vpn.wireguard.interfaceName or "wg0";
   wgQuickUnit = "wg-quick-${wgInterface}";
   wgPeerData = builtins.fromJSON (builtins.readFile ../../homelab/wireguard-peers.json);
   wgPeers =
@@ -15,7 +15,7 @@
       persistentKeepalive = p.persistentKeepalive or null;
     })
     wgPeerData.peers;
-  publicServices = config.homelab.services.publicHosts or [];
+  publicServices = config.homelab.core.publish.publicHosts or [];
   proxiedDomainsExpr =
     if publicServices == []
     then "false"
@@ -99,40 +99,32 @@ in {
     };
   };
 
-  homelab.edgeFirewall = {
-    enable = true;
-    allowSsh = true;
-    cloudflareOnlyTcpPorts = [80 443];
-    extraAllowedUdpPorts = [51820];
-  };
+  homelab.edgeFirewall.enable = true;
+  homelab.edgeFirewall.allowSsh = true;
+  homelab.edgeFirewall.cloudflareOnlyTcpPorts = [80 443];
+  homelab.edgeFirewall.extraAllowedUdpPorts = [51820];
 
   # Public 80/443 -> WireGuard -> dawnstar 80/443 (TLS terminates on dawnstar).
-  homelab.edgeHttpsGateway = {
-    enable = true;
-    upstreamHost = "10.80.0.2";
-  };
+  homelab.edgeHttpsGateway.enable = true;
+  homelab.edgeHttpsGateway.upstreamHost = "10.80.0.2";
 
   systemd.tmpfiles.rules = lib.mkAfter ["d /var/lib/wireguard 0700 root root -"];
 
   # Decrypt sops secrets using the VPS host SSH key (no extra key file needed).
   sops.age.sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
 
-  homelab.secrets = {
-    enable = true;
-    defaultSopsFile = ../../secrets/trusted/cloudflare.yaml;
-    cloudflare.enable = true;
-  };
+  homelab.secrets.enable = true;
+  homelab.secrets.defaultSopsFile = ../../secrets/trusted/cloudflare.yaml;
+  homelab.secrets.cloudflare.enable = true;
 
-  homelab.services = {
-    integrations.proxy.enable = false;
-    integrations.serviceRegistry.enable = false;
-  };
+  homelab.services.integrations.proxy.enable = false;
+  homelab.services.integrations.serviceRegistry.enable = false;
 
   # Keep public Cloudflare DNS on the public edge host, using the native NixOS
   # Cloudflare DDNS module instead of a custom curl/jq sync script on dawnstar.
   services.cloudflare-ddns = {
     enable = true;
-    credentialsFile = config.homelab.secrets.cloudflare.credentialsFile;
+    credentialsFile = config.homelab.core.secrets.materialization.cloudflare.credentialsFile;
     domains = publicServices ++ ["vps.mundus.in"];
     provider.ipv6 = "none";
     updateCron = "@every 30m";
@@ -160,14 +152,12 @@ in {
     path = "/var/lib/wireguard/wg0.key";
   };
 
-  homelab.wireguard = {
-    enable = true;
-    interfaceName = "wg0";
-    address = ["10.80.0.1/24"];
-    listenPort = 51820;
-    privateKeyFile = "/var/lib/wireguard/wg0.key";
-    peers = wgPeers;
-  };
+  homelab.wireguard.enable = true;
+  homelab.wireguard.interfaceName = "wg0";
+  homelab.wireguard.address = ["10.80.0.1/24"];
+  homelab.wireguard.listenPort = 51820;
+  homelab.wireguard.privateKeyFile = "/var/lib/wireguard/wg0.key";
+  homelab.wireguard.peers = wgPeers;
 
   environment.systemPackages = with pkgs; [
     curl

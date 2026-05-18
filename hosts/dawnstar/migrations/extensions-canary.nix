@@ -17,44 +17,44 @@
 in {
   assertions = [
     {
-      assertion = !(builtins.elem agentRegistryCanaryPort config.homelab.aiFirewall.lanTcpPorts);
-      message = "agent-registry canary binds 0.0.0.0 with auth disabled; do not expose port 18091 via homelab.aiFirewall.lanTcpPorts.";
+      assertion = !(builtins.elem agentRegistryCanaryPort config.homelab.extension.firewallRequests.lanTcpPorts);
+      message = "agent-registry canary binds 0.0.0.0 with auth disabled; do not expose port 18091 via homelab.extension.firewallRequests.lanTcpPorts.";
     }
     {
-      assertion = !(builtins.elem agentRegistryCanaryPort config.homelab.aiFirewall.vpnTcpPorts);
-      message = "agent-registry canary binds 0.0.0.0 with auth disabled; do not expose port 18091 via homelab.aiFirewall.vpnTcpPorts.";
+      assertion = !(builtins.elem agentRegistryCanaryPort config.homelab.extension.firewallRequests.vpnTcpPorts);
+      message = "agent-registry canary binds 0.0.0.0 with auth disabled; do not expose port 18091 via homelab.extension.firewallRequests.vpnTcpPorts.";
     }
     {
-      assertion = !(builtins.elem agentRegistryCanaryPort config.homelab.firewall.extraLanTcpPorts);
-      message = "agent-registry canary binds 0.0.0.0 with auth disabled; do not expose port 18091 via homelab.firewall.extraLanTcpPorts.";
+      assertion = !(builtins.elem agentRegistryCanaryPort config.homelab.core.network.firewall.extraLanTcpPorts);
+      message = "agent-registry canary binds 0.0.0.0 with auth disabled; do not expose port 18091 via homelab.core.network.firewall.extraLanTcpPorts.";
     }
     {
-      assertion = !(builtins.elem agentRegistryCanaryPort config.homelab.firewall.extraVpnTcpPorts);
-      message = "agent-registry canary binds 0.0.0.0 with auth disabled; do not expose port 18091 via homelab.firewall.extraVpnTcpPorts.";
+      assertion = !(builtins.elem agentRegistryCanaryPort config.homelab.core.network.firewall.extraVpnTcpPorts);
+      message = "agent-registry canary binds 0.0.0.0 with auth disabled; do not expose port 18091 via homelab.core.network.firewall.extraVpnTcpPorts.";
     }
     {
-      assertion = !(builtins.elem agentRegistryCanaryPort config.homelab.firewall.extraUpstreamTcpPorts);
-      message = "agent-registry canary binds 0.0.0.0 with auth disabled; do not expose port 18091 via homelab.firewall.extraUpstreamTcpPorts.";
+      assertion = !(builtins.elem agentRegistryCanaryPort config.homelab.core.network.firewall.extraUpstreamTcpPorts);
+      message = "agent-registry canary binds 0.0.0.0 with auth disabled; do not expose port 18091 via homelab.core.network.firewall.extraUpstreamTcpPorts.";
     }
     {
-      assertion = !(builtins.elem nfcMusicProxyCanaryPort config.homelab.aiFirewall.lanTcpPorts);
-      message = "nfc-music-proxy canary should stay behind reverse-proxy metadata; do not expose raw port 18090 via homelab.aiFirewall.lanTcpPorts.";
+      assertion = !(builtins.elem nfcMusicProxyCanaryPort config.homelab.extension.firewallRequests.lanTcpPorts);
+      message = "nfc-music-proxy canary should stay behind reverse-proxy metadata; do not expose raw port 18090 via homelab.extension.firewallRequests.lanTcpPorts.";
     }
     {
-      assertion = !(builtins.elem nfcMusicProxyCanaryPort config.homelab.aiFirewall.vpnTcpPorts);
-      message = "nfc-music-proxy canary should stay behind reverse-proxy metadata; do not expose raw port 18090 via homelab.aiFirewall.vpnTcpPorts.";
+      assertion = !(builtins.elem nfcMusicProxyCanaryPort config.homelab.extension.firewallRequests.vpnTcpPorts);
+      message = "nfc-music-proxy canary should stay behind reverse-proxy metadata; do not expose raw port 18090 via homelab.extension.firewallRequests.vpnTcpPorts.";
     }
     {
-      assertion = !(builtins.elem nfcMusicProxyCanaryPort config.homelab.firewall.extraLanTcpPorts);
-      message = "nfc-music-proxy canary should stay behind reverse-proxy metadata; do not expose raw port 18090 via homelab.firewall.extraLanTcpPorts.";
+      assertion = !(builtins.elem nfcMusicProxyCanaryPort config.homelab.core.network.firewall.extraLanTcpPorts);
+      message = "nfc-music-proxy canary should stay behind reverse-proxy metadata; do not expose raw port 18090 via homelab.core.network.firewall.extraLanTcpPorts.";
     }
     {
-      assertion = !(builtins.elem nfcMusicProxyCanaryPort config.homelab.firewall.extraVpnTcpPorts);
-      message = "nfc-music-proxy canary should stay behind reverse-proxy metadata; do not expose raw port 18090 via homelab.firewall.extraVpnTcpPorts.";
+      assertion = !(builtins.elem nfcMusicProxyCanaryPort config.homelab.core.network.firewall.extraVpnTcpPorts);
+      message = "nfc-music-proxy canary should stay behind reverse-proxy metadata; do not expose raw port 18090 via homelab.core.network.firewall.extraVpnTcpPorts.";
     }
     {
-      assertion = !(builtins.elem nfcMusicProxyCanaryPort config.homelab.firewall.extraUpstreamTcpPorts);
-      message = "nfc-music-proxy canary should stay behind reverse-proxy metadata; do not expose raw port 18090 via homelab.firewall.extraUpstreamTcpPorts.";
+      assertion = !(builtins.elem nfcMusicProxyCanaryPort config.homelab.core.network.firewall.extraUpstreamTcpPorts);
+      message = "nfc-music-proxy canary should stay behind reverse-proxy metadata; do not expose raw port 18090 via homelab.core.network.firewall.extraUpstreamTcpPorts.";
     }
   ];
 
@@ -63,7 +63,7 @@ in {
     runAgentRegistryCanary
   ];
 
-  homelab.aiSecrets.requests.nfc-music-proxy-canary-token = {
+  homelab.core.secrets.requests.nfc-music-proxy-canary-token = {
     app = "nfc-music-proxy";
     key = "proxy_token";
     owner = "root";
@@ -76,14 +76,12 @@ in {
 
   # Next prepared extension canary: real secreted service migration while the
   # stable handwritten nfc-music-proxy.service remains untouched.
-  homelab.extensionsPrototype = {
-    enable = true;
-    instanceId = "nfc-music-proxy-canary";
-    registryFile = ../../../extensions/sources.json;
-    instancesDir = ../../../extensions/instances;
-    packMetadataFile = ../../../extensions/packs/nfc-music-proxy/metadata.json;
-    irFile = ../../../extensions/ir/nfc-music-proxy-canary.json;
-  };
+  homelab.extensionsPrototype.enable = true;
+  homelab.extension.prototype.instanceId = "nfc-music-proxy-canary";
+  homelab.extension.prototype.registryFile = ../../../extensions/sources.json;
+  homelab.extension.prototype.instancesDir = ../../../extensions/instances;
+  homelab.extension.prototype.packMetadataFile = ../../../extensions/packs/nfc-music-proxy/metadata.json;
+  homelab.extension.prototype.irFile = ../../../extensions/ir/nfc-music-proxy-canary.json;
 
   # Keep the existing LAN reverse proxy active for all current services and let
   # the canary publish through the same path; do not expose raw canary ports.

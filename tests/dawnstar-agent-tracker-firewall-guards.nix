@@ -4,11 +4,11 @@
 }: let
   dataFile = pkgs.writeText "dawnstar-agent-tracker-firewall-guards.json" (builtins.toJSON {
     env = nixosConfig.home-manager.users.tanmay.systemd.user.services.agent-tracker.Service.Environment;
-    aiLan = nixosConfig.homelab.aiFirewall.lanTcpPorts;
-    aiVpn = nixosConfig.homelab.aiFirewall.vpnTcpPorts;
-    fwLan = nixosConfig.homelab.firewall.extraLanTcpPorts;
-    fwVpn = nixosConfig.homelab.firewall.extraVpnTcpPorts;
-    fwUpstream = nixosConfig.homelab.firewall.extraUpstreamTcpPorts;
+    aiLan = nixosConfig.homelab.extension.firewallRequests.lanTcpPorts;
+    aiVpn = nixosConfig.homelab.extension.firewallRequests.vpnTcpPorts;
+    fwLan = nixosConfig.homelab.core.network.firewall.extraLanTcpPorts;
+    fwVpn = nixosConfig.homelab.core.network.firewall.extraVpnTcpPorts;
+    fwUpstream = nixosConfig.homelab.core.network.firewall.extraUpstreamTcpPorts;
   });
 in
   pkgs.runCommand "dawnstar-agent-tracker-firewall-guards" {} ''

@@ -4,11 +4,11 @@
   pkgs,
   ...
 }: let
-  cfg = config.homelab.controlPlane;
+  cfg = config.homelab.core.controlPlane;
 
   servicesPayload = let
-    svcEntries = lib.attrValues (config.homelab.services.services or {});
-    appEntries = lib.attrValues (config.homelab.services.apps or {});
+    svcEntries = lib.attrValues (config.homelab.core.publish.services or {});
+    appEntries = lib.attrValues (config.homelab.core.publish.apps or {});
     toRow = kind: s: {
       inherit kind;
       host = s.host;
@@ -22,13 +22,13 @@
   dnsRecordsPayload = map (r: {
     name = r.name;
     address = r.address;
-  }) (config.homelab.router.dns.aRecords or []);
+  }) (config.homelab.core.network.router.dns.aRecords or []);
 
   runtimeConfig = builtins.toJSON {
     bindAddress = cfg.bindAddress;
     port = cfg.port;
     hostname = config.networking.hostName;
-    domain = config.homelab.router.domain or null;
+    domain = config.homelab.core.network.router.domain or null;
     leasesFile = cfg.leasesFile;
     deploydEnabled = config.homelab.deployd.enable or false;
     deploydBin = "/run/current-system/sw/bin/homelab-deployd";
@@ -38,14 +38,14 @@
     userManagedFile = cfg.userManagedFile;
     managedUsers = ["root" "tanmay"];
     defaultFlake = cfg.defaultFlake;
-    confirmationTimeout = config.homelab.deployd.confirmationTimeout or "10m";
-    healthProfiles = config.homelab.deployd.healthProfiles or [];
+    confirmationTimeout = config.homelab.core.deployd.confirmationTimeout or "10m";
+    healthProfiles = config.homelab.core.deployd.healthProfiles or [];
     fulfillSecretScript = cfg.fulfillSecretScript;
     aiSecretsDirectory = cfg.aiSecretsDirectory;
     services = servicesPayload;
     dnsRecords = dnsRecordsPayload;
-    pendingSecrets = config.homelab.aiSecrets.pending or [];
-    secretInventory = config.homelab.aiSecrets.inventory or {};
+    pendingSecrets = config.homelab.core.secrets.pending or [];
+    secretInventory = config.homelab.core.secrets.inventory or {};
     allowedLogUnits = cfg.allowedLogUnits;
   };
 
@@ -57,11 +57,11 @@ in {
     enable = lib.mkEnableOption "core homelab control plane API/dashboard service";
 
     publish = {
-      enable = lib.mkEnableOption "publish the control plane through homelab.services";
+      enable = lib.mkEnableOption "publish the control plane through homelab.core.publish";
 
       host = lib.mkOption {
         type = lib.types.str;
-        default = "homelab.${config.homelab.router.domain}";
+        default = "homelab.${config.homelab.core.network.router.domain}";
         description = "Hostname to register for the control plane.";
       };
 

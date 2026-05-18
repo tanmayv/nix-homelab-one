@@ -6,8 +6,8 @@
   pkgs,
   ...
 }: let
-  lanIp = lib.head (lib.splitString "/" config.homelab.router.lanAddress);
-  upstreamIp = lib.head (lib.splitString "/" config.homelab.router.upstreamAddress);
+  lanIp = lib.head (lib.splitString "/" config.homelab.core.network.router.lanAddress);
+  upstreamIp = lib.head (lib.splitString "/" config.homelab.core.network.router.upstreamAddress);
   configRepoPath = "/home/tanmay/nix-homelab-one";
   hueBulb1RedScript = pkgs.writeShellScript "hue-bulb-1-red" ''
     set -euo pipefail
@@ -500,30 +500,26 @@ in {
     ];
   };
 
-  homelab.router = {
-    enable = true;
-    # N150 NICs (from scripts/print-nics.sh):
-    # - enp4s0 60:be:b4:1b:1a:13 (WAN -> upstream router 192.168.0.0/24)
-    # - enp1s0/enp2s0/enp3s0 (LAN -> 10.27.0.0/24 switch/AP)
-    upstreamInterface = "enp4s0";
-    upstreamAddress = "192.168.0.200/24";
-    upstreamGateway = "192.168.0.1";
-    lanInterfaces = ["enp1s0" "enp2s0" "enp3s0"];
-    dhcp = {
-      enable = true;
-      staticLeases = [
-        {
-          # Avoid using "nas" here: with expand-hosts, dnsmasq publishes
-          # nas.mundus.in for DHCP hostnames, which would override the
-          # reverse-proxy DNS record for the NAS UI.
-          hostname = "nas-lan";
-          mac = "6c:bf:b5:03:99:57";
-          address = "10.27.0.10";
-        }
-      ];
-    };
-    dns.enable = true;
-  };
+  homelab.router.enable = true;
+  # N150 NICs (from scripts/print-nics.sh):
+  # - enp4s0 60:be:b4:1b:1a:13 (WAN -> upstream router 192.168.0.0/24)
+  # - enp1s0/enp2s0/enp3s0 (LAN -> 10.27.0.0/24 switch/AP)
+  homelab.router.upstreamInterface = "enp4s0";
+  homelab.router.upstreamAddress = "192.168.0.200/24";
+  homelab.router.upstreamGateway = "192.168.0.1";
+  homelab.router.lanInterfaces = ["enp1s0" "enp2s0" "enp3s0"];
+  homelab.router.dhcp.enable = true;
+  homelab.router.dhcp.staticLeases = [
+    {
+      # Avoid using "nas" here: with expand-hosts, dnsmasq publishes
+      # nas.mundus.in for DHCP hostnames, which would override the
+      # reverse-proxy DNS record for the NAS UI.
+      hostname = "nas-lan";
+      mac = "6c:bf:b5:03:99:57";
+      address = "10.27.0.10";
+    }
+  ];
+  homelab.router.dns.enable = true;
 
   homelab.firewall.enable = true;
   # LocalSend defaults:
@@ -557,70 +553,62 @@ in {
   # Enable gpg-agent + pcscd so sops/gpg can use YubiKey-backed keys.
   homelab.gpgAgent.enable = true;
 
-  homelab.deployd = {
-    enable = true;
-    allowedFlakePaths = [
-      "/etc/nixos"
-      configRepoPath
-    ];
-    healthProfiles = [
-      "base"
-      "router"
-      "ingress"
-      "vpn"
-      "services"
-    ];
-    verifyAttempts = 12;
-    verifyPollIntervalSeconds = 10;
-  };
+  homelab.deployd.enable = true;
+  homelab.deployd.allowedFlakePaths = [
+    "/etc/nixos"
+    configRepoPath
+  ];
+  homelab.deployd.healthProfiles = [
+    "base"
+    "router"
+    "ingress"
+    "vpn"
+    "services"
+  ];
+  homelab.deployd.verifyAttempts = 12;
+  homelab.deployd.verifyPollIntervalSeconds = 10;
 
-  homelab.controlPlane = {
-    enable = true;
-    defaultFlake = configRepoPath;
-    userManagedFile = "${configRepoPath}/homelab/user-managed.nix";
-    publish = {
-      enable = true;
-      host = "homelab.mundus.in";
-      access = "lan+vpn";
+  homelab.controlPlane.enable = true;
+  homelab.controlPlane.defaultFlake = configRepoPath;
+  homelab.controlPlane.userManagedFile = "${configRepoPath}/homelab/user-managed.nix";
+  homelab.controlPlane.publish.enable = true;
+  homelab.controlPlane.publish.host = "homelab.mundus.in";
+  homelab.controlPlane.publish.access = "lan+vpn";
+
+  homelab.backups.enable = true;
+  homelab.backups.exclude = [
+    "${configRepoPath}/result"
+    "${configRepoPath}/.direnv"
+    "${configRepoPath}/bigrock-vps-config/temp"
+  ];
+  homelab.backups.items = {
+    system-config = {
+      label = "homelab flake checkout";
+      paths = [configRepoPath];
+      recoveryNotes = [
+        "Restore the repo checkout first; it is the primary declarative source of truth for host rebuilds."
+        "This path includes encrypted SOPS files and user-managed config fragments used during recovery."
+      ];
+    };
+
+    ssh-access = {
+      label = "tanmay SSH keys";
+      paths = ["/home/tanmay/.ssh"];
+      recoveryNotes = [
+        "Restore SSH keys if this machine is also used as an operator workstation."
+      ];
+    };
+
+    acme = {
+      label = "acme certificates and account state";
+      paths = ["/var/lib/acme"];
+      recoveryNotes = [
+        "Restoring /var/lib/acme avoids unnecessary certificate/account churn after host rebuilds."
+      ];
     };
   };
-
-  homelab.backups = {
-    enable = true;
-    exclude = [
-      "${configRepoPath}/result"
-      "${configRepoPath}/.direnv"
-      "${configRepoPath}/bigrock-vps-config/temp"
-    ];
-    items = {
-      system-config = {
-        label = "homelab flake checkout";
-        paths = [configRepoPath];
-        recoveryNotes = [
-          "Restore the repo checkout first; it is the primary declarative source of truth for host rebuilds."
-          "This path includes encrypted SOPS files and user-managed config fragments used during recovery."
-        ];
-      };
-
-      ssh-access = {
-        label = "tanmay SSH keys";
-        paths = ["/home/tanmay/.ssh"];
-        recoveryNotes = [
-          "Restore SSH keys if this machine is also used as an operator workstation."
-        ];
-      };
-
-      acme = {
-        label = "acme certificates and account state";
-        paths = ["/var/lib/acme"];
-        recoveryNotes = [
-          "Restoring /var/lib/acme avoids unnecessary certificate/account churn after host rebuilds."
-        ];
-      };
-    };
-    # Enable restic once a repository target and password secret are wired in.
-    restic.enable = false;
-  };
+  # Enable restic once a repository target and password secret are wired in.
+  homelab.backups.restic.enable = false;
 
   homelab.neovim = {
     enable = true;
@@ -700,29 +688,25 @@ in {
     path = "/var/lib/wireguard/wg0.key";
   };
 
-  homelab.wireguard = {
-    enable = true;
-    interfaceName = "wg0";
-    address = ["10.80.0.2/24"];
-    listenPort = 51820;
-    privateKeyFile = "/var/lib/wireguard/wg0.key";
-    peers = [
-      {
-        publicKey = "2DCLtfnsr8EQCEUgODMU99KkzbHvORUQDbkeUB9lygg=";
-        # VPS acts as a hub for roaming clients (e.g. iPhone at 10.80.0.3).
-        allowedIPs = ["10.80.0.0/24"];
-        endpoint = "66.116.207.238:51820";
-        persistentKeepalive = 25;
-      }
-    ];
-  };
+  homelab.wireguard.enable = true;
+  homelab.wireguard.interfaceName = "wg0";
+  homelab.wireguard.address = ["10.80.0.2/24"];
+  homelab.wireguard.listenPort = 51820;
+  homelab.wireguard.privateKeyFile = "/var/lib/wireguard/wg0.key";
+  homelab.wireguard.peers = [
+    {
+      publicKey = "2DCLtfnsr8EQCEUgODMU99KkzbHvORUQDbkeUB9lygg=";
+      # VPS acts as a hub for roaming clients (e.g. iPhone at 10.80.0.3).
+      allowedIPs = ["10.80.0.0/24"];
+      endpoint = "66.116.207.238:51820";
+      persistentKeepalive = 25;
+    }
+  ];
 
-  homelab.secrets = {
-    enable = true;
-    defaultSopsFile = ../../secrets/trusted/cloudflare.yaml;
-    cloudflare.enable = true;
-    homeAssistant.enable = true;
-  };
+  homelab.secrets.enable = true;
+  homelab.secrets.defaultSopsFile = ../../secrets/trusted/cloudflare.yaml;
+  homelab.secrets.cloudflare.enable = true;
+  homelab.secrets.homeAssistant.enable = true;
 
   homelab.netns.enable = true;
   # Nginx needs to listen on both upstream + LAN interfaces for port-forwarding,
@@ -731,26 +715,20 @@ in {
 
   # HTTPS reverse proxy for homelab services (configure Cloudflare ACME creds
   # + email before enabling ACME).
-  homelab.lanHttpsProxy = {
-    enable = true;
-    acme = {
-      enable = true;
-      email = "12tanmayvijay@gmail.com";
-      dnsResolver = "1.1.1.1:53";
-    };
-    publishDns.address = upstreamIp;
-  };
+  homelab.lanHttpsProxy.enable = true;
+  homelab.lanHttpsProxy.acme.enable = true;
+  homelab.lanHttpsProxy.acme.email = "12tanmayvijay@gmail.com";
+  homelab.lanHttpsProxy.acme.dnsResolver = "1.1.1.1:53";
+  homelab.lanHttpsProxy.publishDns.address = upstreamIp;
 
   # AI-managed services/packages live in `homelab/ai-managed-module.nix`.
   # Networking, firewall internals, and deployd protection stay in `core/interface.nix`.
 
-  # LAN DNS publishing backing `homelab.services`.
+  # LAN DNS publishing backing `homelab.core.publish`.
   # Public Cloudflare DNS is handled on the VPS via `services.cloudflare-ddns`,
   # so records point at the host that actually owns the public IP.
-  homelab.serviceRegistry = {
-    # LAN DNS should point to the reverse proxy (dawnstar) IP that LAN+upstream clients can reach.
-    lanDns.address = upstreamIp;
-  };
+  # LAN DNS should point to the reverse proxy (dawnstar) IP that LAN+upstream clients can reach.
+  homelab.serviceRegistry.lanDns.address = upstreamIp;
 
   services.home-assistant.config.automation = let
     motionLightAutomation = {
