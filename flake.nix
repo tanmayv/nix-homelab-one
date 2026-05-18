@@ -339,6 +339,10 @@
         inherit pkgs;
         nixosConfig = self.nixosConfigurations.dawnstar.config;
       };
+      dawnstar-agent-tracker-firewall-guards = import ./tests/dawnstar-agent-tracker-firewall-guards.nix {
+        inherit pkgs;
+        nixosConfig = self.nixosConfigurations.dawnstar.config;
+      };
       extensions-prototype-state-dirs = import ./tests/extensions-prototype-state-dirs.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
