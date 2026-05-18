@@ -91,6 +91,8 @@
       homelab-namespace-compat-edge = import ./core/namespace-compat-edge.nix;
       homelab-namespace-compat-deployd = import ./core/namespace-compat-deployd.nix;
       homelab-namespace-compat-extensions = import ./core/namespace-compat-extensions.nix;
+      homelab-namespace-compat-core-services = import ./core/namespace-compat-core-services.nix;
+      homelab-namespace-compat-core-data = import ./core/namespace-compat-core-data.nix;
       homelab-control-plane = import ./core/control-plane.nix;
       homelab-ai-managed = import ./homelab/ai-managed-module.nix;
     };
@@ -115,6 +117,8 @@
           self.nixosModules.homelab-namespace-compat
           self.nixosModules.homelab-namespace-compat-deployd
           self.nixosModules.homelab-namespace-compat-extensions
+          self.nixosModules.homelab-namespace-compat-core-services
+          self.nixosModules.homelab-namespace-compat-core-data
           self.nixosModules.homelab-control-plane
           {
             homelab.core.secrets.requests = (import ./homelab/ai-secrets.nix).requests;
@@ -182,6 +186,7 @@
           homelabModules.secrets
           homelabModules.wireguard
           homelabModules.home-assistant
+          homelabModules.databases
           homelabModules.backups
           homelabModules.lan-dashboard
           homelabModules.hello-world
@@ -246,6 +251,13 @@
         coreInterfaceModule = self.nixosModules.homelab-core-interface;
         secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
         controlPlaneModule = self.nixosModules.homelab-control-plane;
+      };
+      core-services-namespace-compat-eval = import ./tests/core-services-namespace-compat-eval.nix {
+        inherit pkgs lib homelabModules;
+        nixosSystem = lib.nixosSystem;
+        compatCoreServicesModule = self.nixosModules.homelab-namespace-compat-core-services;
+        compatCoreDataModule = self.nixosModules.homelab-namespace-compat-core-data;
+        sopsModule = self.nixosModules.sops;
       };
       extension-schema-fixtures = let
         python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
