@@ -11,6 +11,8 @@ This document captures the current design direction for:
 - host-local candidate deploy + strong auto-rollback
 - operator-controlled secret fulfillment with no plaintext secret access for AI
 
+See [Documentation map](./README.md) for current vs deprecated/historical docs.
+
 ---
 
 ## Goals
@@ -924,6 +926,7 @@ Implementation tracking snapshot:
 - [ ] exact inventory and deployment JSON contracts
 - [x] trusted service action registry/schema for per-service tools that can use secrets internally without exposing them to AI
 - [x] trusted `nfc-music-proxy` action runner/registry-consumer prototype in a VM
+- [x] fake-Radarr trusted `search_movie` action prototype in a VM
 - [ ] MCP tool schemas and auth scopes
 - [x] concrete repo paths for instance config and approved source registry
 - [x] minimal generic-app lowerer prototype behind a VM test
@@ -948,7 +951,7 @@ Likely next implementation/design tasks:
 - validate authoritative repo data files against the registry, instance, pack metadata, and Extension IR contracts
 - start converging prototype health metadata with deployd healthcheck inputs
 - define exact inventory and deployment JSON contracts
-- prototype a fake-Radarr trusted action runner to prove the media-automation model
+- prototype fake-Radarr trusted `request_movie` with allowlisted policy metadata and confirmation handling
 - define MCP tool schemas and auth scopes
 - decide concrete repo paths for instance config and approved source registry
 - decide whether `pi remote web UI` is extension-candidate or management-critical

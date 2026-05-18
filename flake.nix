@@ -284,6 +284,7 @@
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
       };
+      trusted-service-action-fake-radarr-search = import ./tests/trusted-service-action-fake-radarr-search.nix {inherit pkgs;};
     };
 
     formatter.${system} = pkgs.alejandra;
