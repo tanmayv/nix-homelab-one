@@ -1,0 +1,55 @@
+{
+  "apiVersion": "extension-ir/v1alpha1",
+  "kind": "ExtensionIR",
+  "instanceId": "agent-registry-canary",
+  "services": [
+    {
+      "name": "app",
+      "runtime": {
+        "type": "package-command",
+        "command": [
+          "/run/current-system/sw/bin/sh",
+          "-c",
+          "set -e; export AGENT_REGISTRY_AUTH=false AGENT_REGISTRY_PORT=18091 AGENT_REGISTRY_STATE_PATH=\"$STATE_DIRECTORY/state.json\"; exec /run/current-system/sw/bin/run-agent-registry-canary"
+        ]
+      },
+      "ports": [
+        {
+          "name": "http",
+          "containerPort": 18091,
+          "protocol": "tcp"
+        }
+      ],
+      "stateDirs": [
+        {
+          "logicalName": "data",
+          "purpose": "agent registry state and delivery queue"
+        }
+      ]
+    }
+  ],
+  "healthChecks": [
+    {
+      "type": "http",
+      "service": "app",
+      "portName": "http",
+      "path": "/healthz",
+      "expect": 200
+    }
+  ],
+  "publishRequests": [
+    {
+      "host": "agent-registry-canary.mundus.in",
+      "service": "app",
+      "portName": "http",
+      "access": "lan"
+    }
+  ],
+  "backupItems": [
+    {
+      "service": "app",
+      "stateDir": "data",
+      "recoveryNote": "restore state.json before starting the service so queued deliveries and tracker metadata persist"
+    }
+  ]
+}

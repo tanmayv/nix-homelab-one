@@ -16,6 +16,21 @@
           "note": "initial nfc-music-proxy canary metadata skeleton"
         }
       ]
+    },
+    {
+      "id": "agent-registry-pack",
+      "type": "git",
+      "url": "https://github.com/tanmayv/home-manager-core",
+      "defaultBranch": "main",
+      "metadataPath": "agent-registry/flake.nix",
+      "approvedRevisions": [
+        {
+          "rev": "0f5afa6402712d6679c35f7cac5fd6170302bc3b",
+          "approvedAt": "2026-05-18T02:48:29Z",
+          "approvedBy": "tanmay",
+          "note": "approved runtime source for agent-registry canary; authoritative pack metadata/IR live in nix-homelab-config"
+        }
+      ]
     }
   ]
 }

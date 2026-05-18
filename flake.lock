@@ -1,5 +1,28 @@
 {
   "nodes": {
+    "agentRegistry": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "dir": "agent-registry",
+        "lastModified": 1779070486,
+        "narHash": "sha256-4kZzhGQbL0t1ZrDuSLX3XHSpQFXC2eaLlxkq8gwK+PI=",
+        "owner": "tanmayv",
+        "repo": "home-manager-core",
+        "rev": "0f5afa6402712d6679c35f7cac5fd6170302bc3b",
+        "type": "github"
+      },
+      "original": {
+        "dir": "agent-registry",
+        "owner": "tanmayv",
+        "repo": "home-manager-core",
+        "rev": "0f5afa6402712d6679c35f7cac5fd6170302bc3b",
+        "type": "github"
+      }
+    },
     "flake-utils": {
       "inputs": {
         "systems": "systems"
@@ -197,6 +220,7 @@
     },
     "root": {
       "inputs": {
+        "agentRegistry": "agentRegistry",
         "home-manager": "home-manager",
         "homelab-orchestration": "homelab-orchestration",
         "homelab-services": "homelab-services",

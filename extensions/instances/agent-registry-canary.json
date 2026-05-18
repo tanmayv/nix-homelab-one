@@ -1,0 +1,23 @@
+{
+  "apiVersion": "homelab.instance/v1alpha1",
+  "kind": "ExtensionInstance",
+  "instanceId": "agent-registry-canary",
+  "enabled": true,
+  "targetHost": "dawnstar",
+  "sourceId": "agent-registry-pack",
+  "revision": "0f5afa6402712d6679c35f7cac5fd6170302bc3b",
+  "packId": "agent-registry",
+  "settings": {
+    "listenPort": 18091,
+    "auth": false,
+    "stateFile": "state.json"
+  },
+  "publish": {
+    "host": "agent-registry-canary.mundus.in",
+    "access": "lan"
+  },
+  "operatorPolicy": {
+    "allowPublicExposure": false,
+    "backupProfile": "default"
+  }
+}

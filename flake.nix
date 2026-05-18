@@ -12,6 +12,10 @@
       url = "path:./flakes/homelab-orchestration";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    agentRegistry = {
+      url = "github:tanmayv/home-manager-core?rev=0f5afa6402712d6679c35f7cac5fd6170302bc3b&dir=agent-registry";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -32,6 +36,7 @@
     nixPiAgent,
     homelab-services,
     homelab-orchestration,
+    agentRegistry,
     sops-nix,
     niri-flake,
     home-manager,
@@ -80,6 +85,7 @@
       specialArgs = {
         inherit niri-flake;
         inherit nixPiAgent;
+        inherit agentRegistry;
       };
       modules =
         [
@@ -240,6 +246,23 @@
             ${./extensions/ir/nfc-music-proxy-canary.json}
           touch $out
         '';
+      extension-authoritative-agent-registry-canary = let
+        python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
+      in
+        pkgs.runCommand "extension-authoritative-agent-registry-canary" {} ''
+          ${python}/bin/python ${./scripts/validate-extension-schemas.py} \
+            ${./schemas/extensions/source-registry-v1alpha1.schema.json} ${./extensions/sources.json} \
+            ${./schemas/extensions/instance-v1alpha1.schema.json} ${./extensions/instances/agent-registry-canary.json} \
+            ${./schemas/extensions/pack-metadata-v1alpha1.schema.json} ${./extensions/packs/agent-registry/metadata.json} \
+            ${./schemas/extensions/extension-ir-v1alpha1.schema.json} ${./extensions/ir/agent-registry-canary.json} \
+            --dir-schema ${./schemas/extensions/instance-v1alpha1.schema.json} ${./extensions/instances} \
+            --cross-check \
+            ${./extensions/sources.json} \
+            ${./extensions/instances/agent-registry-canary.json} \
+            ${./extensions/packs/agent-registry/metadata.json} \
+            ${./extensions/ir/agent-registry-canary.json}
+          touch $out
+        '';
       trusted-service-action-schema-conditions = import ./tests/trusted-service-action-schema-conditions.nix {inherit pkgs;};
       trusted-service-action-runner-guardrails = import ./tests/trusted-service-action-runner-guardrails.nix {inherit pkgs;};
       extensions-prototype-wellness = import ./tests/extensions-prototype-wellness.nix {
@@ -251,6 +274,10 @@
         extensionsPrototypeModule = homelabModules.extensions-prototype;
       };
       extensions-prototype-authoritative-nfc-music-proxy-canary = import ./tests/extensions-prototype-authoritative-nfc-music-proxy-canary.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+      };
+      extensions-prototype-authoritative-agent-registry-canary = import ./tests/extensions-prototype-authoritative-agent-registry-canary.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
       };
