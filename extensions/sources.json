@@ -10,8 +10,8 @@
       "metadataPath": "extensions/packs/nfc-music-proxy/metadata.json",
       "approvedRevisions": [
         {
-          "rev": "0487047a7ad83dc751d53f45e4e4d5698e83d26a",
-          "approvedAt": "2026-05-18T02:30:08Z",
+          "rev": "db65277abda07491b9f6d374b1bc76bbb6156d8a",
+          "approvedAt": "2026-05-18T02:52:00Z",
           "approvedBy": "tanmay",
           "note": "initial nfc-music-proxy canary metadata skeleton"
         }

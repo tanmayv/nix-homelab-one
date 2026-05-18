@@ -5,7 +5,7 @@
   "enabled": true,
   "targetHost": "dawnstar",
   "sourceId": "nfc-music-proxy-pack",
-  "revision": "0487047a7ad83dc751d53f45e4e4d5698e83d26a",
+  "revision": "db65277abda07491b9f6d374b1bc76bbb6156d8a",
   "packId": "nfc-music-proxy",
   "settings": {
     "listenHost": "127.0.0.1",
