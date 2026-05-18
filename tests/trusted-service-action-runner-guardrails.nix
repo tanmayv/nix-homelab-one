@@ -131,6 +131,33 @@
       }
     ];
   });
+  mismatchedIrFile = pkgs.writeText "trusted-action-mismatched-ir.json" (builtins.toJSON {
+    apiVersion = "extension-ir/v1alpha1";
+    kind = "ExtensionIR";
+    instanceId = "wrong-ir-instance";
+    services = [
+      {
+        name = "app";
+        runtime = {
+          type = "package-command";
+          command = ["/run/current-system/sw/bin/true"];
+        };
+        ports = [
+          {
+            name = "http";
+            containerPort = 18087;
+            protocol = "tcp";
+          }
+        ];
+        secretRefs = [
+          {
+            logicalName = "proxy-token";
+            secretId = "nfc-music-proxy-token";
+          }
+        ];
+      }
+    ];
+  });
 in
   pkgs.runCommand "trusted-service-action-runner-guardrails" {} ''
     set -euo pipefail
@@ -143,6 +170,15 @@ in
       --input-json '{}' \
       > /tmp/mismatch.out 2> /tmp/mismatch.err
     grep -F 'action instanceId does not match instance/IR identity' /tmp/mismatch.err
+
+    ! ${python}/bin/python ${../scripts/invoke-service-action.py} \
+      --registry ${wrongSecretRegistry} \
+      --instance ${instanceFile} \
+      --ir ${mismatchedIrFile} \
+      --action-id media.nfc-music-proxy.list_tags \
+      --input-json '{}' \
+      > /tmp/mismatched-ir.out 2> /tmp/mismatched-ir.err
+    grep -F 'instance/IR identity mismatch' /tmp/mismatched-ir.err
 
     ! ${python}/bin/python ${../scripts/invoke-service-action.py} \
       --registry ${wrongSecretRegistry} \

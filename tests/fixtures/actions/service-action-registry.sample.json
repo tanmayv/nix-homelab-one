@@ -156,10 +156,16 @@
       "outputSchema": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["ok", "results"],
+        "required": ["ok", "actionId", "resultCount", "results"],
         "properties": {
           "ok": {
             "type": "boolean"
+          },
+          "actionId": {
+            "type": "string"
+          },
+          "resultCount": {
+            "type": "integer"
           },
           "results": {
             "type": "array",

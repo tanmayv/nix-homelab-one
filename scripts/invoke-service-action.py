@@ -4,6 +4,7 @@ import json
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -132,6 +133,39 @@ def http_json(method, url, headers=None, body=None):
         fail(f"upstream request failed with status {exc.code}: {payload}")
 
 
+def invoke_radarr_search(action, instance, ir, action_input):
+    runner = action["runner"]
+    if action.get("service") != "radarr":
+        fail(f"radarr search handler requires service=radarr, got: {action.get('service')}")
+    if action.get("requiredSecrets") != ["radarr-api-key"]:
+        fail("radarr search actions must require exactly the logical secret radarr-api-key")
+    if runner.get("serviceName") != "app" or runner.get("portName") != "http":
+        fail("radarr search handler requires runner.serviceName=app and runner.portName=http")
+    port = resolve_port(ir, runner["serviceName"], runner["portName"])
+    api_key = resolve_secret(instance, "radarr-api-key")
+    path = "/api/v3/movie/lookup"
+    if not allowed_request(action, "GET", path):
+        fail("requested upstream path is not allowlisted")
+    query = urllib.parse.urlencode({"term": action_input["query"]})
+    _, payload = http_json("GET", f"http://127.0.0.1:{port}{path}?{query}", headers={"X-Api-Key": api_key})
+    results = []
+    for item in payload or []:
+        results.append(
+            {
+                "title": item.get("title"),
+                "year": item.get("year"),
+                "tmdbId": item.get("tmdbId"),
+            }
+        )
+    return {
+        "ok": True,
+        "actionId": action["id"],
+        "resultCount": len(results),
+        "results": results,
+    }
+
+
+
 def invoke_nfc_music_proxy(action, instance, ir, action_input):
     runner = action["runner"]
     if action.get("service") != "nfc-music-proxy":
@@ -184,11 +218,15 @@ def invoke_nfc_music_proxy(action, instance, ir, action_input):
 
 def invoke_action(action, instance, ir, action_input):
     runner = action.get("runner", {})
-    if runner.get("type") != "control-plane-handler":
-        fail(f"unsupported runner type in prototype: {runner.get('type')}")
-    if runner.get("handler") == "nfc-music-proxy":
-        return invoke_nfc_music_proxy(action, instance, ir, action_input)
-    fail(f"unsupported control-plane handler in prototype: {runner.get('handler')}")
+    if runner.get("type") == "control-plane-handler":
+        if runner.get("handler") == "nfc-music-proxy":
+            return invoke_nfc_music_proxy(action, instance, ir, action_input)
+        fail(f"unsupported control-plane handler in prototype: {runner.get('handler')}")
+    if runner.get("type") == "service-http":
+        if runner.get("handler") == "radarr-search":
+            return invoke_radarr_search(action, instance, ir, action_input)
+        fail(f"unsupported service-http handler in prototype: {runner.get('handler')}")
+    fail(f"unsupported runner type in prototype: {runner.get('type')}")
 
 
 def main(argv):
