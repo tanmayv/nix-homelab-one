@@ -120,6 +120,36 @@
 
     ThreadingHTTPServer(("127.0.0.1", 9084), Handler).serve_forever()
   '';
+
+  nestedDeploydControlPlaneServer = pkgs.writeText "nested-deployd-control-plane-server.py" ''
+    import json
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def do_GET(self):
+            if self.path != "/api/deployd/status":
+                self.send_response(404)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"ok": False, "error": "not found"}).encode("utf-8"))
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({
+                "ok": True,
+                "state": {
+                    "status": "candidate-pending-confirm",
+                    "deploymentId": "dep-nested-123",
+                    "candidateGeneration": 42,
+                },
+            }).encode("utf-8"))
+
+    ThreadingHTTPServer(("127.0.0.1", 9085), Handler).serve_forever()
+  '';
 in
   pkgs.testers.runNixOSTest {
     name = "mcp-readonly-api";
@@ -171,6 +201,19 @@ in
           RestartSec = "1s";
         };
       };
+
+      systemd.services.nested-deployd-control-plane-server = {
+        description = "Nested deployd status backend fixture";
+        wantedBy = ["multi-user.target"];
+        after = ["network-online.target"];
+        wants = ["network-online.target"];
+        serviceConfig = {
+          Type = "simple";
+          ExecStart = "${pkgs.python3}/bin/python3 ${nestedDeploydControlPlaneServer}";
+          Restart = "always";
+          RestartSec = "1s";
+        };
+      };
     };
 
     testScript = ''
@@ -187,6 +230,7 @@ in
       vm.wait_for_open_port(9082)
       vm.wait_for_open_port(9083)
       vm.wait_for_open_port(9084)
+      vm.wait_for_open_port(9085)
 
       vm.succeed("""
         printf 'mcp-test-token\n' > /run/mcp-auth-token
@@ -245,6 +289,16 @@ in
 
       vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"get_deployd_health","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-deployd-health.json""")
       vm.succeed("jq -e '.result.isError == false and .result.structuredContent.ok == true and .result.structuredContent.result.ok == true' /tmp/mcp-deployd-health.json")
+
+      vm.succeed("""
+        jq '.controlPlaneBaseUrl = "http://127.0.0.1:9085" | .controlPlaneTokenFile = null' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
+        mv /tmp/mcp-config.json /etc/homelab-mcp-readonly/config.json
+        systemctl restart homelab-mcp-readonly.service
+      """)
+      vm.wait_for_unit("homelab-mcp-readonly.service")
+      vm.wait_for_open_port(9091)
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":81,"method":"tools/call","params":{"name":"get_deployd_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-deployd-status-nested.json""")
+      vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.ok == true and .result.structuredContent.status == "candidate-pending-confirm" and .result.structuredContent.deploymentId == "dep-nested-123" and .result.structuredContent.result.state.status == "candidate-pending-confirm" and .result.structuredContent.result.state.deploymentId == "dep-nested-123"' /tmp/mcp-deployd-status-nested.json""")
 
       vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"no_such_tool","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-unsupported.json""")
       vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == \"unsupported tool\"' /tmp/mcp-unsupported.json""")

@@ -217,14 +217,27 @@ def tool_list_secret_requests(cfg, args):
     return mcp_tool_result(result)
 
 
+def normalize_deployd_status(payload):
+    if not isinstance(payload, dict):
+        return "unknown", None
+    status = payload.get("status")
+    deployment_id = payload.get("deploymentId")
+    state = payload.get("state")
+    if isinstance(state, dict):
+        if not isinstance(status, str):
+            status = state.get("status")
+        if deployment_id is None:
+            deployment_id = state.get("deploymentId")
+    if not isinstance(status, str):
+        status = "unknown"
+    return status, deployment_id
+
+
 def tool_get_deployd_status(cfg, args):
     payload, error = fetch_control_plane_json(cfg, "/api/deployd/status")
     if error:
         return mcp_tool_result(error, is_error=True)
-    status = payload.get("status") if isinstance(payload, dict) else None
-    deployment_id = payload.get("deploymentId") if isinstance(payload, dict) else None
-    if not isinstance(status, str):
-        status = "unknown"
+    status, deployment_id = normalize_deployd_status(payload)
     result = {
         "ok": bool(payload.get("ok", True)),
         "status": status,
