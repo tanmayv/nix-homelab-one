@@ -78,6 +78,8 @@ in {
       after = ["network-online.target" "homelab-control-plane.service"];
       wants = ["network-online.target" "homelab-control-plane.service"];
       restartTriggers = [config.environment.etc."homelab-mcp-readonly/config.json".source];
+      startLimitIntervalSec = 60;
+      startLimitBurst = 20;
       serviceConfig = {
         Type = "simple";
         ExecStart = "${pkgs.python3}/bin/python3 ${./mcp-readonly.py} --config /etc/homelab-mcp-readonly/config.json";

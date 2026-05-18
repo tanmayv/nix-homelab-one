@@ -6,6 +6,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PROTOCOL_VERSION = "2024-11-05"
+MAX_REQUEST_BYTES = 1024 * 1024
 SUPPORTED_TOOLS = [
     "get_status",
     "list_services",
@@ -60,15 +61,17 @@ def load_json(path):
         return json.load(f)
 
 
-def read_optional_token(path):
+def read_control_plane_token(path):
     if not path:
-        return None
+        return None, None
     try:
         with open(path, "r", encoding="utf-8") as f:
             token = f.read().strip()
-            return token or None
     except OSError:
-        return None
+        return None, {"ok": False, "error": "control-plane token unavailable"}
+    if not token:
+        return None, {"ok": False, "error": "control-plane token unavailable"}
+    return token, None
 
 
 def mcp_text(payload):
@@ -93,7 +96,9 @@ def sanitize_json_error(status=None, message=None, required_scope=None):
 
 
 def fetch_control_plane_json(cfg, path):
-    token = read_optional_token(cfg.get("controlPlaneTokenFile"))
+    token, token_error = read_control_plane_token(cfg.get("controlPlaneTokenFile"))
+    if token_error:
+        return None, token_error
     headers = {"Accept": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -249,6 +254,10 @@ TOOL_HANDLERS = {
 }
 
 
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "homelab-mcp-readonly/0.1"
 
@@ -276,12 +285,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
-            return None
+            return None, "invalid json"
+        if length < 0 or length > MAX_REQUEST_BYTES:
+            return None, "request body too large"
         raw = self.rfile.read(length)
         try:
-            return json.loads(raw.decode("utf-8"))
+            return json.loads(raw.decode("utf-8")), None
         except json.JSONDecodeError:
-            return None
+            return None, "invalid json"
 
     def do_GET(self):
         if self.path == "/health":
@@ -293,9 +304,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/mcp":
             self._send(404, {"ok": False, "error": "not found"})
             return
-        body = self._read_json()
-        if not isinstance(body, dict):
-            self._send(400, {"ok": False, "error": "invalid json"})
+        body, read_error = self._read_json()
+        if read_error is not None or not isinstance(body, dict):
+            self._send(400, {"ok": False, "error": read_error or "invalid json"})
             return
         req_id = body.get("id")
         if body.get("jsonrpc") != "2.0":
@@ -326,7 +337,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._jsonrpc_error(req_id, -32602, "invalid params")
                 return
             name = params.get("name")
-            arguments = params.get("arguments") or {}
+            arguments = params.get("arguments")
+            if arguments is None:
+                arguments = {}
+            elif not isinstance(arguments, dict):
+                self._jsonrpc_error(req_id, -32602, "invalid params")
+                return
             if name not in self._config().get("allowedTools", []):
                 self._jsonrpc_ok(req_id, mcp_tool_result({"ok": False, "error": "unsupported tool"}, is_error=True))
                 return
@@ -346,7 +362,7 @@ def main():
     runtime_config = load_json(args.config)
     runtime_config.setdefault("allowedTools", SUPPORTED_TOOLS)
     runtime_config["allowedTools"] = [name for name in runtime_config["allowedTools"] if name in SUPPORTED_TOOLS]
-    server = ThreadingHTTPServer((runtime_config["bindAddress"], int(runtime_config["port"])), Handler)
+    server = ReusableThreadingHTTPServer((runtime_config["bindAddress"], int(runtime_config["port"])), Handler)
     server.runtime_config = runtime_config
     server.serve_forever()
 

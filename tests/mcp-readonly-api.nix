@@ -59,6 +59,67 @@
 
     ThreadingHTTPServer(("127.0.0.1", 9083), Handler).serve_forever()
   '';
+
+  authControlPlaneServer = pkgs.writeText "auth-control-plane-server.py" ''
+    import json
+    import os
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    EXPECTED = "Bearer mcp-test-token"
+    COUNT_FILE = "/run/mcp-auth-backend-count"
+    AUTH_FILE = "/run/mcp-auth-backend-last-auth"
+
+    def write_count(value):
+        with open(COUNT_FILE, "w", encoding="utf-8") as f:
+            f.write(str(value))
+
+    def read_count():
+        try:
+            with open(COUNT_FILE, "r", encoding="utf-8") as f:
+                return int((f.read() or "0").strip() or "0")
+        except Exception:
+            return 0
+
+    write_count(0)
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def do_GET(self):
+            auth = self.headers.get("Authorization", "")
+            with open(AUTH_FILE, "w", encoding="utf-8") as f:
+                f.write(auth)
+            write_count(read_count() + 1)
+            if auth != EXPECTED:
+                self.send_response(401)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"ok": False, "error": "missing bearer token"}).encode("utf-8"))
+                return
+            if self.path != "/api/status":
+                self.send_response(404)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"ok": False, "error": "not found"}).encode("utf-8"))
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({
+                "ok": True,
+                "hostname": "auth-fixture",
+                "domain": "mundus.in",
+                "version": "auth-fixture",
+                "deploydEnabled": True,
+                "serviceCount": 1,
+                "dnsRecordCount": 0,
+                "secretRequestCount": 0,
+                "pendingSecretCount": 0,
+            }).encode("utf-8"))
+
+    ThreadingHTTPServer(("127.0.0.1", 9084), Handler).serve_forever()
+  '';
 in
   pkgs.testers.runNixOSTest {
     name = "mcp-readonly-api";
@@ -97,6 +158,19 @@ in
           RestartSec = "1s";
         };
       };
+
+      systemd.services.auth-control-plane-server = {
+        description = "Auth-requiring control-plane backend fixture";
+        wantedBy = ["multi-user.target"];
+        after = ["network-online.target"];
+        wants = ["network-online.target"];
+        serviceConfig = {
+          Type = "simple";
+          ExecStart = "${pkgs.python3}/bin/python3 ${authControlPlaneServer}";
+          Restart = "always";
+          RestartSec = "1s";
+        };
+      };
     };
 
     testScript = ''
@@ -107,10 +181,21 @@ in
       vm.wait_for_unit("homelab-mcp-readonly.service")
       vm.wait_for_unit("invalid-json-server.service")
       vm.wait_for_unit("rich-control-plane-server.service")
+      vm.wait_for_unit("auth-control-plane-server.service")
       vm.wait_for_open_port(9080)
       vm.wait_for_open_port(9091)
       vm.wait_for_open_port(9082)
       vm.wait_for_open_port(9083)
+      vm.wait_for_open_port(9084)
+
+      vm.succeed("""
+        printf 'mcp-test-token\n' > /run/mcp-auth-token
+        chmod 0644 /run/mcp-auth-token
+        : > /run/mcp-empty-token
+        chmod 0644 /run/mcp-empty-token
+        printf 'secret\n' > /run/mcp-unreadable-token
+        chmod 000 /run/mcp-unreadable-token
+      """)
 
       vm.succeed("""
         jq '.services = [
@@ -164,38 +249,88 @@ in
       vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"no_such_tool","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-unsupported.json""")
       vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == \"unsupported tool\"' /tmp/mcp-unsupported.json""")
 
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"list_secret_requests","arguments":["oops"]}}' http://127.0.0.1:9091/mcp > /tmp/mcp-invalid-args.json""")
+      vm.succeed("""jq -e '.error.code == -32602 and .error.message == \"invalid params\"' /tmp/mcp-invalid-args.json""")
+      vm.fail("grep -F 'Traceback' /tmp/mcp-invalid-args.json")
+      vm.fail("grep -F '/nix/store/' /tmp/mcp-invalid-args.json")
+
       vm.succeed("""
-        jq '.controlPlaneBaseUrl = "http://127.0.0.1:65530"' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
+        jq '.controlPlaneBaseUrl = "http://127.0.0.1:9084" | .controlPlaneTokenFile = "/run/mcp-auth-token"' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
         mv /tmp/mcp-config.json /etc/homelab-mcp-readonly/config.json
         systemctl restart homelab-mcp-readonly.service
       """)
       vm.wait_for_unit("homelab-mcp-readonly.service")
       vm.wait_for_open_port(9091)
-      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-unavailable.json""")
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-auth-ok.json""")
+      vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.ok == true and .result.structuredContent.hostname == \"auth-fixture\"' /tmp/mcp-auth-ok.json""")
+      vm.succeed("test \"$(cat /run/mcp-auth-backend-count)\" = 1")
+      vm.succeed("grep -Fx 'Bearer mcp-test-token' /run/mcp-auth-backend-last-auth")
+
+      vm.succeed("""
+        jq '.controlPlaneBaseUrl = "http://127.0.0.1:9084" | .controlPlaneTokenFile = "/run/mcp-missing-token"' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
+        mv /tmp/mcp-config.json /etc/homelab-mcp-readonly/config.json
+        systemctl restart homelab-mcp-readonly.service
+      """)
+      vm.wait_for_unit("homelab-mcp-readonly.service")
+      vm.wait_for_open_port(9091)
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-token-missing.json""")
+      vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == \"control-plane token unavailable\"' /tmp/mcp-token-missing.json""")
+      vm.succeed("test \"$(cat /run/mcp-auth-backend-count)\" = 1")
+
+      vm.succeed("""
+        jq '.controlPlaneBaseUrl = "http://127.0.0.1:9084" | .controlPlaneTokenFile = "/run/mcp-empty-token"' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
+        mv /tmp/mcp-config.json /etc/homelab-mcp-readonly/config.json
+        systemctl restart homelab-mcp-readonly.service
+      """)
+      vm.wait_for_unit("homelab-mcp-readonly.service")
+      vm.wait_for_open_port(9091)
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-token-empty.json""")
+      vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == \"control-plane token unavailable\"' /tmp/mcp-token-empty.json""")
+      vm.succeed("test \"$(cat /run/mcp-auth-backend-count)\" = 1")
+
+      vm.succeed("""
+        jq '.controlPlaneBaseUrl = "http://127.0.0.1:9084" | .controlPlaneTokenFile = "/run/mcp-unreadable-token"' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
+        mv /tmp/mcp-config.json /etc/homelab-mcp-readonly/config.json
+        systemctl restart homelab-mcp-readonly.service
+      """)
+      vm.wait_for_unit("homelab-mcp-readonly.service")
+      vm.wait_for_open_port(9091)
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-token-unreadable.json""")
+      vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == \"control-plane token unavailable\"' /tmp/mcp-token-unreadable.json""")
+      vm.succeed("test \"$(cat /run/mcp-auth-backend-count)\" = 1")
+
+      vm.succeed("""
+        jq '.controlPlaneBaseUrl = "http://127.0.0.1:65530" | .controlPlaneTokenFile = null' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
+        mv /tmp/mcp-config.json /etc/homelab-mcp-readonly/config.json
+        systemctl restart homelab-mcp-readonly.service
+      """)
+      vm.wait_for_unit("homelab-mcp-readonly.service")
+      vm.wait_for_open_port(9091)
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-unavailable.json""")
       vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == \"control-plane unavailable\"' /tmp/mcp-unavailable.json""")
       vm.fail("grep -F 'Traceback' /tmp/mcp-unavailable.json")
       vm.fail("grep -F '/nix/store/' /tmp/mcp-unavailable.json")
 
       vm.succeed("""
-        jq '.controlPlaneBaseUrl = "http://127.0.0.1:9082"' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
+        jq '.controlPlaneBaseUrl = "http://127.0.0.1:9082" | .controlPlaneTokenFile = null' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
         mv /tmp/mcp-config.json /etc/homelab-mcp-readonly/config.json
         systemctl restart homelab-mcp-readonly.service
       """)
       vm.wait_for_unit("homelab-mcp-readonly.service")
       vm.wait_for_open_port(9091)
-      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-invalid-json.json""")
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-invalid-json.json""")
       vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == \"control-plane returned invalid JSON\"' /tmp/mcp-invalid-json.json""")
       vm.fail("grep -F 'Traceback' /tmp/mcp-invalid-json.json")
       vm.fail("grep -F '/nix/store/' /tmp/mcp-invalid-json.json")
 
       vm.succeed("""
-        jq '.controlPlaneBaseUrl = "http://127.0.0.1:9083"' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
+        jq '.controlPlaneBaseUrl = "http://127.0.0.1:9083" | .controlPlaneTokenFile = null' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
         mv /tmp/mcp-config.json /etc/homelab-mcp-readonly/config.json
         systemctl restart homelab-mcp-readonly.service
       """)
       vm.wait_for_unit("homelab-mcp-readonly.service")
       vm.wait_for_open_port(9091)
-      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"list_secret_requests","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-redacted-rich.json""")
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":17,"method":"tools/call","params":{"name":"list_secret_requests","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-redacted-rich.json""")
       vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.items == [{\"name\":\"demo-secret\",\"app\":\"demo-app\",\"requestedBy\":\"demo-instance\",\"description\":\"demo secret\",\"exists\":false}]' /tmp/mcp-redacted-rich.json""")
     '';
   }
