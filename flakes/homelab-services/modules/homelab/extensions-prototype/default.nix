@@ -8,6 +8,7 @@
   # until authoritative registry/instance/pack validation and runtime hardening are wired.
   cfg = config.homelab.extensionsPrototype;
   ir = builtins.fromJSON (builtins.readFile cfg.irFile);
+  hasBackupsOption = lib.hasAttrByPath ["homelab" "backups" "items"] options;
   authoritativeMode = cfg.instanceId != null;
   instanceFile =
     if authoritativeMode
@@ -103,6 +104,41 @@
     };
   };
 
+  mkLoweredHealthCheck = check: let
+    service = findService check.service;
+    port =
+      if check ? portName && service != null
+      then findPort service check.portName
+      else null;
+  in {
+    type = check.type;
+    service = check.service;
+    unit = mkSystemdServiceName check.service;
+    portName = check.portName or null;
+    path = check.path or null;
+    expect = check.expect or null;
+    url =
+      if check.type == "http"
+      then "http://127.0.0.1:${toString port.containerPort}${check.path or "/"}"
+      else null;
+    port =
+      if port == null
+      then null
+      else port.containerPort;
+  };
+
+  mkBackupItem = item: let
+    stateDirectoryName = mkStateDirectoryName (findService item.service) {logicalName = item.stateDir;};
+  in {
+    name = "extension-${ir.instanceId}-${item.service}-${item.stateDir}";
+    value = {
+      label = "extension ${ir.instanceId} ${item.service} ${item.stateDir}";
+      paths = ["/var/lib/${stateDirectoryName}"];
+      services = [(mkSystemdServiceName item.service)];
+      recoveryNotes = [item.recoveryNote];
+    };
+  };
+
   extensionSecretRequests =
     lib.foldl' (
       acc: binding: let
@@ -173,6 +209,12 @@ in {
       default = null;
       description = "Optional pack metadata file used in prototype validation.";
     };
+
+    loweredHealthChecks = lib.mkOption {
+      type = lib.types.listOf lib.types.anything;
+      readOnly = true;
+      description = "Derived prototype health-check metadata lowered from Extension IR for testing and future integration.";
+    };
   };
 
   config = lib.mkIf cfg.enable (lib.mkMerge [
@@ -226,9 +268,18 @@ in {
           assertion = builtins.all (publish: let service = findService publish.service; in service != null && (findPort service publish.portName) != null) (ir.publishRequests or []);
           message = "homelab.extensionsPrototype publishRequests must reference an existing service and port.";
         }
+        {
+          assertion = builtins.all (check: let service = findService check.service; in service != null && ((! (check ? portName)) || (findPort service check.portName) != null)) (ir.healthChecks or []);
+          message = "homelab.extensionsPrototype healthChecks must reference an existing service and port when portName is used.";
+        }
+        {
+          assertion = builtins.all (item: let service = findService item.service; in service != null && builtins.any (dir: dir.logicalName == item.stateDir) (service.stateDirs or [])) (ir.backupItems or []);
+          message = "homelab.extensionsPrototype backupItems must reference an existing service and stateDir.";
+        }
       ];
 
       systemd.services = lib.listToAttrs (map mkService ir.services);
+      homelab.extensionsPrototype.loweredHealthChecks = map mkLoweredHealthCheck (ir.healthChecks or []);
     }
 
     (lib.mkIf ((ir.publishRequests or []) != []) {
@@ -236,6 +287,10 @@ in {
       homelab.services.integrations.proxy.enable = false;
       homelab.services.integrations.serviceRegistry.enable = true;
       homelab.services.apps = lib.listToAttrs (map mkPublishedApp (ir.publishRequests or []));
+    })
+
+    (lib.mkIf (hasBackupsOption && ((ir.backupItems or []) != [])) {
+      homelab.backups.items = lib.listToAttrs (map mkBackupItem (ir.backupItems or []));
     })
 
     (lib.mkIf (secretRefBindings != []) {

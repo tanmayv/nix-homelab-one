@@ -144,6 +144,10 @@ in
             type = lib.types.attrsOf lib.types.anything;
             default = {};
           };
+          options.homelab.backups.items = lib.mkOption {
+            type = lib.types.attrsOf lib.types.anything;
+            default = {};
+          };
           config.environment.etc."extensions-publish-debug.json".text = builtins.toJSON {
             apps = config.homelab.services.apps;
             lanHosts = config.homelab.services.lanHosts;

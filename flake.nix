@@ -258,6 +258,17 @@
         extensionsPrototypeModule = homelabModules.extensions-prototype;
         secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
       };
+      extensions-prototype-nfc-music-proxy-ops = import ./tests/extensions-prototype-nfc-music-proxy-ops.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+        servicesModule = homelabModules.services;
+        serviceRegistryModule = homelabModules.service-registry;
+        lanHttpsProxyModule = homelabModules.lan-https-proxy;
+        routerModule = homelabModules.router;
+        firewallModule = homelabModules.firewall;
+        netnsModule = homelabModules.netns;
+        backupsModule = homelabModules.backups;
+      };
     };
 
     formatter.${system} = pkgs.alejandra;

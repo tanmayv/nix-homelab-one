@@ -818,12 +818,13 @@ Implementation tracking snapshot:
 - [x] safe identifier/path validation for secret logical names and resolved secret ids in schemas + prototype lowering
 - [x] pending-secret service activation semantics for prototype services (skip before fulfillment; start/restart declared units after fulfillment)
 - [x] second extension migration prototype (`nfc-music-proxy`-shaped, using the real proxy app code) end to end in a VM
+- [x] prototype operational metadata lowering for `nfc-music-proxy`-shaped extensions (LAN publish, health metadata, backup inventory) in a VM
 - [x] first two extension migration prototypes (`wellness`, `nfc-music-proxy`)
 
 Likely next implementation/design tasks:
 - extend authoritative repo data validation beyond source registry + instances to packs and IR
 - validate authoritative repo data files against the registry, instance, pack metadata, and Extension IR contracts
-- migrate one more real extension service/package/settings path beyond synthetic fixture commands
+- start converging prototype health metadata with deployd healthcheck inputs
 - define exact inventory and deployment JSON contracts
 - define MCP tool schemas and auth scopes
 - decide concrete repo paths for instance config and approved source registry

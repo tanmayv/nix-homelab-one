@@ -142,6 +142,10 @@ in
             type = lib.types.attrsOf lib.types.anything;
             default = {};
           };
+          options.homelab.backups.items = lib.mkOption {
+            type = lib.types.attrsOf lib.types.anything;
+            default = {};
+          };
 
           config.environment.etc."extensions-secret-debug.json".text = builtins.toJSON {
             requests = config.homelab.aiSecrets.requests;

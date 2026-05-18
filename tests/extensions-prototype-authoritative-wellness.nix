@@ -144,6 +144,10 @@ in
             type = lib.types.attrsOf lib.types.anything;
             default = {};
           };
+          options.homelab.backups.items = lib.mkOption {
+            type = lib.types.attrsOf lib.types.anything;
+            default = {};
+          };
         }
       ];
 
