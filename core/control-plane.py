@@ -844,8 +844,13 @@ def dashboard_html(cfg):
             Managed deploy path: request &#8594; verify &#8594; confirm/rollback via deployd.<br />
             Do not use <code>nixos-rebuild switch</code> for managed rollouts.
           </p>
+          <div id=\"deployd-status\">Loading&#8230;</div>
           <div class=\"save-row\">
-            <button class=\"btn btn-primary\" onclick=\"deploy()\">&#10227; Request deploy</button>
+            <button class=\"btn btn-primary\" id=\"deploy-request-btn\" onclick=\"deploy()\">&#10227; Request deploy</button>
+            <button class=\"btn btn-primary hidden\" id=\"deploy-confirm-btn\" onclick=\"confirmDeploy()\">&#10003; Confirm</button>
+            <button class=\"btn btn-amber hidden\" id=\"deploy-rollback-btn\" onclick=\"rollbackDeploy()\">&#8634; Rollback</button>
+            <button class=\"btn\" id=\"deploy-refresh-btn\" onclick=\"refreshDeployd(true)\">Refresh status</button>
+            <span id=\"deploy-status\"></span>
           </div>
           <pre id=\"deploy-result\" class=\"hidden\"></pre>
         </div>
@@ -907,6 +912,102 @@ def dashboard_html(cfg):
     return String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
   }}
   function chip(text, cls) {{ return `<span class="chip ${{cls || ''}}">${{escapeHtml(text)}}</span>`; }}
+
+  const DEPLOYD_ACTIVE_STATES = new Set(['building', 'switching', 'verifying', 'awaiting_confirmation', 'rollback_pending']);
+  let deploydPollHandle = null;
+
+  function normalizeDeploydStatus(payload) {{
+    const top = (payload && typeof payload === 'object') ? payload : {{}};
+    const nested = (top.state && typeof top.state === 'object') ? top.state : null;
+    const status = nested && typeof nested.status === 'string'
+      ? nested.status
+      : (typeof top.status === 'string' ? top.status : 'unknown');
+    const deploymentId = nested && Object.prototype.hasOwnProperty.call(nested, 'deploymentId')
+      ? nested.deploymentId
+      : (Object.prototype.hasOwnProperty.call(top, 'deploymentId') ? top.deploymentId : null);
+    const rollbackDeadline = nested && Object.prototype.hasOwnProperty.call(nested, 'rollbackDeadline')
+      ? nested.rollbackDeadline
+      : (Object.prototype.hasOwnProperty.call(top, 'rollbackDeadline') ? top.rollbackDeadline : null);
+    const lastError = nested && nested.lastError
+      ? nested.lastError
+      : (top.lastError || top.error || null);
+    return {{
+      payload: top,
+      state: nested || top,
+      status,
+      deploymentId,
+      rollbackDeadline,
+      lastError,
+    }};
+  }}
+
+  function deploydStatusChip(status) {{
+    if (status === 'stable') return chip(status, 'chip-present');
+    if (status === 'awaiting_confirmation') return chip(status, 'chip-vpn');
+    if (status === 'building' || status === 'switching' || status === 'verifying' || status === 'rollback_pending') return chip(status, 'chip-pending');
+    if (status === 'failed' || status === 'rolled_back') return chip(status, 'chip-pub');
+    return chip(status);
+  }}
+
+  function setDeployFeedback(payload, ok, message) {{
+    const status = document.getElementById('deploy-status');
+    const pre = document.getElementById('deploy-result');
+    status.className = ok ? 'save-ok' : 'save-err';
+    status.textContent = message;
+    if (payload !== undefined) {{
+      pre.textContent = JSON.stringify(payload, null, 2);
+      pre.classList.remove('hidden');
+    }}
+  }}
+
+  function renderDeployd(payload) {{
+    const root = document.getElementById('deployd-status');
+    const requestBtn = document.getElementById('deploy-request-btn');
+    const confirmBtn = document.getElementById('deploy-confirm-btn');
+    const rollbackBtn = document.getElementById('deploy-rollback-btn');
+    const info = normalizeDeploydStatus(payload);
+    const active = DEPLOYD_ACTIVE_STATES.has(info.status);
+    const confirmable = info.status === 'awaiting_confirmation' && !!info.deploymentId;
+    requestBtn.disabled = active;
+    requestBtn.textContent = active ? 'Deploy active' : '↻ Request deploy';
+    requestBtn.title = active ? `Deploy request disabled while state is ${{info.status}}.` : '';
+    confirmBtn.classList.toggle('hidden', !confirmable);
+    rollbackBtn.classList.toggle('hidden', !confirmable);
+    confirmBtn.disabled = !confirmable;
+    rollbackBtn.disabled = !confirmable;
+    confirmBtn.dataset.deploymentId = info.deploymentId || '';
+    rollbackBtn.dataset.deploymentId = info.deploymentId || '';
+    const note = confirmable
+      ? '<p style="font-size:11px;color:var(--text-2);margin-top:12px">Candidate is awaiting operator confirmation or rollback.</p>'
+      : (active ? `<p style="font-size:11px;color:var(--text-2);margin-top:12px">Deploy request is disabled while state is ${{escapeHtml(info.status)}}.</p>` : '');
+    const errorHtml = info.lastError
+      ? `<div class="write-only-notice" style="margin-top:12px">${{escapeHtml(info.lastError)}}</div>`
+      : '';
+    root.innerHTML = `
+      <div class="summary-row">
+        ${{deploydStatusChip(info.status)}}
+        ${{info.deploymentId ? chip('deployment: ' + info.deploymentId) : ''}}
+        ${{info.rollbackDeadline ? chip('deadline: ' + info.rollbackDeadline) : ''}}
+      </div>
+      <table class="kv-table">
+        <tr><td class="kv-key">Status</td><td class="kv-val">${{escapeHtml(info.status)}}</td></tr>
+        <tr><td class="kv-key">Deployment ID</td><td class="kv-val">${{escapeHtml(info.deploymentId || '—')}}</td></tr>
+        <tr><td class="kv-key">Rollback deadline</td><td class="kv-val">${{escapeHtml(info.rollbackDeadline || '—')}}</td></tr>
+      </table>
+      ${{note}}
+      ${{errorHtml}}`;
+  }}
+
+  async function refreshDeployd(showError = false) {{
+    try {{
+      const payload = await getJson('/api/deployd/status');
+      renderDeployd(payload);
+      return payload;
+    }} catch (e) {{
+      if (showError) setDeployFeedback({{ ok: false, error: e.message }}, false, '✗ Could not refresh deployd status: ' + e.message);
+      return null;
+    }}
+  }}
 
   // ── Status ──
   function renderStatus(s) {{
@@ -1128,26 +1229,82 @@ def dashboard_html(cfg):
 
   // ── Deploy ──
   async function deploy() {{
-    const pre = document.getElementById('deploy-result');
-    const payload = await postJson('/api/deployd/deploy', {{}});
-    pre.textContent = JSON.stringify(payload, null, 2);
-    pre.classList.remove('hidden');
+    const btn = document.getElementById('deploy-request-btn');
+    btn.disabled = true;
+    btn.textContent = 'Requesting…';
+    try {{
+      const payload = await postJson('/api/deployd/deploy', {{}});
+      const info = normalizeDeploydStatus(payload);
+      if (payload.ok) {{
+        const msg = info.status === 'awaiting_confirmation'
+          ? `✓ Deploy candidate requested — awaiting confirmation (${{info.deploymentId || 'no id'}}).`
+          : `✓ Deploy request accepted — state is ${{info.status}}.`;
+        setDeployFeedback(payload, true, msg);
+      }} else {{
+        setDeployFeedback(payload, false, '✗ ' + (payload.error || 'deploy request failed'));
+      }}
+    }} catch (e) {{
+      setDeployFeedback({{ ok: false, error: e.message }}, false, '✗ Request failed: ' + e.message);
+    }} finally {{
+      await refreshDeployd();
+    }}
+  }}
+
+  async function confirmDeploy() {{
+    const btn = document.getElementById('deploy-confirm-btn');
+    const deploymentId = btn.dataset.deploymentId;
+    btn.disabled = true;
+    try {{
+      const payload = await postJson('/api/deployd/confirm', {{ deploymentId }});
+      if (payload.ok) {{
+        setDeployFeedback(payload, true, `✓ Deployment confirmed — state is ${{payload.status || 'stable'}}.`);
+      }} else {{
+        setDeployFeedback(payload, false, '✗ ' + (payload.error || 'deployment confirm failed'));
+      }}
+    }} catch (e) {{
+      setDeployFeedback({{ ok: false, error: e.message }}, false, '✗ Confirm failed: ' + e.message);
+    }} finally {{
+      await refreshDeployd();
+    }}
+  }}
+
+  async function rollbackDeploy() {{
+    const btn = document.getElementById('deploy-rollback-btn');
+    const deploymentId = btn.dataset.deploymentId;
+    btn.disabled = true;
+    try {{
+      const payload = await postJson('/api/deployd/rollback', {{ deploymentId }});
+      if (payload.ok) {{
+        setDeployFeedback(payload, true, `✓ Rollback requested — state is ${{payload.status || payload.message || 'updated'}}.`);
+      }} else {{
+        setDeployFeedback(payload, false, '✗ ' + (payload.error || 'rollback request failed'));
+      }}
+    }} catch (e) {{
+      setDeployFeedback({{ ok: false, error: e.message }}, false, '✗ Rollback failed: ' + e.message);
+    }} finally {{
+      await refreshDeployd();
+    }}
   }}
 
   // ── Refresh (parallel fetches) ──
   async function refresh() {{
-    const [status, managed, network, services, secrets] = await Promise.all([
+    const [status, managed, network, services, secrets, deployd] = await Promise.all([
       getJson('/api/status'),
       getJson('/api/user-managed'),
       getJson('/api/config/network'),
       getJson('/api/services'),
       getJson('/api/secrets/inventory'),
+      getJson('/api/deployd/status'),
     ]);
     renderStatus(status);
     renderKeys(managed.ssh || {{}});
     populateNetwork(network);
     renderServices(services);
     renderSecrets(secrets);
+    renderDeployd(deployd);
+    if (deploydPollHandle === null) {{
+      deploydPollHandle = window.setInterval(() => {{ refreshDeployd(); }}, 5000);
+    }}
   }}
 
   refresh();
