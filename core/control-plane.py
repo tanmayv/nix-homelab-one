@@ -513,6 +513,18 @@ def dashboard_html(cfg):
     .status-err {{ background: #450a0a; border: 1px solid #dc2626; color: #fca5a5; border-radius: 8px; padding: 8px 12px; margin-top: 8px; font-size: 0.88em; }}
     .hidden {{ display: none; }}
     input:disabled, textarea:disabled {{ opacity: 0.45; cursor: not-allowed; }}
+    .summary-grid {{ display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }}
+    .summary-chip {{ background: #0f172a; border: 1px solid #334155; border-radius: 999px; padding: 5px 10px; font-size: 0.8em; color: #cbd5e1; }}
+    .service-group + .service-group {{ margin-top: 14px; }}
+    .service-group h3 {{ margin: 0 0 8px; font-size: 1em; }}
+    .service-list {{ list-style: none; padding: 0; margin: 0; }}
+    .service-item {{ border: 1px solid #334155; border-radius: 12px; padding: 10px 12px; background: #0b1220; }}
+    .service-item + .service-item {{ margin-top: 10px; }}
+    .service-meta {{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }}
+    .access-badge {{ border-radius: 999px; padding: 2px 8px; font-size: 0.76em; border: 1px solid #334155; color: #cbd5e1; background: #172033; }}
+    .access-public {{ border-color: #f59e0b; color: #fde68a; }}
+    .access-lan-vpn {{ border-color: #3b82f6; color: #bfdbfe; }}
+    .access-lan {{ border-color: #10b981; color: #bbf7d0; }}
   </style>
 </head>
 <body>
@@ -577,6 +589,7 @@ def dashboard_html(cfg):
     </section>
     <section class=\"card\">
       <h2>Services</h2>
+      <p class=\"muted small\">Published endpoints grouped by type and access policy.</p>
       <div id=\"services\">Loading…</div>
     </section>
     <section class=\"card\">
@@ -618,7 +631,7 @@ def dashboard_html(cfg):
       const network = await getJson('/api/config/network');
       populateNetwork(network);
       const services = await getJson('/api/services');
-      document.getElementById('services').innerHTML = '<ul>' + services.services.map(s => `<li><strong>${{escapeHtml(s.host)}}</strong> → ${{escapeHtml(s.upstream)}} <span class="muted">(${{escapeHtml(s.access)}})</span></li>`).join('') + '</ul>';
+      renderServices(services);
       const secrets = await getJson('/api/secrets/inventory');
       renderSecrets(secrets.inventory || {{}});
     }}
@@ -629,6 +642,63 @@ def dashboard_html(cfg):
         html += `<h3>${{escapeHtml(user)}}</h3><ul>` + (cfg.authorizedKeys || []).map(k => `<li>${{escapeHtml(k)}}</li>`).join('') + '</ul>';
       }}
       root.innerHTML = html;
+    }}
+    function accessBadgeClass(access) {{
+      if (access === 'public') return 'access-badge access-public';
+      if (access === 'lan+vpn') return 'access-badge access-lan-vpn';
+      return 'access-badge access-lan';
+    }}
+    function renderServices(payload) {{
+      const root = document.getElementById('services');
+      const services = payload.services || [];
+      const byKind = payload.byKind || {{
+        service: services.filter(item => item.kind === 'service'),
+        app: services.filter(item => item.kind === 'app'),
+      }};
+      const summary = payload.summary || {{
+        total: services.length,
+        services: byKind.service.length,
+        apps: byKind.app.length,
+        public: services.filter(item => item.access === 'public').length,
+        lanVpn: services.filter(item => item.access === 'lan+vpn').length,
+        lan: services.filter(item => item.access === 'lan').length,
+        websockets: services.filter(item => item.websockets).length,
+      }};
+
+      if (!services.length) {{
+        root.innerHTML = '<p class="muted">No published services.</p>';
+        return;
+      }}
+
+      const chips = [
+        `Total: ${{summary.total}}`,
+        `Services: ${{summary.services}}`,
+        `Apps: ${{summary.apps}}`,
+        `Public: ${{summary.public}}`,
+        `LAN+VPN: ${{summary.lanVpn}}`,
+        `LAN: ${{summary.lan}}`,
+        `WebSockets: ${{summary.websockets}}`,
+      ].map(text => `<span class="summary-chip">${{escapeHtml(text)}}</span>`).join('');
+
+      const renderGroup = (title, entries) => {{
+        if (!entries.length) return '';
+        return `<div class="service-group"><h3>${{escapeHtml(title)}}</h3><ul class="service-list">${{entries.map(item => `
+          <li class="service-item">
+            <div><strong>${{escapeHtml(item.host)}}</strong></div>
+            <div class="muted">${{escapeHtml(item.upstream)}}</div>
+            <div class="service-meta">
+              <span class="${{accessBadgeClass(item.access)}}">${{escapeHtml(item.access)}}</span>
+              <span class="summary-chip">kind: ${{escapeHtml(item.kind)}}</span>
+              <span class="summary-chip">websockets: ${{item.websockets ? 'yes' : 'no'}}</span>
+            </div>
+          </li>`).join('')}}</ul></div>`;
+      }};
+
+      root.innerHTML = `
+        <div class="summary-grid">${{chips}}</div>
+        ${{renderGroup('Core / packaged services', byKind.service || [])}}
+        ${{renderGroup('Apps / custom endpoints', byKind.app || [])}}
+      `;
     }}
     function renderSecrets(inventory) {{
       const root = document.getElementById('secrets');
@@ -842,7 +912,21 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/services":
             if not self._require_scope("inventory:read"):
                 return
-            return self._send(200, {"ok": True, "services": cfg.get("services", [])})
+            services = list(cfg.get("services", []))
+            by_kind = {
+                "service": [item for item in services if item.get("kind") == "service"],
+                "app": [item for item in services if item.get("kind") == "app"],
+            }
+            summary = {
+                "total": len(services),
+                "services": len(by_kind["service"]),
+                "apps": len(by_kind["app"]),
+                "public": sum(1 for item in services if item.get("access") == "public"),
+                "lanVpn": sum(1 for item in services if item.get("access") == "lan+vpn"),
+                "lan": sum(1 for item in services if item.get("access") == "lan"),
+                "websockets": sum(1 for item in services if item.get("websockets")),
+            }
+            return self._send(200, {"ok": True, "services": services, "byKind": by_kind, "summary": summary})
 
         if parsed.path == "/api/leases":
             if not self._require_scope("inventory:read"):
