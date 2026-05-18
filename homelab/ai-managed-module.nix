@@ -376,12 +376,6 @@ in {
           websockets = true;
         };
 
-        "term.mundus.in" = {
-          access = "lan+vpn";
-          upstream = "http://127.0.0.1:7681";
-          websockets = true;
-        };
-
         "git.mundus.in" = {
           access = "lan";
           upstream = "http://127.0.0.1:3000";
@@ -500,15 +494,6 @@ in {
           "127.0.0.1"
           "10.27.0.1"
         ];
-      };
-
-      services.ttyd = {
-        enable = true;
-        user = "tanmay";
-        writeable = true;
-        port = 7681;
-        clientOptions.fontSize = "28";
-        entrypoint = ["${pkgs.tmux}/bin/tmux" "new-session" "-A" "-s" "main"];
       };
 
       services.forgejo = {
@@ -647,11 +632,6 @@ in {
       };
 
       services.home-assistant.extraComponents = ["music_assistant"];
-
-      systemd.services.ttyd.serviceConfig = {
-        Restart = "always";
-        RestartSec = "5s";
-      };
 
       systemd.services.nzbget.serviceConfig = {
         UMask = "0002";
