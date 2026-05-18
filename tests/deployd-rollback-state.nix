@@ -55,6 +55,9 @@
       vm.succeed("jq -e '.lastHealthReport.ok == true' /var/lib/homelab-deployd/deployments/test-confirm-timeout.json")
 
       vm.succeed("""
+        printf '#!/bin/sh\necho setting up /etc...\necho switch warning >&2\nrm -f /run/homelab-deployd.sock\necho ran >> /tmp/rollback-fixture-ran\nexit 0\n' > /tmp/deployd-stable-fixture/bin/switch-to-configuration
+        chmod +x /tmp/deployd-stable-fixture/bin/switch-to-configuration
+
         jq '
           .status = "awaiting_confirmation"
           | .stablePath = "/tmp/deployd-stable-fixture"
@@ -72,6 +75,7 @@
       vm.succeed("jq -e '.ok == true and .status == \"rolled_back\" and .rollbackReason == \"manual-test\" and .deploymentId == \"test-manual-rollback\"' /tmp/rollback-request.json")
       vm.fail("grep -F 'setting up /etc' /tmp/rollback-request.json")
       vm.fail("grep -F 'switch warning' /tmp/rollback-request.json")
-      vm.succeed("homelab-deployd request --action status | jq -e '.ok == true and .state.status == \"rolled_back\" and .state.deploymentId == null and .state.rollbackReason == \"manual-test\"'")
+      vm.wait_until_succeeds("test -S /run/homelab-deployd.sock && homelab-deployd request --action status | jq -e '.ok == true and .state.status == \"rolled_back\" and .state.deploymentId == null and .state.rollbackReason == \"manual-test\"'", timeout=30)
+
     '';
   }

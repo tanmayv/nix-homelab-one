@@ -402,13 +402,34 @@ def command_serve(config, args):
     if not socket_path:
         fail_json("socket path is required")
     os.makedirs(os.path.dirname(socket_path), exist_ok=True)
-    if os.path.exists(socket_path):
-        os.unlink(socket_path)
 
-    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    server.bind(socket_path)
-    os.chmod(socket_path, 0o660)
-    server.listen(16)
+    def bind_server():
+        if os.path.exists(socket_path):
+            os.unlink(socket_path)
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(socket_path)
+        os.chmod(socket_path, 0o660)
+        socket_id = None
+        try:
+            st = os.stat(socket_path)
+            socket_id = (st.st_dev, st.st_ino)
+        except OSError:
+            socket_id = None
+        srv.listen(16)
+        return srv, socket_id
+
+    def cleanup_socket(socket_id):
+        if not os.path.exists(socket_path):
+            return
+        try:
+            st = os.stat(socket_path)
+            current_socket_id = (st.st_dev, st.st_ino)
+        except OSError:
+            current_socket_id = None
+        if socket_id is None or current_socket_id == socket_id:
+            os.unlink(socket_path)
+
+    server, bound_socket_id = bind_server()
 
     config_arg = args.config or "/etc/homelab-deployd/config.json"
     script_path = os.path.abspath(__file__)
@@ -443,10 +464,12 @@ def command_serve(config, args):
                     conn.sendall((body + "\n").encode("utf-8"))
                 except Exception as exc:
                     conn.sendall((json.dumps({"ok": False, "error": str(exc)}) + "\n").encode("utf-8"))
+            if not os.path.exists(socket_path):
+                server.close()
+                server, bound_socket_id = bind_server()
     finally:
         server.close()
-        if os.path.exists(socket_path):
-            os.unlink(socket_path)
+        cleanup_socket(bound_socket_id)
 
 
 def main():
