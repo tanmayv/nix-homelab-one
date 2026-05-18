@@ -40,8 +40,8 @@ pkgs.testers.runNixOSTest {
     vm.succeed("jq -e '.ok == false and .error == \"missing bearer token\"' /tmp/domain-missing.json")
     vm.succeed("test \"$(curl -sS -o /tmp/domain-forbidden.json -w '%{http_code}' -X POST -H 'Authorization: Bearer deploy-request-token' -H 'Content-Type: application/json' -d '{\"domain\":\"mundus.in\"}' http://127.0.0.1:9080/api/config/domain)\" = 403")
     vm.succeed("jq -e '.ok == false and .requiredScope == \"config:write:core\"' /tmp/domain-forbidden.json")
-    vm.succeed("curl -sS -X POST -H 'Authorization: Bearer config-token' -H 'Content-Type: application/json' -d '{\"domain\":\"mundus.in\"}' http://127.0.0.1:9080/api/config/domain | jq -e '.ok == true and .domain == \"mundus.in\"'")
-    vm.succeed("grep -F 'domain = \"mundus.in\";' /tmp/user-managed.nix")
+    vm.succeed("curl -sS -X POST -H 'Authorization: Bearer config-token' -H 'Content-Type: application/json' -d '{\"domain\":\"mundus.in\"}' http://127.0.0.1:9080/api/config/domain | jq -e '.ok == true and .domain == \"mundus.in\" and .source == \"network.domain.base\"'")
+    vm.succeed("${pkgs.nix}/bin/nix eval --json --impure --expr 'import /tmp/user-managed.nix' | jq -e '.[\"deployd-vm\"].network.domain.base == \"mundus.in\" and (.[\"deployd-vm\"] | has(\"domain\") | not)'")
 
     vm.succeed("test \"$(curl -sS -o /tmp/deploy-forbidden.json -w '%{http_code}' -X POST -H 'Authorization: Bearer config-token' -H 'Content-Type: application/json' -d '{\"flake\":\"/nope\"}' http://127.0.0.1:9080/api/deployd/deploy)\" = 403")
     vm.succeed("jq -e '.ok == false and .requiredScope == \"deploy:request\"' /tmp/deploy-forbidden.json")

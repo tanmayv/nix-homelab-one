@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import html
+import ipaddress
 import json
 import os
 import re
@@ -9,7 +10,9 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SSH_KEY_RE = re.compile(r"^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/=]+(?: .*)?$")
-DOMAIN_RE = re.compile(r"^[A-Za-z0-9.-]+$")
+DOMAIN_LABEL_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+EMAIL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
+MAX_DNS_UPSTREAM_SERVERS = 8
 
 
 def load_json(path):
@@ -91,6 +94,274 @@ def public_secret_inventory(cfg):
             "exists": bool(item.get("exists", False)),
         }
     return inventory
+
+
+def get_nested(data, path, default=None):
+    cur = data
+    for part in path:
+        if not isinstance(cur, dict) or part not in cur:
+            return default
+        cur = cur[part]
+    return cur
+
+
+def is_valid_domain(value):
+    if not isinstance(value, str):
+        return False
+    value = value.strip().rstrip(".")
+    if not value or len(value) > 253:
+        return False
+    labels = value.split(".")
+    return all(label and DOMAIN_LABEL_RE.fullmatch(label) for label in labels)
+
+
+def is_valid_email(value):
+    return isinstance(value, str) and EMAIL_RE.fullmatch(value.strip()) is not None
+
+
+def is_valid_ipv4(value):
+    try:
+        ipaddress.IPv4Address(value)
+        return True
+    except Exception:
+        return False
+
+
+def is_valid_ip_or_host(value):
+    if not isinstance(value, str):
+        return False
+    value = value.strip()
+    if not value:
+        return False
+    try:
+        ipaddress.ip_address(value)
+        return True
+    except Exception:
+        return is_valid_domain(value)
+
+
+def parse_optional_string(value, field_name):
+    if value is None:
+        return None, None
+    if not isinstance(value, str):
+        return None, f"{field_name} must be a string or null"
+    value = value.strip()
+    return (value or None), None
+
+
+def normalized_network_config(raw_network=None):
+    raw_network = raw_network or {}
+    return {
+        "domain": {
+            "base": get_nested(raw_network, ["domain", "base"]),
+        },
+        "acme": {
+            "email": get_nested(raw_network, ["acme", "email"]),
+        },
+        "dns": {
+            "upstreamServers": get_nested(raw_network, ["dns", "upstreamServers"]),
+        },
+        "cloudflare": {
+            "zone": get_nested(raw_network, ["cloudflare", "zone"]),
+            "publicDnsAddress": get_nested(raw_network, ["cloudflare", "publicDnsAddress"]),
+            "publicProxied": get_nested(raw_network, ["cloudflare", "publicProxied"]),
+        },
+        "cloudflared": {
+            "enable": get_nested(raw_network, ["cloudflared", "enable"]),
+            "tunnelName": get_nested(raw_network, ["cloudflared", "tunnelName"]),
+            "tokenSecretRequest": get_nested(raw_network, ["cloudflared", "tokenSecretRequest"]),
+        },
+    }
+
+
+def compact_network_config(network):
+    out = {}
+
+    if get_nested(network, ["domain", "base"]) is not None:
+        out.setdefault("domain", {})["base"] = network["domain"]["base"]
+    if get_nested(network, ["acme", "email"]) is not None:
+        out.setdefault("acme", {})["email"] = network["acme"]["email"]
+    if get_nested(network, ["dns", "upstreamServers"]) is not None:
+        out.setdefault("dns", {})["upstreamServers"] = network["dns"]["upstreamServers"]
+
+    if get_nested(network, ["cloudflare", "zone"]) is not None:
+        out.setdefault("cloudflare", {})["zone"] = network["cloudflare"]["zone"]
+    if get_nested(network, ["cloudflare", "publicDnsAddress"]) is not None:
+        out.setdefault("cloudflare", {})["publicDnsAddress"] = network["cloudflare"]["publicDnsAddress"]
+    if get_nested(network, ["cloudflare", "publicProxied"]) is not None:
+        out.setdefault("cloudflare", {})["publicProxied"] = network["cloudflare"]["publicProxied"]
+
+    if get_nested(network, ["cloudflared", "enable"]) is not None:
+        out.setdefault("cloudflared", {})["enable"] = network["cloudflared"]["enable"]
+    if get_nested(network, ["cloudflared", "tunnelName"]) is not None:
+        out.setdefault("cloudflared", {})["tunnelName"] = network["cloudflared"]["tunnelName"]
+    if get_nested(network, ["cloudflared", "tokenSecretRequest"]) is not None:
+        out.setdefault("cloudflared", {})["tokenSecretRequest"] = network["cloudflared"]["tokenSecretRequest"]
+
+    return out
+
+
+def effective_domain_for_host(host_cfg):
+    network_domain = get_nested(host_cfg, ["network", "domain", "base"])
+    if isinstance(network_domain, str) and network_domain.strip():
+        return network_domain.strip()
+    legacy_domain = host_cfg.get("domain")
+    if isinstance(legacy_domain, str) and legacy_domain.strip():
+        return legacy_domain.strip()
+    return None
+
+
+def normalized_ssh_config(host_cfg, managed_users):
+    ssh_cfg = host_cfg.get("ssh") or {}
+    normalized = {}
+    for user in managed_users:
+        user_cfg = ssh_cfg.get(user) or {}
+        normalized[user] = {
+            "authorizedKeys": list(user_cfg.get("authorizedKeys") or []),
+        }
+    for user, user_cfg in ssh_cfg.items():
+        normalized.setdefault(user, {"authorizedKeys": list((user_cfg or {}).get("authorizedKeys") or [])})
+    return normalized
+
+
+def public_host_user_managed(cfg, host_cfg):
+    return {
+        "domain": effective_domain_for_host(host_cfg),
+        "legacyDomain": host_cfg.get("domain"),
+        "network": normalized_network_config(host_cfg.get("network") or {}),
+        "ssh": normalized_ssh_config(host_cfg, cfg.get("managedUsers", [])),
+    }
+
+
+def validate_network_payload(body, existing_network=None):
+    payload = body.get("network") if isinstance(body, dict) and "network" in body else body
+    if not isinstance(payload, dict):
+        return None, "network payload must be an object"
+
+    network = normalized_network_config(existing_network)
+
+    if "domain" in payload:
+        domain_payload = payload["domain"]
+        if domain_payload is None:
+            network["domain"]["base"] = None
+        elif not isinstance(domain_payload, dict):
+            return None, "domain must be an object or null"
+        elif "base" in domain_payload:
+            domain_value, error = parse_optional_string(domain_payload.get("base"), "domain.base")
+            if error:
+                return None, error
+            if domain_value is not None and not is_valid_domain(domain_value):
+                return None, "invalid domain"
+            network["domain"]["base"] = domain_value
+
+    if "acme" in payload:
+        acme_payload = payload["acme"]
+        if acme_payload is None:
+            network["acme"]["email"] = None
+        elif not isinstance(acme_payload, dict):
+            return None, "acme must be an object or null"
+        elif "email" in acme_payload:
+            email_value, error = parse_optional_string(acme_payload.get("email"), "acme.email")
+            if error:
+                return None, error
+            if email_value is not None and not is_valid_email(email_value):
+                return None, "invalid email"
+            network["acme"]["email"] = email_value
+
+    if "dns" in payload:
+        dns_payload = payload["dns"]
+        if dns_payload is None:
+            network["dns"]["upstreamServers"] = None
+        elif not isinstance(dns_payload, dict):
+            return None, "dns must be an object or null"
+        elif "upstreamServers" in dns_payload:
+            upstream_servers = dns_payload.get("upstreamServers")
+            if upstream_servers is None:
+                network["dns"]["upstreamServers"] = None
+            elif not isinstance(upstream_servers, list):
+                return None, "dns.upstreamServers must be a list or null"
+            elif len(upstream_servers) > MAX_DNS_UPSTREAM_SERVERS:
+                return None, f"dns.upstreamServers must have at most {MAX_DNS_UPSTREAM_SERVERS} entries"
+            else:
+                cleaned_servers = []
+                for value in upstream_servers:
+                    item, error = parse_optional_string(value, "dns.upstreamServers[]")
+                    if error or item is None or not is_valid_ip_or_host(item):
+                        return None, "invalid dns upstream server"
+                    cleaned_servers.append(item)
+                network["dns"]["upstreamServers"] = cleaned_servers
+
+    if "cloudflare" in payload:
+        cloudflare_payload = payload["cloudflare"]
+        if cloudflare_payload is None:
+            network["cloudflare"] = {
+                "zone": None,
+                "publicDnsAddress": None,
+                "publicProxied": None,
+            }
+        elif not isinstance(cloudflare_payload, dict):
+            return None, "cloudflare must be an object or null"
+        else:
+            if "zone" in cloudflare_payload:
+                zone_value, error = parse_optional_string(cloudflare_payload.get("zone"), "cloudflare.zone")
+                if error:
+                    return None, error
+                if zone_value is not None and not is_valid_domain(zone_value):
+                    return None, "invalid cloudflare zone"
+                network["cloudflare"]["zone"] = zone_value
+            if "publicDnsAddress" in cloudflare_payload:
+                address_value, error = parse_optional_string(cloudflare_payload.get("publicDnsAddress"), "cloudflare.publicDnsAddress")
+                if error:
+                    return None, error
+                if address_value is not None and not is_valid_ipv4(address_value):
+                    return None, "invalid public dns address"
+                network["cloudflare"]["publicDnsAddress"] = address_value
+            if "publicProxied" in cloudflare_payload:
+                proxied_value = cloudflare_payload.get("publicProxied")
+                if proxied_value is not None and not isinstance(proxied_value, bool):
+                    return None, "cloudflare.publicProxied must be a boolean or null"
+                network["cloudflare"]["publicProxied"] = proxied_value
+
+    if "cloudflared" in payload:
+        cloudflared_payload = payload["cloudflared"]
+        if cloudflared_payload is None:
+            network["cloudflared"] = {
+                "enable": None,
+                "tunnelName": None,
+                "tokenSecretRequest": None,
+            }
+        elif not isinstance(cloudflared_payload, dict):
+            return None, "cloudflared must be an object or null"
+        else:
+            if "enable" in cloudflared_payload:
+                enable_value = cloudflared_payload.get("enable")
+                if enable_value is not None and not isinstance(enable_value, bool):
+                    return None, "cloudflared.enable must be a boolean or null"
+                network["cloudflared"]["enable"] = enable_value
+            if "tunnelName" in cloudflared_payload:
+                tunnel_name, error = parse_optional_string(cloudflared_payload.get("tunnelName"), "cloudflared.tunnelName")
+                if error:
+                    return None, error
+                network["cloudflared"]["tunnelName"] = tunnel_name
+            if "tokenSecretRequest" in cloudflared_payload:
+                token_secret_request = cloudflared_payload.get("tokenSecretRequest")
+                if token_secret_request is not None and not isinstance(token_secret_request, bool):
+                    return None, "cloudflared.tokenSecretRequest must be a boolean or null"
+                network["cloudflared"]["tokenSecretRequest"] = token_secret_request
+
+    return network, None
+
+
+def apply_network_overlay(data, cfg, host_cfg, network_cfg, clear_legacy_domain=False):
+    data.setdefault(cfg["hostname"], host_cfg)
+    host_entry = data[cfg["hostname"]]
+    if clear_legacy_domain:
+        host_entry.pop("domain", None)
+    compact_network = compact_network_config(network_cfg)
+    if compact_network:
+        host_entry["network"] = compact_network
+    else:
+        host_entry.pop("network", None)
 
 
 def restart_secret_units(cfg, secret_item):
@@ -432,7 +703,33 @@ class Handler(BaseHTTPRequestHandler):
             if not self._require_scope("inventory:read"):
                 return
             _all, host_cfg = get_host_user_managed(cfg)
-            return self._send(200, {"ok": True, **host_cfg})
+            return self._send(200, {"ok": True, **public_host_user_managed(cfg, host_cfg)})
+
+        if parsed.path == "/api/config/domain":
+            if not self._require_scope("inventory:read"):
+                return
+            _all, host_cfg = get_host_user_managed(cfg)
+            network_domain = get_nested(host_cfg, ["network", "domain", "base"])
+            legacy_domain = host_cfg.get("domain")
+            source = "network.domain.base" if network_domain not in (None, "") else ("domain" if legacy_domain not in (None, "") else None)
+            return self._send(200, {"ok": True, "domain": effective_domain_for_host(host_cfg), "source": source})
+
+        if parsed.path == "/api/config/network":
+            if not self._require_scope("inventory:read"):
+                return
+            _all, host_cfg = get_host_user_managed(cfg)
+            return self._send(200, {
+                "ok": True,
+                "effectiveDomain": effective_domain_for_host(host_cfg),
+                "legacyDomain": host_cfg.get("domain"),
+                "network": normalized_network_config(host_cfg.get("network") or {}),
+                "reservedFields": [
+                    "cloudflared.enable",
+                    "cloudflared.tunnelName",
+                    "cloudflared.tokenSecretRequest",
+                ],
+                "deployRequired": True,
+            })
 
         if parsed.path == "/api/services":
             if not self._require_scope("inventory:read"):
@@ -491,13 +788,40 @@ class Handler(BaseHTTPRequestHandler):
             if not self._require_scope("config:write:core"):
                 return
             domain = (body.get("domain") or "").strip()
-            if not domain or not DOMAIN_RE.fullmatch(domain):
+            if not domain or not is_valid_domain(domain):
                 return self._send(400, {"ok": False, "error": "invalid domain"})
             data, host_cfg = get_host_user_managed(cfg)
-            data.setdefault(cfg["hostname"], host_cfg)
-            data[cfg["hostname"]]["domain"] = domain
+            network_cfg = normalized_network_config(host_cfg.get("network") or {})
+            network_cfg["domain"]["base"] = domain
+            apply_network_overlay(data, cfg, host_cfg, network_cfg, clear_legacy_domain=True)
             write_user_managed(cfg, data)
-            return self._send(200, {"ok": True, "domain": domain, "file": cfg["userManagedFile"]})
+            return self._send(200, {"ok": True, "domain": domain, "source": "network.domain.base", "file": cfg["userManagedFile"]})
+
+        if parsed.path == "/api/config/network":
+            if not self._require_scope("config:write:core"):
+                return
+            data, host_cfg = get_host_user_managed(cfg)
+            validated_network, error = validate_network_payload(body, host_cfg.get("network") or {})
+            if error:
+                return self._send(400, {"ok": False, "error": error})
+            clear_legacy_domain = False
+            payload = body.get("network") if isinstance(body, dict) and "network" in body else body
+            if isinstance(payload, dict) and "domain" in payload:
+                clear_legacy_domain = True
+            apply_network_overlay(data, cfg, host_cfg, validated_network, clear_legacy_domain=clear_legacy_domain)
+            write_user_managed(cfg, data)
+            return self._send(200, {
+                "ok": True,
+                "effectiveDomain": validated_network["domain"]["base"] if validated_network["domain"]["base"] is not None else effective_domain_for_host(data[cfg["hostname"]]),
+                "network": validated_network,
+                "reservedFields": [
+                    "cloudflared.enable",
+                    "cloudflared.tunnelName",
+                    "cloudflared.tokenSecretRequest",
+                ],
+                "deployRequired": True,
+                "file": cfg["userManagedFile"],
+            })
 
         if parsed.path == "/api/config/ssh-key/add":
             if not self._require_scope("config:write:core"):
