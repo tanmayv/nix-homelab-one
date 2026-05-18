@@ -1,31 +1,24 @@
 {
   "nodes": {
-    "agentRegistry": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
+    "astronvim-template": {
+      "flake": false,
       "locked": {
-        "dir": "agent-registry",
-        "lastModified": 1779070486,
-        "narHash": "sha256-4kZzhGQbL0t1ZrDuSLX3XHSpQFXC2eaLlxkq8gwK+PI=",
-        "owner": "tanmayv",
-        "repo": "home-manager-core",
-        "rev": "0f5afa6402712d6679c35f7cac5fd6170302bc3b",
+        "lastModified": 1775146383,
+        "narHash": "sha256-zrwpZ6Ow5qL9dml5gJFmLEOlQa02qm/AdFYGlfpw8fY=",
+        "owner": "AstroNvim",
+        "repo": "template",
+        "rev": "49a7161b776f8bc6c23508819ea1ad4e7b359bee",
         "type": "github"
       },
       "original": {
-        "dir": "agent-registry",
-        "owner": "tanmayv",
-        "repo": "home-manager-core",
-        "rev": "0f5afa6402712d6679c35f7cac5fd6170302bc3b",
+        "owner": "AstroNvim",
+        "repo": "template",
         "type": "github"
       }
     },
     "flake-utils": {
       "inputs": {
-        "systems": "systems"
+        "systems": "systems_2"
       },
       "locked": {
         "lastModified": 1731533236,
@@ -38,6 +31,51 @@
       "original": {
         "owner": "numtide",
         "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "flake-utils_2": {
+      "inputs": {
+        "systems": "systems_3"
+      },
+      "locked": {
+        "lastModified": 1731533236,
+        "narHash": "sha256-l0KFg5HjrsfsO/JpG+r7fRrqm12kzFHyUHqHCVpMMbI=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "11707dc2f618dd54ca8739b309ec4fc024de578b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "gomod2nix": {
+      "inputs": {
+        "flake-utils": [
+          "home-manager-extensions",
+          "tasks-nvim",
+          "flake-utils"
+        ],
+        "nixpkgs": [
+          "home-manager-extensions",
+          "tasks-nvim",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1770585520,
+        "narHash": "sha256-yBz9Ozd5Wb56i3e3cHZ8WcbzCQ9RlVaiW18qDYA/AzA=",
+        "owner": "nix-community",
+        "repo": "gomod2nix",
+        "rev": "1201ddd1279c35497754f016ef33d5e060f3da8d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "gomod2nix",
         "type": "github"
       }
     },
@@ -58,6 +96,53 @@
       "original": {
         "owner": "nix-community",
         "repo": "home-manager",
+        "type": "github"
+      }
+    },
+    "home-manager-core": {
+      "inputs": {
+        "astronvim-template": "astronvim-template",
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1779070486,
+        "narHash": "sha256-4kZzhGQbL0t1ZrDuSLX3XHSpQFXC2eaLlxkq8gwK+PI=",
+        "owner": "tanmayv",
+        "repo": "home-manager-core",
+        "rev": "0f5afa6402712d6679c35f7cac5fd6170302bc3b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tanmayv",
+        "repo": "home-manager-core",
+        "type": "github"
+      }
+    },
+    "home-manager-extensions": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nvim-nix": "nvim-nix",
+        "pi-nix": "pi-nix",
+        "tasks-nvim": "tasks-nvim"
+      },
+      "locked": {
+        "lastModified": 1778755098,
+        "narHash": "sha256-WT4WoB07swGKkEMEsyhU7LVzU3bl3A8Ys6pzqnmQhHM=",
+        "owner": "tanmayv",
+        "repo": "home-manager-extensions",
+        "rev": "3d3e377886246bcbd5c89c8961e7ab85f4dc08e2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tanmayv",
+        "repo": "home-manager-extensions",
         "type": "github"
       }
     },
@@ -153,7 +238,7 @@
     },
     "nixPiAgent": {
       "inputs": {
-        "flake-utils": "flake-utils",
+        "flake-utils": "flake-utils_2",
         "nixpkgs": "nixpkgs"
       },
       "locked": {
@@ -218,10 +303,54 @@
         "type": "github"
       }
     },
+    "nvim-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "home-manager-extensions",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1778680433,
+        "narHash": "sha256-t+uQNzU7KxkOTx5eSI21sR/cx4egY44KSGu5H06aO1E=",
+        "owner": "tanmayv",
+        "repo": "neovim-flake",
+        "rev": "e42e67d2370aa8cff771f7af52cac3f9a0fc4e15",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tanmayv",
+        "repo": "neovim-flake",
+        "type": "github"
+      }
+    },
+    "pi-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "home-manager-extensions",
+          "nixpkgs"
+        ],
+        "systems": "systems"
+      },
+      "locked": {
+        "lastModified": 1778657337,
+        "narHash": "sha256-ZKHdD/5NH1wp/KD+2L5J8ll1CiayVDUAcf7ngrzmHtE=",
+        "owner": "lukasl-dev",
+        "repo": "pi.nix",
+        "rev": "e442aea86c9c615703a6d660c0a2ada9a831ce65",
+        "type": "github"
+      },
+      "original": {
+        "owner": "lukasl-dev",
+        "repo": "pi.nix",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
-        "agentRegistry": "agentRegistry",
         "home-manager": "home-manager",
+        "home-manager-core": "home-manager-core",
+        "home-manager-extensions": "home-manager-extensions",
         "homelab-orchestration": "homelab-orchestration",
         "homelab-services": "homelab-services",
         "niri-flake": "niri-flake",
@@ -262,6 +391,59 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "systems_2": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
+    "systems_3": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
+    "tasks-nvim": {
+      "inputs": {
+        "flake-utils": "flake-utils",
+        "gomod2nix": "gomod2nix",
+        "nixpkgs": [
+          "home-manager-extensions",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1778606325,
+        "narHash": "sha256-rodnygiZRtD8lXKXx2G9OwrPRmZHvKcPXYjmd0+tNgE=",
+        "owner": "tanmayv",
+        "repo": "tasks.nvim",
+        "rev": "c6b037a916db7868093db65ddebcb2fd8fd4d3a9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tanmayv",
+        "repo": "tasks.nvim",
         "type": "github"
       }
     },

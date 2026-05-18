@@ -12,10 +12,6 @@
       url = "path:./flakes/homelab-orchestration";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    agentRegistry = {
-      url = "github:tanmayv/home-manager-core?rev=0f5afa6402712d6679c35f7cac5fd6170302bc3b&dir=agent-registry";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -28,23 +24,38 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    home-manager-core = {
+      url = "github:tanmayv/home-manager-core";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
+    home-manager-extensions = {
+      url = "github:tanmayv/home-manager-extensions";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = {
+  outputs = inputs @ {
     self,
     nixpkgs,
     nixPiAgent,
     homelab-services,
     homelab-orchestration,
-    agentRegistry,
     sops-nix,
     niri-flake,
     home-manager,
+    home-manager-core,
+    home-manager-extensions,
     ...
   }: let
     system = "x86_64-linux";
     lib = nixpkgs.lib;
     pkgs = nixpkgs.legacyPackages.${system};
+    dawnstarHomeSpecialArgs = {
+      inherit home-manager-core home-manager-extensions;
+      inputs = inputs // home-manager-core.inputs // home-manager-extensions.inputs;
+      userSettings = import ./hosts/dawnstar/home-settings.nix;
+    };
     homelabModules = homelab-services.nixosModules;
     orchestrationModules = homelab-orchestration.nixosModules;
   in {
@@ -85,7 +96,8 @@
       specialArgs = {
         inherit niri-flake;
         inherit nixPiAgent;
-        inherit agentRegistry;
+        inherit home-manager-core home-manager-extensions;
+        inputs = dawnstarHomeSpecialArgs.inputs;
       };
       modules =
         [
@@ -127,8 +139,20 @@
         ./hosts/dawnstar/hardware-configuration.nix;
     };
 
+    homeConfigurations.dawnstar = home-manager.lib.homeManagerConfiguration {
+      inherit pkgs;
+      extraSpecialArgs = dawnstarHomeSpecialArgs;
+      modules = [
+        niri-flake.homeModules.niri
+        ./hosts/dawnstar/home.nix
+      ];
+    };
+
     nixosConfigurations.vps = lib.nixosSystem {
       inherit system;
+      specialArgs = {
+        inherit home-manager-core;
+      };
       modules =
         [
           self.nixosModules.sops

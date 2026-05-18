@@ -69,7 +69,7 @@
   # Pubkey of the VPS WireGuard hub. Single source of truth lives in dawnstar's
   # peer entry below (this picks the head peer's publicKey).
   vpsWgPublicKey = (lib.head config.homelab.wireguard.peers).publicKey;
-  configRepoPath = "/home/tanmay/nix-homelab-config";
+  configRepoPath = "/home/tanmay/nix-homelab-one";
   wgPeersFile = "${configRepoPath}/homelab/wireguard-peers.json";
   forgejoAdminBootstrap = pkgs.writeShellScript "forgejo-admin-bootstrap" ''
     set -euo pipefail
@@ -438,15 +438,6 @@ in {
           access = "lan+vpn";
           upstream = "http://127.0.0.1:8080";
           websockets = true;
-        };
-
-        "agents.mundus.in" = {
-          # Existing host-local agent-registry service used by agent-tracker
-          # cross-host discovery/delivery. Keep this on the stable service at
-          # 8097; the extension canary uses agent-registry-canary.mundus.in.
-          access = "public";
-          upstream = "http://127.0.0.1:8097";
-          websockets = false;
         };
 
         "temp.mundus.in" = {

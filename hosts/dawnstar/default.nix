@@ -8,7 +8,7 @@
 }: let
   lanIp = lib.head (lib.splitString "/" config.homelab.router.lanAddress);
   upstreamIp = lib.head (lib.splitString "/" config.homelab.router.upstreamAddress);
-  configRepoPath = "/home/tanmay/nix-homelab-config";
+  configRepoPath = "/home/tanmay/nix-homelab-one";
   hueBulb1RedScript = pkgs.writeShellScript "hue-bulb-1-red" ''
     set -euo pipefail
     ${pkgs.curl}/bin/curl -fsS --get --data-urlencode 'cmnd=ZbSend {"Device":"HueBulb1","Endpoint":11,"Send":{"Power":"ON"}}' 'http://tasmota.mundus.in/cm' >/dev/null
