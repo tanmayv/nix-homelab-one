@@ -594,6 +594,7 @@ def dashboard_html(cfg):
     </section>
     <section class=\"card\">
       <h2>Secrets</h2>
+      <p class=\"muted small\">Pending and fulfilled secret requests. Values are write-only and never shown back.</p>
       <select id=\"secret-name\"></select>
       <textarea id=\"secret-value\" rows=\"4\" placeholder=\"secret value\"></textarea>
       <button onclick=\"fulfillSecret()\">Fulfill secret</button>
@@ -633,7 +634,7 @@ def dashboard_html(cfg):
       const services = await getJson('/api/services');
       renderServices(services);
       const secrets = await getJson('/api/secrets/inventory');
-      renderSecrets(secrets.inventory || {{}});
+      renderSecrets(secrets);
     }}
     function renderKeys(ssh) {{
       const root = document.getElementById('ssh-list');
@@ -700,24 +701,56 @@ def dashboard_html(cfg):
         ${{renderGroup('Apps / custom endpoints', byKind.app || [])}}
       `;
     }}
-    function renderSecrets(inventory) {{
+    function renderSecrets(payload) {{
       const root = document.getElementById('secrets');
       const select = document.getElementById('secret-name');
-      const entries = Object.entries(inventory);
-      select.innerHTML = entries.map(([name, item]) => {{
+      const inventory = payload.inventory || {{}};
+      const items = payload.items || Object.entries(inventory).map(([name, item]) => ({{ name, ...item }}));
+      const summary = payload.summary || {{
+        total: items.length,
+        pending: items.filter(item => !item.exists).length,
+        present: items.filter(item => item.exists).length,
+      }};
+      select.innerHTML = items.map(item => {{
         const status = item.exists ? 'present' : 'pending';
-        return `<option value="${{escapeHtml(name)}}">${{escapeHtml(name)}} [${{escapeHtml(status)}}]</option>`;
+        return `<option value="${{escapeHtml(item.name)}}">${{escapeHtml(item.name)}} [${{escapeHtml(status)}}]</option>`;
       }}).join('');
-      if (!entries.length) {{
+      if (!items.length) {{
         root.innerHTML = '<p class="muted">No secret requests.</p>';
         return;
       }}
-      root.innerHTML = '<ul>' + entries.map(([name, item]) => {{
-        const status = item.exists ? 'present' : 'pending';
-        const owner = item.requestedBy ? ` <span class="muted">(${{escapeHtml(item.requestedBy)}})</span>` : '';
-        const desc = item.description ? `<div class="muted">${{escapeHtml(item.description)}}</div>` : '';
-        return `<li><strong>${{escapeHtml(name)}}</strong>${{owner}} <span class="muted">[${{escapeHtml(status)}}]</span>${{desc}}</li>`;
-      }}).join('') + '</ul>';
+
+      const chips = [
+        `Total: ${{summary.total}}`,
+        `Pending: ${{summary.pending}}`,
+        `Present: ${{summary.present}}`,
+      ].map(text => `<span class="summary-chip">${{escapeHtml(text)}}</span>`).join('');
+
+      const renderGroup = (title, entries) => {{
+        if (!entries.length) return '';
+        return `<div class="service-group"><h3>${{escapeHtml(title)}}</h3><ul class="service-list">${{entries.map(item => {{
+          const app = item.app ? `<span class="summary-chip">app: ${{escapeHtml(item.app)}}</span>` : '';
+          const owner = item.requestedBy ? `<span class="summary-chip">requestedBy: ${{escapeHtml(item.requestedBy)}}</span>` : '';
+          const desc = item.description ? `<div class="muted">${{escapeHtml(item.description)}}</div>` : '';
+          return `<li class="service-item">
+            <div><strong>${{escapeHtml(item.name)}}</strong></div>
+            ${{desc}}
+            <div class="service-meta">
+              <span class="summary-chip">status: ${{item.exists ? 'present' : 'pending'}}</span>
+              ${{app}}
+              ${{owner}}
+            </div>
+          </li>`;
+        }}).join('')}}</ul></div>`;
+      }};
+
+      const pendingItems = items.filter(item => !item.exists);
+      const presentItems = items.filter(item => item.exists);
+      root.innerHTML = `
+        <div class="summary-grid">${{chips}}</div>
+        ${{renderGroup('Pending requests', pendingItems)}}
+        ${{renderGroup('Present secrets', presentItems)}}
+      `;
     }}
     async function fulfillSecret() {{
       const payload = await postJson('/api/secrets/fulfill', {{ secretName: document.getElementById('secret-name').value, value: document.getElementById('secret-value').value }});
@@ -947,7 +980,17 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/secrets/inventory":
             if not self._require_scope("inventory:read"):
                 return
-            return self._send(200, {"ok": True, "inventory": public_secret_inventory(cfg)})
+            inventory = public_secret_inventory(cfg)
+            items = [
+                {"name": name, **item}
+                for name, item in sorted(inventory.items(), key=lambda kv: kv[0])
+            ]
+            summary = {
+                "total": len(items),
+                "pending": sum(1 for item in items if not item.get("exists")),
+                "present": sum(1 for item in items if item.get("exists")),
+            }
+            return self._send(200, {"ok": True, "inventory": inventory, "items": items, "summary": summary})
 
         if parsed.path == "/api/deployd/status":
             if not self._require_scope("deploy:read"):
