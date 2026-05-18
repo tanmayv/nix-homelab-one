@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import datetime
 import html
 import ipaddress
 import json
@@ -12,6 +13,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 SSH_KEY_RE = re.compile(r"^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/=]+(?: .*)?$")
 DOMAIN_LABEL_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
+IDENTIFIER_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+LOGICAL_SECRET_RE = re.compile(r"^[a-z0-9]+(?:[._-][a-z0-9]+)*$")
+REVISION_RE = re.compile(r"^[0-9a-f]{40}$")
 ANSI_ESCAPE_RE = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
 AUTHORIZATION_RE = re.compile(r"(?i)(authorization\s*[:=]\s*)([^\n]+)")
 BEARER_RE = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+\b")
@@ -21,6 +25,34 @@ NIX_STORE_RE = re.compile(r"/nix/store/[A-Za-z0-9]{32}-[^\s\"'`]+")
 MAX_DNS_UPSTREAM_SERVERS = 8
 MAX_SERVICE_LOG_LINES = 200
 MAX_SERVICE_LOG_BYTES = 16 * 1024
+MAX_EXTENSION_REQUEST_BYTES = 16 * 1024
+DISALLOWED_REQUEST_KEY_PARTS = (
+    "token",
+    "secret",
+    "password",
+    "apikey",
+    "accesstoken",
+    "authtoken",
+    "authorization",
+    "bearer",
+    "privatekey",
+)
+ALLOWED_EXTENSION_REQUEST_FIELDS = {
+    "apiVersion",
+    "kind",
+    "requestId",
+    "mode",
+    "enabled",
+    "targetHost",
+    "sourceId",
+    "revision",
+    "packId",
+    "instanceId",
+    "settings",
+    "logicalSecrets",
+    "publish",
+    "operatorPolicy",
+}
 
 
 def load_json(path):
@@ -521,6 +553,300 @@ def get_host_user_managed(cfg):
         host_cfg["ssh"].setdefault(user, {})
         host_cfg["ssh"][user].setdefault("authorizedKeys", [])
     return data, host_cfg
+
+
+def now_iso8601():
+    return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def read_extension_request_store(cfg):
+    path = cfg.get("extensionRequestStoreFile")
+    if not path:
+        return {"requests": {}}, None
+    if not os.path.exists(path):
+        return {"requests": {}}, None
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None, {"ok": False, "error": "extension request store unavailable", "status": 500}
+    requests = data.get("requests", {})
+    if not isinstance(requests, dict):
+        return None, {"ok": False, "error": "extension request store unavailable", "status": 500}
+    return {"requests": requests}, None
+
+
+def write_extension_request_store(cfg, store):
+    path = cfg.get("extensionRequestStoreFile")
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, mode=0o700, exist_ok=True)
+        os.chmod(parent, 0o700)
+    tmp_path = f"{path}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(store, f, indent=2, sort_keys=True)
+        f.write("\n")
+    os.chmod(tmp_path, 0o600)
+    os.replace(tmp_path, path)
+    os.chmod(path, 0o600)
+
+
+def extension_request_summary(entry):
+    request = entry.get("request", {})
+    validation = entry.get("validation", {})
+    return {
+        "requestId": request.get("requestId"),
+        "instanceId": request.get("instanceId"),
+        "targetHost": request.get("targetHost"),
+        "sourceId": request.get("sourceId"),
+        "revision": request.get("revision"),
+        "packId": request.get("packId"),
+        "mode": request.get("mode"),
+        "enabled": request.get("enabled"),
+        "state": entry.get("state"),
+        "validationOk": bool(validation.get("ok", False)),
+        "createdAt": entry.get("createdAt"),
+        "updatedAt": entry.get("updatedAt"),
+    }
+
+
+def normalize_request_key_name(name):
+    if not isinstance(name, str):
+        return ""
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+def find_disallowed_request_key(value, path=""):
+    if isinstance(value, dict):
+        for key, child in value.items():
+            child_path = f"{path}.{key}" if path else str(key)
+            normalized = normalize_request_key_name(key)
+            if any(part in normalized for part in DISALLOWED_REQUEST_KEY_PARTS):
+                return child_path
+            nested = find_disallowed_request_key(child, child_path)
+            if nested:
+                return nested
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            nested = find_disallowed_request_key(child, f"{path}[{index}]" if path else f"[{index}]")
+            if nested:
+                return nested
+    return None
+
+
+def validate_extension_request(cfg, body):
+    if not isinstance(body, dict):
+        return None, {"ok": False, "error": "request body must be an object"}
+
+    encoded_body = json.dumps(body, sort_keys=True).encode("utf-8")
+    if len(encoded_body) > MAX_EXTENSION_REQUEST_BYTES:
+        return None, {"ok": False, "error": "extension request too large"}
+
+    unknown_fields = sorted(set(body.keys()) - ALLOWED_EXTENSION_REQUEST_FIELDS)
+    if unknown_fields:
+        return None, {"ok": False, "error": f"unsupported field: {unknown_fields[0]}"}
+
+    required_fields = [
+        "apiVersion",
+        "kind",
+        "requestId",
+        "mode",
+        "enabled",
+        "targetHost",
+        "sourceId",
+        "revision",
+        "packId",
+        "settings",
+    ]
+    missing_fields = [field for field in required_fields if field not in body]
+    if missing_fields:
+        return None, {"ok": False, "error": f"missing required field: {missing_fields[0]}"}
+
+    if body.get("apiVersion") != "homelab.extensionRequest/v1alpha1":
+        return None, {"ok": False, "error": "invalid apiVersion"}
+    if body.get("kind") != "ExtensionInstanceRequest":
+        return None, {"ok": False, "error": "invalid kind"}
+
+    for field in ["requestId", "targetHost", "sourceId", "packId", "instanceId"]:
+        value = body.get(field)
+        if not isinstance(value, str) or not IDENTIFIER_RE.fullmatch(value):
+            return None, {"ok": False, "error": f"invalid {field}"}
+
+    revision = body.get("revision")
+    if not isinstance(revision, str) or not REVISION_RE.fullmatch(revision):
+        return None, {"ok": False, "error": "invalid revision"}
+
+    if not isinstance(body.get("enabled"), bool):
+        return None, {"ok": False, "error": "enabled must be a boolean"}
+
+    if body.get("mode") not in {"canary", "primary"}:
+        return None, {"ok": False, "error": "invalid mode"}
+    if body.get("mode") != "canary":
+        return None, {"ok": False, "error": "only canary mode is allowed in phase1"}
+
+    target_hosts = cfg.get("extensionRequestTargetHosts", [cfg.get("hostname")])
+    if body.get("targetHost") not in target_hosts:
+        return None, {"ok": False, "error": "target host not allowed"}
+
+    if not isinstance(body.get("settings"), dict):
+        return None, {"ok": False, "error": "settings must be an object"}
+    disallowed_settings_key = find_disallowed_request_key(body.get("settings"), "settings")
+    if disallowed_settings_key:
+        return None, {"ok": False, "error": f"secret-like field is not allowed in settings: {disallowed_settings_key}"}
+
+    logical_secrets = body.get("logicalSecrets", {})
+    if logical_secrets is None:
+        logical_secrets = {}
+    if not isinstance(logical_secrets, dict):
+        return None, {"ok": False, "error": "logicalSecrets must be an object"}
+    for key, value in logical_secrets.items():
+        if not isinstance(key, str) or not LOGICAL_SECRET_RE.fullmatch(key):
+            return None, {"ok": False, "error": f"invalid logical secret name: {key}"}
+        if not isinstance(value, str) or not LOGICAL_SECRET_RE.fullmatch(value):
+            return None, {"ok": False, "error": f"invalid logical secret binding: {key}"}
+
+    publish = body.get("publish")
+    if publish is not None:
+        if not isinstance(publish, dict):
+            return None, {"ok": False, "error": "publish must be an object"}
+        unknown_publish = sorted(set(publish.keys()) - {"host", "access"})
+        if unknown_publish:
+            return None, {"ok": False, "error": f"unsupported publish field: {unknown_publish[0]}"}
+        host = publish.get("host")
+        access = publish.get("access")
+        if not isinstance(host, str) or not is_valid_domain(host.strip()):
+            return None, {"ok": False, "error": "invalid publish host"}
+        if access not in {"lan", "lan+vpn", "public"}:
+            return None, {"ok": False, "error": "invalid publish access"}
+        if access == "public":
+            return None, {"ok": False, "error": "public access is not allowed in phase1"}
+
+    operator_policy = body.get("operatorPolicy")
+    if operator_policy is not None:
+        if not isinstance(operator_policy, dict):
+            return None, {"ok": False, "error": "operatorPolicy must be an object"}
+        unknown_policy = sorted(set(operator_policy.keys()) - {"allowPublicExposure", "backupProfile"})
+        if unknown_policy:
+            return None, {"ok": False, "error": f"unsupported operatorPolicy field: {unknown_policy[0]}"}
+        if "allowPublicExposure" in operator_policy and not isinstance(operator_policy.get("allowPublicExposure"), bool):
+            return None, {"ok": False, "error": "allowPublicExposure must be a boolean"}
+        if "backupProfile" in operator_policy and (not isinstance(operator_policy.get("backupProfile"), str) or not operator_policy.get("backupProfile").strip()):
+            return None, {"ok": False, "error": "backupProfile must be a non-empty string"}
+        disallowed_policy_key = find_disallowed_request_key(operator_policy, "operatorPolicy")
+        if disallowed_policy_key:
+            return None, {"ok": False, "error": f"secret-like field is not allowed in operatorPolicy: {disallowed_policy_key}"}
+
+    source = (cfg.get("approvedExtensionSources") or {}).get(body.get("sourceId"))
+    if not isinstance(source, dict):
+        return None, {"ok": False, "error": "sourceId is not approved"}
+    if revision not in source.get("approvedRevisions", []):
+        return None, {"ok": False, "error": "revision is not approved for sourceId"}
+
+    pack = (cfg.get("approvedExtensionPacks") or {}).get(body.get("packId"))
+    if not isinstance(pack, dict):
+        return None, {"ok": False, "error": "packId is not approved"}
+    if body.get("sourceId") not in pack.get("approvedSourceIds", []):
+        return None, {"ok": False, "error": "sourceId is not approved for packId"}
+
+    required_logical_secrets = [
+        item.get("name")
+        for item in pack.get("logicalSecrets", [])
+        if isinstance(item, dict) and item.get("required") is True and isinstance(item.get("name"), str)
+    ]
+    missing_logical_secrets = [name for name in required_logical_secrets if name not in logical_secrets]
+    if missing_logical_secrets:
+        return None, {"ok": False, "error": "missing required logical secrets", "missingLogicalSecrets": missing_logical_secrets}
+
+    normalized = {
+        "apiVersion": "homelab.extensionRequest/v1alpha1",
+        "kind": "ExtensionInstanceRequest",
+        "requestId": body["requestId"],
+        "mode": body["mode"],
+        "enabled": body["enabled"],
+        "targetHost": body["targetHost"],
+        "sourceId": body["sourceId"],
+        "revision": revision,
+        "packId": body["packId"],
+        "instanceId": body["instanceId"],
+        "settings": body["settings"],
+    }
+    if logical_secrets:
+        normalized["logicalSecrets"] = logical_secrets
+    if publish is not None:
+        normalized["publish"] = {"host": publish["host"].strip(), "access": publish["access"]}
+    if operator_policy is not None:
+        normalized["operatorPolicy"] = operator_policy
+
+    validation = {
+        "ok": True,
+        "targetHostAllowed": True,
+        "sourceApproved": True,
+        "revisionApproved": True,
+        "packApproved": True,
+        "sourcePackLinked": True,
+        "requiredLogicalSecrets": required_logical_secrets,
+        "missingLogicalSecrets": [],
+        "publicAccessAllowed": False,
+    }
+    return normalized, validation
+
+
+def upsert_extension_request(cfg, body, actor):
+    store, error = read_extension_request_store(cfg)
+    if error:
+        return None, error
+    normalized, validation = validate_extension_request(cfg, body)
+    if validation.get("ok") is not True:
+        return None, {**validation, "status": 400}
+    request_id = normalized["requestId"]
+    now = now_iso8601()
+    existing = store["requests"].get(request_id, {})
+    created_at = existing.get("createdAt", now)
+    audit = list(existing.get("audit", []))
+    audit.append({"at": now, "action": "updated" if existing else "created", "actor": actor})
+    entry = {
+        "request": normalized,
+        "validation": validation,
+        "state": "validated",
+        "createdAt": created_at,
+        "updatedAt": now,
+        "audit": audit,
+    }
+    store["requests"][request_id] = entry
+    try:
+        write_extension_request_store(cfg, store)
+    except OSError:
+        return None, {"ok": False, "error": "failed to persist extension request", "status": 500}
+    return entry, None
+
+
+def revalidate_extension_request(cfg, request_id, actor):
+    store, error = read_extension_request_store(cfg)
+    if error:
+        return None, error
+    entry = store["requests"].get(request_id)
+    if not isinstance(entry, dict):
+        return None, {"ok": False, "error": "extension request not found", "status": 404}
+    normalized, validation = validate_extension_request(cfg, entry.get("request", {}))
+    if validation.get("ok") is not True:
+        return None, {**validation, "status": 400}
+    now = now_iso8601()
+    audit = list(entry.get("audit", []))
+    audit.append({"at": now, "action": "validated", "actor": actor})
+    updated = {
+        "request": normalized,
+        "validation": validation,
+        "state": "validated",
+        "createdAt": entry.get("createdAt", now),
+        "updatedAt": now,
+        "audit": audit,
+    }
+    store["requests"][request_id] = updated
+    try:
+        write_extension_request_store(cfg, store)
+    except OSError:
+        return None, {"ok": False, "error": "failed to persist extension request", "status": 500}
+    return updated, None
 
 
 def dashboard_html(cfg):
@@ -1374,10 +1700,14 @@ class Handler(BaseHTTPRequestHandler):
     def _config(self):
         return self.server.runtime_config
 
+    def _actor_label(self):
+        return getattr(self, "_auth_actor", "anonymous")
+
     def _require_scope(self, scope):
         cfg = self._config()
         tokens = cfg.get("authTokens", {})
         if not tokens:
+            self._auth_actor = "anonymous"
             return True
 
         auth_header = self.headers.get("Authorization", "")
@@ -1392,6 +1722,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(401, {"ok": False, "error": "invalid token"})
             return False
 
+        self._auth_actor = token_cfg.get("label", "api-token")
         scopes = set(token_cfg.get("scopes", []))
         if scope not in scopes and "*" not in scopes:
             self._send(403, {"ok": False, "error": "missing required scope", "requiredScope": scope})
@@ -1504,6 +1835,32 @@ class Handler(BaseHTTPRequestHandler):
                 "present": sum(1 for item in items if item.get("exists")),
             }
             return self._send(200, {"ok": True, "inventory": inventory, "items": items, "summary": summary})
+
+        if parsed.path == "/api/extensions/requests":
+            if not self._require_scope("extensions:read"):
+                return
+            store, error = read_extension_request_store(cfg)
+            if error:
+                return self._send(error.pop("status", 500), error)
+            items = [
+                extension_request_summary(entry)
+                for _, entry in sorted(store.get("requests", {}).items(), key=lambda item: item[0])
+            ]
+            return self._send(200, {"ok": True, "items": items, "summary": {"total": len(items), "validated": sum(1 for item in items if item.get("validationOk")), "invalid": sum(1 for item in items if not item.get("validationOk"))}})
+
+        if parsed.path.startswith("/api/extensions/requests/"):
+            if not self._require_scope("extensions:read"):
+                return
+            request_id = parsed.path.removeprefix("/api/extensions/requests/")
+            if not isinstance(request_id, str) or not IDENTIFIER_RE.fullmatch(request_id):
+                return self._send(404, {"ok": False, "error": "not found"})
+            store, error = read_extension_request_store(cfg)
+            if error:
+                return self._send(error.pop("status", 500), error)
+            entry = store.get("requests", {}).get(request_id)
+            if not isinstance(entry, dict):
+                return self._send(404, {"ok": False, "error": "extension request not found"})
+            return self._send(200, {"ok": True, **entry})
 
         if parsed.path == "/api/deployd/status":
             if not self._require_scope("deploy:read"):
@@ -1635,6 +1992,26 @@ class Handler(BaseHTTPRequestHandler):
                 return
             result = fulfill_secret(cfg, body.get("secretName"), body.get("value"))
             return self._send(result.pop("status", 200), result)
+
+        if parsed.path == "/api/extensions/requests":
+            if not self._require_scope("extensions:write"):
+                return
+            entry, error = upsert_extension_request(cfg, body, self._actor_label())
+            if error:
+                return self._send(error.pop("status", 400), error)
+            return self._send(200, {"ok": True, **entry})
+
+        if parsed.path.startswith("/api/extensions/requests/") and parsed.path.endswith("/validate"):
+            if not self._require_scope("extensions:write"):
+                return
+            request_id = parsed.path.removeprefix("/api/extensions/requests/").removesuffix("/validate")
+            request_id = request_id.rstrip("/")
+            if not isinstance(request_id, str) or not IDENTIFIER_RE.fullmatch(request_id):
+                return self._send(404, {"ok": False, "error": "not found"})
+            entry, error = revalidate_extension_request(cfg, request_id, self._actor_label())
+            if error:
+                return self._send(error.pop("status", 400), error)
+            return self._send(200, {"ok": True, **entry})
 
         if parsed.path == "/api/deployd/deploy":
             if not self._require_scope("deploy:request"):

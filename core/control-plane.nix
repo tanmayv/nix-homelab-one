@@ -5,6 +5,36 @@
   ...
 }: let
   cfg = config.homelab.core.controlPlane;
+  extensionSourcesRegistry = builtins.fromJSON (builtins.readFile ../extensions/sources.json);
+  approvedExtensionSources = lib.listToAttrs (map (source: {
+      name = source.id;
+      value = {
+        url = source.url;
+        metadataPath = source.metadataPath;
+        approvedRevisions = map (entry: entry.rev) (source.approvedRevisions or []);
+      };
+    }) (extensionSourcesRegistry.sources or []));
+  packDir = ../extensions/packs;
+  packNames = builtins.attrNames (builtins.readDir packDir);
+  packMetadataList = lib.filter (item: item != null) (map (name: let
+      metadataFile = packDir + "/${name}/metadata.json";
+    in
+      if builtins.pathExists metadataFile
+      then builtins.fromJSON (builtins.readFile metadataFile)
+      else null)
+    packNames);
+  approvedExtensionPacks = lib.listToAttrs (map (meta: {
+      name = meta.packId;
+      value = {
+        packVersion = meta.packVersion or null;
+        lane = meta.lane or null;
+        logicalSecrets = meta.logicalSecrets or [];
+        publicationDefaults = meta.publicationDefaults or {};
+        approvedSourceIds = map (source: source.id) (lib.filter (source:
+          source.id == "${meta.packId}-pack" || source.metadataPath == "extensions/packs/${meta.packId}/metadata.json"
+        ) (extensionSourcesRegistry.sources or []));
+      };
+    }) packMetadataList);
 
   servicesPayload = let
     svcEntries = lib.attrValues (config.homelab.core.publish.services or {});
@@ -48,6 +78,10 @@
     secretInventory = config.homelab.core.secrets.inventory or {};
     allowedLogUnits = cfg.allowedLogUnits;
     serviceLogs = cfg.serviceLogs;
+    extensionRequestStoreFile = cfg.extensionRequestStoreFile;
+    extensionRequestTargetHosts = cfg.extensionRequestTargetHosts;
+    approvedExtensionSources = approvedExtensionSources;
+    approvedExtensionPacks = approvedExtensionPacks;
   };
 
   controlPlaneBin = pkgs.writeShellScriptBin "homelab-control-plane" ''
@@ -151,6 +185,18 @@ in {
       }));
       default = {};
       description = "Allowlisted published hosts that may expose logs through the service-scoped control-plane logs API.";
+    };
+
+    extensionRequestStoreFile = lib.mkOption {
+      type = lib.types.str;
+      default = "/var/lib/homelab-control-plane/extension-requests.json";
+      description = "Persistent JSON store for typed extension provisioning requests handled by the control plane.";
+    };
+
+    extensionRequestTargetHosts = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [config.networking.hostName];
+      description = "Allowlisted target hosts accepted by the control-plane extension request APIs.";
     };
   };
 
