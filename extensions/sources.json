@@ -1,5 +1,21 @@
 {
   "apiVersion": "homelab.extensions.sources/v1alpha1",
   "kind": "SourceRegistry",
-  "sources": []
+  "sources": [
+    {
+      "id": "nfc-music-proxy-pack",
+      "type": "git",
+      "url": "https://git.mundus.in/tanmay/nix-homelab-one.git",
+      "defaultBranch": "master",
+      "metadataPath": "extensions/packs/nfc-music-proxy/metadata.json",
+      "approvedRevisions": [
+        {
+          "rev": "0487047a7ad83dc751d53f45e4e4d5698e83d26a",
+          "approvedAt": "2026-05-18T02:30:08Z",
+          "approvedBy": "tanmay",
+          "note": "initial nfc-music-proxy canary metadata skeleton"
+        }
+      ]
+    }
+  ]
 }

@@ -1,0 +1,37 @@
+{
+  "apiVersion": "homelab.pack/v1alpha1",
+  "kind": "PackMetadata",
+  "packId": "nfc-music-proxy",
+  "packVersion": "0.1.0",
+  "lane": "generic-app",
+  "renderApiVersion": "extension-ir/v1alpha1",
+  "settingsSchemaPath": "schemas/settings.schema.json",
+  "renderer": {
+    "type": "executable",
+    "entry": "bin/render"
+  },
+  "logicalSecrets": [
+    {
+      "name": "proxy-token",
+      "required": true,
+      "description": "token for authenticated proxy API calls"
+    }
+  ],
+  "publicationDefaults": {
+    "requiresExplicitPublicApproval": true,
+    "suggestedAccess": "lan"
+  },
+  "healthDefaults": [
+    {
+      "type": "http",
+      "path": "/health",
+      "expect": 200
+    }
+  ],
+  "backupDefaults": [
+    {
+      "logicalName": "data",
+      "recoveryNote": "restore tags.json before starting the service so tag-to-media bindings persist"
+    }
+  ]
+}

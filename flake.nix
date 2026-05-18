@@ -223,6 +223,23 @@
             ${./schemas/actions/service-action-registry-v1alpha1.schema.json} ${./actions/registry.json}
           touch $out
         '';
+      extension-authoritative-nfc-music-proxy-canary = let
+        python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
+      in
+        pkgs.runCommand "extension-authoritative-nfc-music-proxy-canary" {} ''
+          ${python}/bin/python ${./scripts/validate-extension-schemas.py} \
+            ${./schemas/extensions/source-registry-v1alpha1.schema.json} ${./extensions/sources.json} \
+            ${./schemas/extensions/instance-v1alpha1.schema.json} ${./extensions/instances/nfc-music-proxy-canary.json} \
+            ${./schemas/extensions/pack-metadata-v1alpha1.schema.json} ${./extensions/packs/nfc-music-proxy/metadata.json} \
+            ${./schemas/extensions/extension-ir-v1alpha1.schema.json} ${./extensions/ir/nfc-music-proxy-canary.json} \
+            --dir-schema ${./schemas/extensions/instance-v1alpha1.schema.json} ${./extensions/instances} \
+            --cross-check \
+            ${./extensions/sources.json} \
+            ${./extensions/instances/nfc-music-proxy-canary.json} \
+            ${./extensions/packs/nfc-music-proxy/metadata.json} \
+            ${./extensions/ir/nfc-music-proxy-canary.json}
+          touch $out
+        '';
       trusted-service-action-schema-conditions = import ./tests/trusted-service-action-schema-conditions.nix {inherit pkgs;};
       trusted-service-action-runner-guardrails = import ./tests/trusted-service-action-runner-guardrails.nix {inherit pkgs;};
       extensions-prototype-wellness = import ./tests/extensions-prototype-wellness.nix {

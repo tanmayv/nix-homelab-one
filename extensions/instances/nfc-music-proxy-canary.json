@@ -1,0 +1,28 @@
+{
+  "apiVersion": "homelab.instance/v1alpha1",
+  "kind": "ExtensionInstance",
+  "instanceId": "nfc-music-proxy-canary",
+  "enabled": false,
+  "targetHost": "dawnstar",
+  "sourceId": "nfc-music-proxy-pack",
+  "revision": "0487047a7ad83dc751d53f45e4e4d5698e83d26a",
+  "packId": "nfc-music-proxy",
+  "settings": {
+    "listenHost": "127.0.0.1",
+    "listenPort": 18090,
+    "maBaseUrl": "http://10.27.0.2:8095",
+    "heosHost": "192.168.0.53",
+    "heosPort": 1255
+  },
+  "logicalSecrets": {
+    "proxy-token": "nfc-music-proxy-canary-token"
+  },
+  "publish": {
+    "host": "nfc-player-canary.mundus.in",
+    "access": "lan"
+  },
+  "operatorPolicy": {
+    "allowPublicExposure": false,
+    "backupProfile": "default"
+  }
+}

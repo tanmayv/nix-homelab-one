@@ -4,10 +4,11 @@
   options,
   ...
 }: let
-  # Experimental/test-only prototype lowerer. Do not import into production host configs
+  # Experimental/test-only prototype lowerer. It is safe to import into production
+  # host configs while disabled, but runtime enablement should remain canary-only
   # until authoritative registry/instance/pack validation and runtime hardening are wired.
   cfg = config.homelab.extensionsPrototype;
-  ir = if cfg.enable then builtins.fromJSON (builtins.readFile cfg.irFile) else null;
+  ir = if cfg.enable && cfg.irFile != null then builtins.fromJSON (builtins.readFile cfg.irFile) else null;
   hasBackupsOption = lib.hasAttrByPath ["homelab" "backups" "items"] options;
   authoritativeMode = cfg.enable && cfg.instanceId != null;
   instanceFile =
