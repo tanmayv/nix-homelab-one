@@ -1,6 +1,6 @@
 # Core services refactor plan
 
-Status: mapping proposal for the next protected-core namespace slice.
+Status: mapping approved, alias compatibility implemented, and bulk read-side rewrite implemented.
 
 ## Goal
 
@@ -141,9 +141,43 @@ Extensions may later request capabilities that depend on them, for example:
 
 But those requests should be expressed through `homelab.extension.*` request surfaces and lowered by core policy. Extensions should not directly configure these core modules.
 
-## Recommended next code slice
+## Remaining intentional legacy paths
 
-1. Add a small compatibility module for the mappings above.
-2. Add a focused eval check for core-service alias read/write equivalence.
-3. Build Dawnstar/VPS as needed.
-4. After review, do a separate bulk internal rewrite for these modules.
+These are the main paths intentionally left legacy after the compatibility + read-side rewrite slices.
+
+### Legacy option owners still in place
+
+| File | Legacy owner path(s) kept for now | Why still legacy |
+| --- | --- | --- |
+| `flakes/homelab-services/modules/homelab/home-assistant/default.nix` | `options.homelab.home-assistant` | Canonical path is provided by alias; moving declarations is a separate higher-risk slice. |
+| `flakes/homelab-services/modules/homelab/mqtt/default.nix` | `options.homelab.mqtt` | Same: compatibility is proven, but owner move is not needed yet. |
+| `flakes/homelab-services/modules/homelab/lan-dashboard/default.nix` | `options.homelab.lan-dashboard` | Same; keep owner stable while publish/router interactions still lower to legacy owners. |
+| `flakes/homelab-services/modules/homelab/databases/default.nix` | `options.homelab.databases.postgresql` | Whole subtree is canonically `homelab.core.data.databases`, but legacy owner remains for compatibility. |
+| `flakes/homelab-services/modules/homelab/nas/default.nix` | `options.homelab.nas` | Host-local storage module; owner move is not needed for current migration work. |
+| `flakes/homelab-services/modules/homelab/gpg-agent/default.nix` | `options.homelab.gpgAgent` | Operator/security tool; safe to leave as legacy owner during transition. |
+| `flakes/homelab-services/modules/homelab/neovim/default.nix` | `options.homelab.neovim` | Operator tool; low value in moving declarations immediately. |
+| `flakes/homelab-services/modules/homelab/hello-world/default.nix` | `options.homelab.helloWorld` | Fixture module; alias is enough for now. |
+
+### Legacy set-side assignments intentionally retained
+
+| File | Legacy set-side path(s) kept for now | Why still legacy |
+| --- | --- | --- |
+| `homelab/ai-managed-module.nix` | `homelab.home-assistant.*`, `homelab.mqtt.*`, `homelab.lan-dashboard.*`, `homelab.helloWorld.*` | Existing host-facing service enable/publish assignments are clearer and lower risk left as legacy during alias compatibility. |
+| `hosts/dawnstar/default.nix` | `homelab.gpgAgent.*`, `homelab.neovim.*`, `homelab.nas.*`, `homelab.databases.postgresql.*` | Host-local enablement/config assignments stay legacy to avoid unnecessary churn and alias-recursion risk. |
+| service modules themselves | writes to `homelab.services`, `homelab.backups`, `homelab.router.dns`, `homelab.firewall` | These are existing legacy owners/lowerers; changing write-side ownership is a different refactor than read-side canonicalization. |
+
+## Criteria for any future declaration move
+
+Only move legacy option owners to canonical `homelab.core.*` declarations when all of the following are true:
+- the alias compatibility layer has been proven in builds/tests already
+- the declaration move can be done without recursive alias/self-reference traps
+- affected host configs can either stay readable or be migrated in a dedicated follow-up slice
+- Dawnstar/VPS builds and relevant publish/secrets/firewall checks still pass
+- there is clear product value beyond cosmetic namespace cleanup
+
+Until then, canonical read-side references plus compatibility aliases are sufficient.
+
+## Recommended next step
+
+This inventory is enough to unblock returning to service migration planning when desired.
+If another namespace slice is needed later, prefer a small owner-move proposal per module family instead of a broad sweep.

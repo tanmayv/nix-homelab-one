@@ -259,8 +259,17 @@ During the namespace refactor, prefer these targets for new work and internal re
 - `homelab.backups` -> `homelab.core.backups`
 - `homelab.aiFirewall` -> `homelab.extension.firewallRequests`
 - `homelab.extensionsPrototype` -> `homelab.extension.prototype`
+- `homelab.home-assistant` -> `homelab.core.services.homeAssistant`
+- `homelab.mqtt` -> `homelab.core.services.mqtt`
+- `homelab.lan-dashboard` -> `homelab.core.services.lanDashboard`
+- `homelab.databases` -> `homelab.core.data.databases`
+- `homelab.nas` -> `homelab.core.storage.nas`
+- `homelab.gpgAgent` -> `homelab.core.security.gpgAgent`
+- `homelab.neovim` -> `homelab.core.operatorTools.neovim`
+- `homelab.helloWorld` -> `homelab.core.fixtures.helloWorld`
 
 Keep compatibility aliases while migrating; do not remove legacy paths in the same slice that introduces the new ones unless explicitly approved.
+For the current core-services transition, canonical read-side references are preferred, but legacy option owners and some legacy host set-side assignments intentionally remain in place until a dedicated owner-move slice is approved.
 
 ## Core/protected changes
 
