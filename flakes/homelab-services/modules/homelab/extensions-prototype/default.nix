@@ -247,6 +247,10 @@ in {
           message = "homelab.extensionsPrototype authoritative mode requires registry approval, matching pack metadata, and matching instance/IR identity.";
         }
         {
+          assertion = (!authoritativeMode) || instance.enabled;
+          message = "homelab.extensionsPrototype authoritative mode requires the selected instance to have enabled = true.";
+        }
+        {
           assertion = (!authoritativeMode) || builtins.all (binding: builtins.hasAttr binding.ref.logicalName (instance.logicalSecrets or {})) secretRefBindings;
           message = "homelab.extensionsPrototype secretRefs must map to instance.logicalSecrets in authoritative mode.";
         }

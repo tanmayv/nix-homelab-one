@@ -10,7 +10,7 @@
         "command": [
           "/run/current-system/sw/bin/sh",
           "-c",
-          "set -e; export LISTEN_HOST=127.0.0.1 LISTEN_PORT=18090 MA_BASE_URL=http://10.27.0.2:8095 HEOS_HOST=192.168.0.53 HEOS_PORT=1255 LOG_LEVEL=INFO TAGS_FILE=\"$STATE_DIRECTORY/tags.json\" PROXY_TOKEN_FILE=\"$CREDENTIALS_DIRECTORY/proxy-token\"; exec /run/current-system/sw/bin/python3 /home/tanmay/nix-homelab-config/source-code/nfc-music-proxy/proxy.py"
+          "set -e; export LISTEN_HOST=127.0.0.1 LISTEN_PORT=18090 MA_BASE_URL=http://10.27.0.2:8095 HEOS_HOST=192.168.0.53 HEOS_PORT=1255 LOG_LEVEL=INFO TAGS_FILE=\"$STATE_DIRECTORY/tags.json\" PROXY_TOKEN_FILE=\"$CREDENTIALS_DIRECTORY/proxy-token\" MA_TOKEN_FILE=\"$CREDENTIALS_DIRECTORY/music-assistant-token\"; exec /run/current-system/sw/bin/run-nfc-music-proxy-real-canary"
         ]
       },
       "ports": [
@@ -30,6 +30,10 @@
         {
           "logicalName": "proxy-token",
           "secretId": "nfc-music-proxy-canary-token"
+        },
+        {
+          "logicalName": "music-assistant-token",
+          "secretId": "music-assistant-token"
         }
       ]
     }

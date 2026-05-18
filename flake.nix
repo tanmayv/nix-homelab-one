@@ -250,6 +250,10 @@
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
       };
+      extensions-prototype-authoritative-nfc-music-proxy-canary = import ./tests/extensions-prototype-authoritative-nfc-music-proxy-canary.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+      };
       extensions-prototype-state-dirs = import ./tests/extensions-prototype-state-dirs.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;

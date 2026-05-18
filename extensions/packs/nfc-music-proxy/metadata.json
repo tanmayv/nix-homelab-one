@@ -15,6 +15,11 @@
       "name": "proxy-token",
       "required": true,
       "description": "token for authenticated proxy API calls"
+    },
+    {
+      "name": "music-assistant-token",
+      "required": true,
+      "description": "Music Assistant API token for scan/playback operations"
     }
   ],
   "publicationDefaults": {
