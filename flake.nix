@@ -222,6 +222,7 @@
             ${./schemas/actions/service-action-registry-v1alpha1.schema.json} ${./actions/registry.json}
           touch $out
         '';
+      trusted-service-action-schema-conditions = import ./tests/trusted-service-action-schema-conditions.nix {inherit pkgs;};
       extensions-prototype-wellness = import ./tests/extensions-prototype-wellness.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
@@ -277,6 +278,10 @@
         firewallModule = homelabModules.firewall;
         netnsModule = homelabModules.netns;
         backupsModule = homelabModules.backups;
+      };
+      trusted-service-action-nfc-music-proxy = import ./tests/trusted-service-action-nfc-music-proxy.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
       };
     };
 

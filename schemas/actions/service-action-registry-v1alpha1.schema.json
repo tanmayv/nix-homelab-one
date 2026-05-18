@@ -93,7 +93,7 @@
                 },
                 "path": {
                   "type": "string",
-                  "pattern": "^/.*"
+                  "pattern": "^/[A-Za-z0-9._{}:-]+(?:/[A-Za-z0-9._{}:-]+)*$"
                 }
               }
             }
@@ -118,7 +118,84 @@
           "outputSchema": {
             "type": "object"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "runner": {
+                  "properties": {
+                    "type": {
+                      "const": "service-http"
+                    }
+                  },
+                  "required": ["type"]
+                }
+              }
+            },
+            "then": {
+              "required": ["allowedUpstreamRequests"],
+              "properties": {
+                "runner": {
+                  "allOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "required": ["serviceName", "portName"]
+                        },
+                        {
+                          "required": ["handler"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "runner": {
+                  "properties": {
+                    "type": {
+                      "const": "control-plane-handler"
+                    }
+                  },
+                  "required": ["type"]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "runner": {
+                  "required": ["handler"]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "runner": {
+                  "properties": {
+                    "type": {
+                      "const": "cli"
+                    }
+                  },
+                  "required": ["type"]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "runner": {
+                  "required": ["command"]
+                }
+              }
+            }
+          }
+        ]
       }
     }
   }

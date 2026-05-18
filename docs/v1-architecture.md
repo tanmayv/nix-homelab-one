@@ -618,6 +618,9 @@ The AI never gets the Radarr API key. The trusted action runner reads it from a 
 
 This model lets the current helpful dawnstar agent behavior continue, but through typed tools rather than broad secret access. Existing direct secret-readable workflows should be migrated into trusted actions before removing direct agent secret access.
 
+See also:
+- [Service migration plan](./service-migration-plan.md) for the ordered migration backlog, sample Extension IRs, and per-service trusted action tool contracts.
+
 ---
 
 ## MCP v1 capability set
@@ -920,6 +923,7 @@ Implementation tracking snapshot:
 - [ ] authoritative repo data validation for registry, instances, packs, and IR
 - [ ] exact inventory and deployment JSON contracts
 - [x] trusted service action registry/schema for per-service tools that can use secrets internally without exposing them to AI
+- [x] trusted `nfc-music-proxy` action runner/registry-consumer prototype in a VM
 - [ ] MCP tool schemas and auth scopes
 - [x] concrete repo paths for instance config and approved source registry
 - [x] minimal generic-app lowerer prototype behind a VM test
@@ -944,7 +948,7 @@ Likely next implementation/design tasks:
 - validate authoritative repo data files against the registry, instance, pack metadata, and Extension IR contracts
 - start converging prototype health metadata with deployd healthcheck inputs
 - define exact inventory and deployment JSON contracts
-- prototype a trusted service action runner/registry consumer for services such as Radarr or `nfc-music-proxy`
+- prototype a fake-Radarr trusted action runner to prove the media-automation model
 - define MCP tool schemas and auth scopes
 - decide concrete repo paths for instance config and approved source registry
 - decide whether `pi remote web UI` is extension-candidate or management-critical

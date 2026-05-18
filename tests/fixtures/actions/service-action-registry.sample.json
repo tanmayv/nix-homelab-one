@@ -3,12 +3,13 @@
   "kind": "ServiceActionRegistry",
   "actions": [
     {
-      "id": "nfc-music-proxy.list_tags",
+      "id": "media.nfc-music-proxy.list_tags",
       "service": "nfc-music-proxy",
       "instanceId": "nfc-music-proxy-main",
       "description": "List configured NFC tag bindings via the local proxy API.",
       "runner": {
-        "type": "service-http",
+        "type": "control-plane-handler",
+        "handler": "nfc-music-proxy",
         "serviceName": "app",
         "portName": "http"
       },
@@ -35,12 +36,13 @@
       }
     },
     {
-      "id": "nfc-music-proxy.bind_tag",
+      "id": "media.nfc-music-proxy.bind_tag",
       "service": "nfc-music-proxy",
       "instanceId": "nfc-music-proxy-main",
       "description": "Bind an NFC tag to a media URI using the local proxy API.",
       "runner": {
-        "type": "service-http",
+        "type": "control-plane-handler",
+        "handler": "nfc-music-proxy",
         "serviceName": "app",
         "portName": "http"
       },
@@ -57,7 +59,7 @@
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["tagId", "uri"],
+        "required": ["tagId", "type"],
         "properties": {
           "tagId": {
             "type": "string",
@@ -76,13 +78,24 @@
           "type": {
             "enum": ["artist", "album", "playlist", "track"]
           }
-        }
+        },
+        "anyOf": [
+          {
+            "required": ["uri"]
+          },
+          {
+            "required": ["name"]
+          }
+        ]
       },
       "outputSchema": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["tagId", "status"],
+        "required": ["ok", "tagId", "status"],
         "properties": {
+          "ok": {
+            "type": "boolean"
+          },
           "tagId": {
             "type": "string"
           },
