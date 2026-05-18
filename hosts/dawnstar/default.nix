@@ -378,6 +378,7 @@ in {
   imports = [
     ./users.nix
     ./home-manager.nix
+    ./agent-registry.nix
     ./migrations/extensions-canary.nix
   ];
 
