@@ -1,191 +1,396 @@
-# Repository Guidelines
+# AGENTS.md — nix-homelab-one
 
-## Purpose
-This repo is a Nix flake for configuring the N150 machine (host output: `dawnstar`) as a homelab server/router. Prefer small, composable NixOS modules over monolithic `configuration.nix` files.
+Guidance for AI/coding agents working on the `nix-homelab-one` repository.
 
-## Project Structure
-- `flake.nix`: root appliance flake; wires hosts to library flakes.
-- `hosts/`: per-machine entrypoints (e.g. `hosts/dawnstar/`, `hosts/vps/`, `hosts/deployd-vm/`).
-- `homelab/ai-managed-module.nix`: AI-managed services/packages/service-catalog module shared by `dawnstar` and `vps` where appropriate.
-- `homelab/ai-secrets.nix`: AI-managed secret metadata requests (no secret values).
-- `core/interface.nix`: guardrail module for deployd protection and AI-exposed firewall inputs.
-- `core/secrets-interface.nix`: maps AI secret requests to root-managed SOPS secrets.
-- `flakes/homelab-services/`: reusable routing/service NixOS modules.
-- `flakes/homelab-orchestration/`: deployd, healthcheck, rollback-helper, and orchestration modules.
-- `scripts/`: small local helpers (e.g. `scripts/print-nics.sh`, `scripts/run-deployd-vm.sh`).
-- `docs/`: architecture and deployd design/testing docs.
-- `docs/hardening-todo.md`: remaining tasks to enforce AI/core write boundaries, secret custody, and CI validation.
-- `docs/byo-agent-workflow.md`: remote bring-your-own-agent workflow for editing, validating, deploying, and observing without running AI on `dawnstar`.
-- `docs/mcp-capability-design.md`: proposed MCP capability split for remote workspace editing and deploy/status/log access.
+## Repository purpose
 
-## Architecture
-- `dawnstar` is the homelab/router node. It runs LAN DNS (`dnsmasq`), reverse proxying, and most private services.
-- `vps` is the public edge. It terminates public IP ownership, restricts 80/443 to Cloudflare IPs, and forwards 80/443 over WireGuard to `dawnstar`.
-- WireGuard is hub-and-spoke:
-  - `vps` = server `10.80.0.1/24`
-  - `dawnstar` = peer `10.80.0.2/32`
-  - roaming clients = other peers in `10.80.0.0/24`
-- Public DNS is managed on `vps` via native `services.cloudflare-ddns`, derived from shared service metadata.
-- LAN DNS is served on `dawnstar` via `homelab.router.dns` and generated from shared service metadata.
-- TLS terminates on `dawnstar`; `vps` just TCP-forwards 80/443 to `dawnstar` over WireGuard.
+This repo is the declarative source for the homelab platform:
 
-## Build, Test, and Development Commands
-- `nix flake check`: evaluate flake outputs and run any configured checks.
-- `nixos-rebuild test --flake .#dawnstar`: build + boot into the new config (no persistent switch).
-- `nix fmt`: format Nix files (flake formatter is `alejandra`).
-- `./scripts/run-deployd-vm.sh`: build and boot the disposable deployd VM test target.
-- `homelab-deployd request --action status`: inspect deployd over its local Unix socket.
-- `homelab-deployd request --action deploy --params '{...}'`: trigger candidate deploys through deployd.
-- `homelab-deployd request --action confirm --params '{"deploymentId":"..."}'`: confirm a healthy candidate.
-- `homelab-deployd request --action rollback --params '{"deploymentId":"..."}'`: force rollback.
+- `dawnstar`: private homelab/router node and main service host
+- `vps`: public edge, Cloudflare/DDNS, WireGuard hub, and TCP 80/443 forwarder to `dawnstar`
+- `deployd`: host-local candidate deploy/confirm/rollback substrate
+- extension/app metadata and prototype lowering for gradual migration of services
 
-## Coding Style & Naming
-- Indentation: 2 spaces in `.nix` files.
-- Module naming: `modules/homelab/<feature>/default.nix` exporting a module; options under `homelab.<feature>.*`.
-- Host naming: directory name matches flake output (e.g. `hosts/dawnstar/` → `.#dawnstar`).
-- Avoid global `pkgs` imports inside modules; use module args (`{ config, lib, pkgs, ... }`).
-- Prefer declarative NixOS options/modules over custom shell scripts, activation snippets, and one-off systemd services.
-- Prefer native NixOS modules over custom API sync scripts when possible.
-- When a module publishes an existing service under `services.*`, register it in `homelab.services.services`.
-- When a module publishes custom/bespoke app code, register it in `homelab.services.apps`.
-- Prefer self-registering modules (`homelab.<feature>.publish.*`) over host-local duplicated reverse-proxy/DNS definitions.
-- Keep `homelab.services` as the single source of truth for exposure/access policy, proxy vhosts, and DNS publication.
-- Use `access = "lan" | "lan+vpn" | "public"` instead of ad-hoc nginx allow/deny snippets wherever possible.
-- When adding a service with persistent state, also register its backup coverage in `homelab.backups.items` (state paths, required secrets, and short recovery notes).
+Current deployed repo path on `dawnstar`:
 
-## Testing Guidelines
-- Favor `nix flake check` and `nixos-rebuild test` for validation.
-- For deploy/switch/rollback work, validate first in `.#deployd-vm` using `./scripts/run-deployd-vm.sh` before touching `dawnstar`.
-- Prefer `homelab-deployd` for build/switch/confirm/rollback lifecycle testing instead of direct `nixos-rebuild switch` on managed hosts.
-- Keep changes evaluatable on their own; avoid network fetches during evaluation.
-- When adding or changing services, also update the relevant deployd health expectations so candidate deploys can correctly pass/fail.
+```text
+/home/tanmay/nix-homelab-one
+```
 
-## Commit & Pull Request Guidelines
-- No established git history yet; use Conventional Commits (e.g. `feat(router): add LAN bridge`).
-- PRs: include a short summary, the affected host(s) (`dawnstar`), and how you validated (`nix flake check`, `nixos-rebuild test`).
+Do not assume the old path `/home/tanmay/nix-homelab-config` is valid on `dawnstar`.
 
-## Security & Configuration Tips
-- Keep secrets out of git (use `sops-nix` or `agenix` when needed).
-- Be explicit about firewall openings; document any exposed ports in the module that opens them.
-- Prefer key-based SSH auth; only enable password/KbdInteractive auth when you explicitly need it.
+## Current design sources of truth
 
-### Adding or updating SOPS secrets
-This repo uses `sops-nix`; SOPS config lives in `.sops.yaml` and encrypted files live under `secrets/trusted/` or `secrets/untrusted/`.
+Start with:
 
-Important:
-- Never commit plaintext secrets or echo tokens into logs.
-- If `sops` prompts for pinentry/YubiKey during automation, use the deployed host age key on `dawnstar` instead:
-  - `sudo env SOPS_AGE_KEY_FILE=/run/secrets.d/age-keys.txt nix shell nixpkgs#sops -c sops ...`
-- `/run/secrets.d/age-keys.txt` exists only on the target system after sops-nix activation and lets root edit existing SOPS files without pinentry.
+- `docs/README.md` — documentation map and deprecated-doc status
+- `docs/v1-architecture.md` — current platform architecture
+- `docs/service-migration-plan.md` — service/app migration plan
+- `docs/dawnstar-canary-deploy-checklist.md` — deployd canary procedure
+- `docs/vm-testing-strategy.md` — VM-first testing ladder
+- `docs/deployd-design.md` and `docs/deployd-socket-api.md` — deploy lifecycle/API
 
-Common commands:
-- Decrypt/view a file:
-  - `sudo env SOPS_AGE_KEY_FILE=/run/secrets.d/age-keys.txt nix shell nixpkgs#sops -c sops -d secrets/trusted/cloudflare.yaml`
-- Set/update one key non-interactively:
-  - `sudo env SOPS_AGE_KEY_FILE=/run/secrets.d/age-keys.txt nix shell nixpkgs#sops -c sops set secrets/trusted/cloudflare.yaml '["key_name"]' '"secret-value"'`
-- Avoid shell history/log leaks for real secrets by passing through an environment variable:
-  - `read -rs SECRET_VALUE`
-  - `sudo --preserve-env=SECRET_VALUE env SOPS_AGE_KEY_FILE=/run/secrets.d/age-keys.txt nix shell nixpkgs#sops -c sops set secrets/trusted/cloudflare.yaml '["key_name"]' '"'"$SECRET_VALUE"'"'`
-  - `unset SECRET_VALUE`
+Historical/deprecated docs are clearly marked. Do not use deprecated docs as authority when they conflict with the files above.
 
-Wire the secret into NixOS with `sops.secrets.<name>` (often inside `modules/homelab/secrets/default.nix`) and expose only a path such as `/run/secrets/<name>` to services/scripts. Validate with `nix flake check` or `nixos-rebuild build --flake .#dawnstar`, then switch.
+## Important safety rules
 
-## Health-Check and deployd Guidance
+1. **No plaintext secrets**
+   - Never commit, print, log, or paste token/secret values.
+   - AI-facing secret flow is metadata-only request + trusted/write-only fulfillment.
+   - Use logical secret names and runtime paths only.
 
-### When adding new features or services
-- Decide whether the feature should affect deployd health checks.
-- If the feature is critical to declaring a host healthy, add it to the appropriate deployd profile (`base`, `router`, `ingress`, `vpn`, `services`) or extend the healthcheck implementation.
-- Keep VM health expectations looser than `dawnstar` where appropriate (e.g. `deployd-vm` only expects HTTP on `80`, not HTTPS on `443`).
-- Prefer profile-driven health checks over ad-hoc post-switch shell commands.
+2. **No direct production deploys by agents**
+   - Do not run deployd, switch, restart, or mutate `dawnstar`/`vps` unless the human explicitly asks.
+   - You may prepare commits/checks/docs.
+   - If deployment is needed, provide exact commands and wait for operator approval.
 
-### deployd lifecycle expectations
-- Deploys are candidate-first: a successful switch is not automatically stable.
-- A deployment becomes stable only after local health checks pass and the candidate is confirmed.
-- Rollback must remain host-local and independent of remote connectivity.
-- `nixos-rebuild switch` by itself does not provide deployd rollback semantics; confirm-timeout and health-triggered rollback only apply when the deployment is initiated through `homelab-deployd`.
-- If you change ingress, routing, DNS, VPN, or service listeners, re-check the corresponding deployd health profiles.
+3. **Use deployd for managed host deployment**
+   - Do not recommend plain `nixos-rebuild switch` for managed rollout.
+   - Managed deploy path is candidate-first:
+     `homelab-deployd deploy -> verify -> confirm/rollback`.
 
-### Preferred deploy workflow on managed hosts
-1) `nix flake check`
-2) test behavior in `deployd-vm` when practical
-3) use `homelab-deployd request --action deploy ...` on the target host
-4) inspect `status` and `healthcheck`
-5) confirm the deployment, or let deployd auto-rollback on timeout/failure
+4. **VM/test first**
+   - Prefer small vertical slices.
+   - Validate with Nix checks and the reusable `~/projects/nix/test-vm` path before real deploy when runtime behavior changes.
 
-## Common Workflows
+5. **Do not give AI broad host power**
+   - No arbitrary SSH/root/shell workflows as the product path.
+   - Use structured control-plane/deployd/action interfaces.
 
-### Add a new published endpoint
-Preferred order:
-1) If the module already supports self-registration, set `homelab.<feature>.publish = { enable = true; host = "<fqdn>"; access = "lan" | "lan+vpn" | "public"; };`
-2) If it is backed by an existing NixOS service or packaged app, add it to `homelab.services.services`.
-3) If it is bespoke/custom code, add it to `homelab.services.apps`.
+## Repo layout
 
-Example:
+Key paths:
+
+```text
+flake.nix                                      # root flake
+hosts/dawnstar/                               # dawnstar host config
+hosts/dawnstar/agent-registry.nix             # stable agent-registry service on :8097
+hosts/dawnstar/migrations/extensions-canary.nix # current extension canary enablement
+hosts/vps/                                    # VPS/public edge config
+homelab/ai-managed-module.nix                 # existing service catalog + legacy/manual services
+homelab/ai-secrets.nix                        # secret request metadata, no values
+core/                                         # protected control-plane/secrets/deploy interfaces
+flakes/homelab-services/                     # reusable homelab service modules
+flakes/homelab-orchestration/                # deployd/rollback/healthcheck
+extensions/sources.json                       # approved extension source registry
+extensions/instances/*.json                   # extension instances
+extensions/packs/*/metadata.json              # pack metadata
+extensions/ir/*.json                          # rendered Extension IR
+schemas/extensions/*.schema.json              # extension schemas
+schemas/actions/*.schema.json                 # trusted action schemas
+actions/registry.json                         # trusted action metadata registry
+tests/                                        # NixOS/eval checks
+source-code/                                  # bespoke app sources
+```
+
+## Current canary state
+
+Current real canary enabled on `dawnstar`:
+
+```text
+agent-registry-canary
+unit: extension-agent-registry-canary-app.service
+port: 18091
+host: agent-registry-canary.mundus.in
+access: lan
+secrets: none
+auth: disabled for canary
+```
+
+Stable agent registry:
+
+```text
+unit: agent-registry.service
+port: 8097
+host: agents.mundus.in
+source: hosts/dawnstar/agent-registry.nix
+auth: disabled for now
+```
+
+Because agent-registry binds `0.0.0.0` and auth is disabled, raw ports `8097` and `18091` must not be opened directly in firewall rules. Access should go through the intended reverse-proxy paths.
+
+## Adding a new app/extension
+
+Prefer the extension path for new/migrated apps unless the service is clearly core/protected.
+
+### 1. Decide lane
+
+Use:
+
+- **Core/protected** for router/firewall/VPN/deployd/control-plane/secrets/backups/Home Assistant base.
+- **Extension/generic-app** for bounded app services with process + port + state + health + backup + secrets.
+- **Trusted action** for AI-invoked operations that need service tokens internally.
+
+If unsure, document the decision in `docs/service-migration-plan.md` and ask for review.
+
+### 2. Add authoritative metadata
+
+For an app `example-canary`, add/update:
+
+```text
+extensions/sources.json
+extensions/instances/example-canary.json
+extensions/packs/example/metadata.json
+extensions/ir/example-canary.json
+```
+
+The IR should include, as applicable:
+
+- service command and port
+- `stateDirs`
+- `secretRefs` using logical names
+- `publishRequests` with `access = "lan" | "lan+vpn" | "public"`
+- `healthChecks`
+- `backupItems`
+
+Public exposure requires explicit operator policy and careful review. Prefer LAN-only for canaries.
+
+### 3. Validate schemas/cross-check
+
+Add a check in `flake.nix` similar to existing authoritative checks, and run:
+
+```bash
+nix build .#checks.x86_64-linux.extension-schema-fixtures --no-link
+nix build .#checks.x86_64-linux.extension-authoritative-<name> --no-link
+```
+
+### 4. Add an authoritative lowering proof
+
+Add a test/eval proof like:
+
+```text
+tests/extensions-prototype-authoritative-<name>.nix
+```
+
+Assert generated:
+
+- systemd unit name
+- `ConditionPathExists` for pending secrets
+- `LoadCredential` for runtime secrets
+- secret request restartUnits
+- publish metadata
+- lowered health metadata
+- backup metadata
+- expected `ExecStart`/environment
+
+Run:
+
+```bash
+nix build .#checks.x86_64-linux.extensions-prototype-authoritative-<name> --no-link
+```
+
+### 5. VM/test-vm runtime proof before Dawnstar deployment
+
+For runtime behavior, use the running test VM when practical. Common pattern:
+
+```bash
+out=$(nix build <flake-or-temp-config>#nixosConfigurations.<vm>.config.system.build.toplevel --no-link --print-out-paths)
+ssh -p 2222 dev@127.0.0.1 "sudo $out/bin/switch-to-configuration test"
+```
+
+Then verify service health with `systemctl`, `journalctl`, and local `curl`.
+
+Restore the VM to base `devvm` afterward.
+
+### 6. Enable only one canary at a time
+
+Canary enablement lives in:
+
+```text
+hosts/dawnstar/migrations/extensions-canary.nix
+```
+
+Do not enable multiple new canaries at once unless explicitly approved.
+
+## Trusted service actions
+
+Trusted actions let AI perform bounded operations without reading service tokens.
+
+Current schema/registry paths:
+
+```text
+schemas/actions/service-action-registry-v1alpha1.schema.json
+actions/registry.json
+scripts/invoke-service-action.py
+```
+
+Rules:
+
+- AI supplies typed input only.
+- Runner resolves logical secrets internally from trusted instance metadata.
+- No token/path override from caller.
+- Output must be sanitized and schema-bounded.
+- Confirmation and audit policy belong in control-plane integration.
+
+For new action prototypes:
+
+1. Add action metadata/schema.
+2. Add fake-server or VM proof if service is external/complex.
+3. Assert no token in output.
+4. Assert exact upstream method/path/body/header behavior.
+
+Do not continue action work if current product priority is service migration/deploy readiness.
+
+## Core/protected changes
+
+Core/protected areas include:
+
+```text
+core/**
+flakes/homelab-orchestration/**
+flakes/homelab-services/modules/homelab/router/**
+flakes/homelab-services/modules/homelab/firewall/**
+hosts/dawnstar/default.nix network/router/firewall sections
+hosts/vps/**
+secrets/**
+```
+
+For core changes:
+
+1. Keep the diff small.
+2. Explain risk and rollback behavior.
+3. Add/update tests where possible.
+4. Build affected host(s):
+
+```bash
+nix build .#nixosConfigurations.dawnstar.config.system.build.toplevel --no-link
+nix build .#nixosConfigurations.vps.config.system.build.toplevel --no-link
+```
+
+5. If deployment is needed, use deployd for `dawnstar`; do not directly switch unless the human explicitly requests it.
+
+## Publishing endpoints
+
+Use `homelab.services` as the source for proxy/DNS/access metadata.
+
+For bespoke/custom app code:
+
 ```nix
-homelab.services.services."nas.mundus.in" = {
-  access = "lan+vpn";
-  upstream = "http://10.27.0.10:8181";
-};
-
-homelab.services.apps."ha-status.mundus.in" = {
-  access = "public";
-  upstream = "http://127.0.0.1:8091";
+homelab.services.apps."app.mundus.in" = {
+  access = "lan"; # or "lan+vpn" / "public"
+  upstream = "http://127.0.0.1:PORT";
   websockets = false;
 };
 ```
 
-What `access` means:
-- `lan`: publish to LAN DNS only; nginx ACL allows trusted local networks only.
-- `lan+vpn`: publish to LAN DNS only; nginx ACL allows trusted local networks + VPN CIDR.
-- `public`: publish to LAN DNS and public Cloudflare DNS.
+For existing packaged services:
 
-Notes:
-- Do not manually duplicate reverse-proxy vhosts and DNS records when using `homelab.services`.
-- LAN DNS points at the reverse proxy address on `dawnstar`, not the backend service IP.
-- Public DNS is derived on `vps` from `homelab.services.publicHosts`.
+```nix
+homelab.services.services."service.mundus.in" = {
+  access = "lan";
+  upstream = "http://127.0.0.1:PORT";
+};
+```
 
-### Add a new WireGuard peer (iPhone / laptop)
-This repo uses a hub model:
-- `vps` is the WireGuard server (`10.80.0.1/24`)
-- `dawnstar` is a peer (`10.80.0.2/32`) and provides access to homelab LAN services
-- roaming clients (e.g. iPhone) are peers (e.g. `10.80.0.3/32`)
+Access meanings:
 
-To add a peer:
-1) Add a new peer entry under `hosts/vps/default.nix` → `homelab.wireguard.peers` with:
-   - `publicKey = "<device pubkey>"`
-   - `allowedIPs = [ "10.80.0.X/32" ]`
-2) Ensure the `dawnstar` peer on the VPS routes homelab subnets you want reachable over VPN (example patterns):
-   - `10.27.0.0/24` (homelab LAN)
-   - specific hosts like `192.168.0.200/32` if split DNS returns them
-3) On `dawnstar`, ensure the VPS peer `AllowedIPs` includes `10.80.0.0/24` so `dawnstar` accepts traffic sourced from other VPN peers routed via the VPS.
+- `lan`: trusted local networks only
+- `lan+vpn`: local + VPN
+- `public`: public Cloudflare DNS/edge path
 
-Quick verification commands:
-- On the VPS: `sudo wg show` (new peer should show handshakes when connected)
-- On dawnstar: `sudo wg showconf wg0` (confirm `AllowedIPs` for the VPS peer includes `10.80.0.0/24`)
+Public services affect `vps` via derived `homelab.services.publicHosts`, so build both `dawnstar` and `vps` when adding a public host.
 
-### Cloudflare-only public ingress on the VPS (80/443)
-To ensure the VPS only accepts HTTP/HTTPS from Cloudflare (and does not block SSH):
-- Set `homelab.edgeFirewall.cloudflareOnlyTcpPorts = [ 80 443 ];` on `vps`.
-- Keep `homelab.edgeFirewall.allowSsh = true;` (default).
-- Ensure public service records are proxied in `services.cloudflare-ddns.proxied` (this is derived from shared public service metadata; keep `vps.<zone>` DNS-only for SSH).
+## Secrets
 
-How it works:
-- `homelab.edgeFirewall` creates nftables sets `cloudflare_ipv4`/`cloudflare_ipv6`.
-- A timer refreshes those sets from Cloudflare’s published IP lists.
-- `services.cloudflare-ddns` on `vps` manages public DNS records for hosts derived from `homelab.services.publicHosts`.
+Use metadata-only requests. Never put values in JSON/Nix/docs/tests.
 
-Operational notes:
-- If the Cloudflare IP updater fails on first boot/switch, 80/443 will be blocked until it succeeds.
-- Check status: `sudo systemctl status cloudflare-ips-update.service` and `sudo systemctl status cloudflare-ips-update.timer`
-- Inspect sets: `sudo nft list set inet filter cloudflare_ipv4` / `sudo nft list set inet filter cloudflare_ipv6`
+Extension secrets should appear as:
 
-### Deploying configs
-On `dawnstar` these helper commands are installed:
-- `switch-dawnstar` → direct switch helper for `.#dawnstar` (this is a plain `nixos-rebuild switch`, not a deployd-managed candidate deploy)
-- `switch-vps` → `nixos-rebuild switch --flake .#vps --target-host vps --build-host vps --sudo --ask-sudo-password`
+```json
+"logicalSecrets": {
+  "logical-name": "concrete-runtime-secret-name"
+}
+```
 
-Preferred managed-host operations should go through deployd:
-- `homelab-deployd request --action status`
-- `homelab-deployd request --action deploy --params '{"flake":"/home/tanmay/nix-homelab-config","host":"dawnstar"}'`
-- `homelab-deployd request --action confirm --params '{"deploymentId":"..."}'`
-- `homelab-deployd request --action rollback --params '{"deploymentId":"..."}'`
+and IR service refs:
+
+```json
+"secretRefs": [
+  {
+    "logicalName": "logical-name",
+    "secretId": "concrete-runtime-secret-name"
+  }
+]
+```
+
+Runtime consumption should use systemd credentials:
+
+```text
+$CREDENTIALS_DIRECTORY/<logicalName>
+```
+
+For Dawnstar-local fulfillment, a trusted Dawnstar agent may be used only as metadata/info/write-only executor. Do not ask it to paste secret values into chat.
+
+## Deploying to Dawnstar
+
+Preferred deploy flow from `dawnstar`:
+
+```bash
+cd /home/tanmay/nix-homelab-one
+homelab-deployd request --action deploy --params '{"flake":"/home/tanmay/nix-homelab-one","host":"dawnstar"}'
+homelab-deployd request --action status
+```
+
+Verify the candidate, then:
+
+```bash
+homelab-deployd request --action confirm --params '{"deploymentId":"<id>"}'
+```
+
+Rollback if needed:
+
+```bash
+homelab-deployd request --action rollback --params '{"deploymentId":"<id>"}'
+```
+
+Do not use plain `nixos-rebuild switch` for normal managed rollout.
+
+## Common validation commands
+
+```bash
+nix build .#checks.x86_64-linux.extension-schema-fixtures --no-link
+nix build .#checks.x86_64-linux.extension-authoritative-agent-registry-canary --no-link
+nix build .#checks.x86_64-linux.extensions-prototype-authoritative-agent-registry-canary --no-link
+nix build .#checks.x86_64-linux.extension-authoritative-nfc-music-proxy-canary --no-link
+nix build .#checks.x86_64-linux.extensions-prototype-authoritative-nfc-music-proxy-canary --no-link
+nix build .#nixosConfigurations.dawnstar.config.system.build.toplevel --no-link
+nix build .#nixosConfigurations.vps.config.system.build.toplevel --no-link
+```
+
+For deployment health on Dawnstar:
+
+```bash
+homelab-deployd request --action healthcheck --params '{"healthProfiles":["base","router","ingress","vpn","services"]}'
+```
+
+## Current migration order
+
+Near-term sequence:
+
+1. Verify stable `agent-registry` and `agent-registry-canary` on `dawnstar`.
+2. Enable and validate `nfc-music-proxy-canary` with safe token flow.
+3. Migrate/canary `wellness` with minimal DB strategy, keeping PostgreSQL provisioning core-owned initially.
+4. After those are proven, harden the extension path and proceed to broader service migrations.
+
+Avoid starting broad media/Radarr work until the above deploy path is solid.
+
+## Commit guidance
+
+Use focused Conventional Commits, for example:
+
+```text
+feat(extensions): add <app> canary metadata
+test(extensions): prove authoritative <app> lowering
+feat(dawnstar): enable <app> canary
+docs(dawnstar): update canary deploy checklist
+```
+
+Do not sweep unrelated local artifacts into commits. Common local noise to avoid:
+
+```text
+result*
+deployd-vm.qcow2
+.claude/
+source-code/**/__pycache__/
+bigrock-vps-config
+```
