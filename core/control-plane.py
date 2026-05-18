@@ -492,347 +492,666 @@ def dashboard_html(cfg):
 <head>
   <meta charset=\"utf-8\" />
   <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />
-  <title>Homelab Dashboard</title>
+  <title>Homelab \xb7 {html.escape(cfg['hostname'])}</title>
   <style>
-    body {{ font-family: system-ui, sans-serif; margin: 24px; background: #0f172a; color: #e2e8f0; }}
-    .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }}
-    .card {{ background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 16px; }}
-    input, textarea, button, select {{ width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; }}
-    button {{ background: #2563eb; cursor: pointer; }}
-    pre {{ white-space: pre-wrap; overflow-wrap: anywhere; background: #020617; padding: 12px; border-radius: 12px; }}
-    ul {{ padding-left: 20px; }}
-    .muted {{ color: #94a3b8; }}
-    fieldset {{ border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; margin-top: 12px; }}
-    legend {{ color: #94a3b8; font-size: 0.82em; padding: 0 6px; }}
-    .deploy-notice {{ background: #172554; border: 1px solid #1d4ed8; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 0.88em; line-height: 1.5; }}
-    .field-hint {{ color: #64748b; font-size: 0.8em; font-weight: normal; margin-left: 4px; }}
-    .reserved-fieldset {{ opacity: 0.55; }}
-    .badge-reserved {{ background: #1e293b; color: #64748b; font-size: 0.72em; padding: 2px 7px; border-radius: 6px; margin-left: 6px; vertical-align: middle; border: 1px solid #334155; font-weight: normal; }}
-    .small {{ font-size: 0.82em; margin: 2px 0 8px; }}
-    .status-ok {{ background: #14532d; border: 1px solid #16a34a; color: #bbf7d0; border-radius: 8px; padding: 8px 12px; margin-top: 8px; font-size: 0.88em; }}
-    .status-err {{ background: #450a0a; border: 1px solid #dc2626; color: #fca5a5; border-radius: 8px; padding: 8px 12px; margin-top: 8px; font-size: 0.88em; }}
+    *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    :root {{
+      --bg:        #07090f;
+      --bg-side:   #090c14;
+      --bg-card:   #0d1320;
+      --bg-input:  #060910;
+      --border:    #162030;
+      --border-hi: #1e3050;
+      --text:      #dce8f5;
+      --text-2:    #6b84a0;
+      --text-3:    #2d4060;
+      --cyan:      #2dd4f0;
+      --cyan-dim:  #1a8099;
+      --amber:     #f5a623;
+      --green:     #22d46e;
+      --red:       #f04040;
+      --blue:      #3b82f6;
+      --purple:    #a78bfa;
+      --orange:    #fb923c;
+      --radius:    8px;
+      --mono:      'Courier New', Courier, monospace;
+      --sidebar:   220px;
+    }}
+    html, body {{ height: 100%; background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 13px; line-height: 1.6; overflow: hidden; }}
+
+    /* ── Shell ── */
+    .shell {{ display: flex; height: 100vh; }}
+
+    /* ── Sidebar ── */
+    .sidebar {{
+      width: var(--sidebar); min-width: var(--sidebar);
+      background: var(--bg-side); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+    }}
+    .logo {{ padding: 20px 18px 16px; border-bottom: 1px solid var(--border); }}
+    .logo-name {{ font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); }}
+    .logo-sub  {{ font-size: 10px; letter-spacing: .12em; color: var(--text-3); text-transform: uppercase; margin-top: 2px; }}
+    .nav {{ flex: 1; padding: 8px 0; }}
+    .nav-item {{
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 18px; cursor: pointer;
+      color: var(--text-2); font-size: 12px; letter-spacing: .05em;
+      border-left: 2px solid transparent;
+      transition: color .12s, background .12s, border-color .12s;
+      user-select: none;
+    }}
+    .nav-item:hover {{ color: var(--text); background: rgba(255,255,255,.03); }}
+    .nav-item.active {{ color: var(--cyan); border-left-color: var(--cyan); background: rgba(45,212,240,.06); }}
+    .nav-icon {{ width: 16px; text-align: center; flex-shrink: 0; }}
+    .nav-badge {{
+      font-size: 10px; background: rgba(245,166,35,.18); color: var(--amber);
+      border-radius: 10px; padding: 1px 6px; margin-left: auto;
+    }}
+    .sidebar-foot {{
+      padding: 12px 18px; border-top: 1px solid var(--border);
+      font-size: 10px; letter-spacing: .08em; color: var(--text-3);
+    }}
+    .sidebar-foot span {{ color: var(--text-2); }}
+
+    /* ── Main ── */
+    .main {{ flex: 1; display: flex; flex-direction: column; overflow: hidden; }}
+    .topbar {{
+      height: 48px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0 24px; flex-shrink: 0;
+    }}
+    .topbar-label {{ font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); }}
+    .topbar-label span {{ color: var(--text); }}
+    .content {{ flex: 1; overflow-y: auto; padding: 24px; }}
+
+    /* ── Sections ── */
+    .section {{ display: none; }}
+    .section.active {{ display: block; }}
+
+    /* ── Cards ── */
+    .card {{ background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 14px; }}
+    .card-title {{ font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); margin-bottom: 14px; }}
+
+    /* ── Stat grid ── */
+    .stat-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; margin-bottom: 14px; }}
+    .stat-card {{ background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }}
+    .stat-label {{ font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin-bottom: 4px; }}
+    .stat-value {{ font-size: 15px; color: var(--text); }}
+
+    /* ── Pills ── */
+    .pill {{ display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 9px; border-radius: 20px; font-weight: 600; letter-spacing: .04em; border: 1px solid; }}
+    .pill-green  {{ background: rgba(34,212,110,.1);  color: var(--green);  border-color: rgba(34,212,110,.25); }}
+    .pill-amber  {{ background: rgba(245,166,35,.1);  color: var(--amber);  border-color: rgba(245,166,35,.25); }}
+
+    /* ── KV table (status detail) ── */
+    .kv-table {{ width: 100%; border-collapse: collapse; }}
+    .kv-table td {{ padding: 8px 4px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 12px; }}
+    .kv-table tr:last-child td {{ border-bottom: none; }}
+    .kv-key {{ color: var(--text-2); width: 180px; }}
+    .kv-val {{ color: var(--text); }}
+
+    /* ── Inputs ── */
+    .field {{ margin-top: 12px; }}
+    .field label {{ display: block; font-size: 11px; letter-spacing: .06em; color: var(--text-2); margin-bottom: 5px; }}
+    .field label .hint {{ color: var(--text-3); font-size: 10px; margin-left: 6px; }}
+    .field input, .field textarea, .field select {{
+      width: 100%; background: var(--bg-input); border: 1px solid var(--border-hi);
+      border-radius: 5px; color: var(--text); font-family: var(--mono); font-size: 12px;
+      padding: 8px 11px; outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }}
+    .field input:focus, .field textarea:focus, .field select:focus {{
+      border-color: var(--cyan-dim); box-shadow: 0 0 0 2px rgba(45,212,240,.07);
+    }}
+    .field input:disabled, .field textarea:disabled {{ opacity: .35; cursor: not-allowed; }}
+    .field select option {{ background: var(--bg-card); }}
+
+    /* ── Fieldsets ── */
+    fieldset {{ border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-top: 12px; }}
+    legend {{ padding: 0 8px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); }}
+    .reserved-fs {{ opacity: .5; }}
+    .reserved-fs legend {{ display: flex; align-items: center; gap: 8px; }}
+    .badge-reserved {{ font-size: 9px; letter-spacing: .08em; text-transform: uppercase; background: var(--border); color: var(--text-3); border-radius: 4px; padding: 1px 6px; }}
+
+    /* ── Deploy notice ── */
+    .deploy-notice {{
+      background: rgba(245,166,35,.07); border: 1px solid rgba(245,166,35,.2);
+      border-radius: var(--radius); padding: 10px 14px;
+      font-size: 12px; color: var(--amber); margin-bottom: 14px; line-height: 1.5;
+    }}
+
+    /* ── Buttons ── */
+    .btn {{
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 6px; font-family: var(--mono);
+      font-size: 12px; font-weight: 600; letter-spacing: .05em;
+      cursor: pointer; border: 1px solid transparent; transition: all .15s;
+    }}
+    .btn-primary {{ background: rgba(45,212,240,.1); border-color: rgba(45,212,240,.3); color: var(--cyan); }}
+    .btn-primary:hover {{ background: rgba(45,212,240,.18); }}
+    .btn-amber {{ background: rgba(245,166,35,.1); border-color: rgba(245,166,35,.3); color: var(--amber); }}
+    .btn-amber:hover {{ background: rgba(245,166,35,.18); }}
+    .btn:disabled {{ opacity: .35; cursor: not-allowed; pointer-events: none; }}
+    .save-row {{ display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }}
+    .save-ok  {{ font-size: 12px; color: var(--green); }}
+    .save-err {{ font-size: 12px; color: var(--red); }}
+
+    /* ── Item lists (services / secrets) ── */
+    .group-hdr {{ font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin: 16px 0 8px; }}
+    .group-hdr:first-child {{ margin-top: 0; }}
+    .summary-row {{ display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }}
+    .item-list {{ list-style: none; padding: 0; }}
+    .item {{ border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; background: var(--bg); }}
+    .item + .item {{ margin-top: 8px; }}
+    .item-host     {{ font-size: 13px; color: var(--text); margin-bottom: 3px; }}
+    .item-upstream {{ font-size: 11px; color: var(--text-2); margin-bottom: 6px; }}
+    .item-desc     {{ font-size: 11px; color: var(--text-2); margin-bottom: 6px; }}
+    .item-meta     {{ display: flex; flex-wrap: wrap; gap: 6px; }}
+    .chip {{ font-size: 10px; letter-spacing: .05em; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--border-hi); color: var(--text-2); }}
+    .chip-pending {{ background: rgba(245,166,35,.08); border-color: rgba(245,166,35,.2); color: var(--amber); }}
+    .chip-present {{ background: rgba(34,212,110,.08); border-color: rgba(34,212,110,.2); color: var(--green); }}
+    .chip-pub     {{ border-color: rgba(251,146,60,.3);  color: var(--orange); }}
+    .chip-vpn     {{ border-color: rgba(167,139,250,.3); color: var(--purple); }}
+    .chip-lan     {{ border-color: rgba(34,212,110,.3);  color: var(--green); }}
+
+    /* ── SSH key items ── */
+    .key-item {{ padding: 10px 0; border-bottom: 1px solid var(--border); }}
+    .key-item:last-child {{ border-bottom: none; }}
+    .key-type    {{ font-size: 10px; color: var(--cyan); letter-spacing: .08em; text-transform: uppercase; }}
+    .key-fp      {{ font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }}
+    .key-comment {{ font-size: 10px; color: var(--text-3); margin-top: 1px; }}
+
+    /* ── Write-only notice ── */
+    .write-only-notice {{
+      font-size: 11px; color: var(--text-3);
+      background: rgba(240,64,64,.06); border: 1px solid rgba(240,64,64,.12);
+      border-radius: 5px; padding: 8px 12px; margin-bottom: 14px;
+    }}
+
+    /* ── Pre ── */
+    pre {{ white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--border); padding: 10px 12px; border-radius: 6px; font-size: 11px; color: var(--text-2); margin-top: 10px; }}
     .hidden {{ display: none; }}
-    input:disabled, textarea:disabled {{ opacity: 0.45; cursor: not-allowed; }}
-    .summary-grid {{ display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }}
-    .summary-chip {{ background: #0f172a; border: 1px solid #334155; border-radius: 999px; padding: 5px 10px; font-size: 0.8em; color: #cbd5e1; }}
-    .service-group + .service-group {{ margin-top: 14px; }}
-    .service-group h3 {{ margin: 0 0 8px; font-size: 1em; }}
-    .service-list {{ list-style: none; padding: 0; margin: 0; }}
-    .service-item {{ border: 1px solid #334155; border-radius: 12px; padding: 10px 12px; background: #0b1220; }}
-    .service-item + .service-item {{ margin-top: 10px; }}
-    .service-meta {{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }}
-    .access-badge {{ border-radius: 999px; padding: 2px 8px; font-size: 0.76em; border: 1px solid #334155; color: #cbd5e1; background: #172033; }}
-    .access-public {{ border-color: #f59e0b; color: #fde68a; }}
-    .access-lan-vpn {{ border-color: #3b82f6; color: #bfdbfe; }}
-    .access-lan {{ border-color: #10b981; color: #bbf7d0; }}
+    code {{ color: var(--red); font-family: var(--mono); }}
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar {{ width: 4px; }}
+    ::-webkit-scrollbar-thumb {{ background: var(--border-hi); border-radius: 2px; }}
+
+    /* ── Responsive ── */
+    @media (max-width: 640px) {{
+      .shell {{ flex-direction: column; }}
+      .sidebar {{ width: 100%; min-width: unset; flex-direction: row; height: auto; border-right: none; border-bottom: 1px solid var(--border); overflow-x: auto; }}
+      .logo, .sidebar-foot {{ display: none; }}
+      .nav {{ display: flex; flex-direction: row; padding: 0; }}
+      .nav-item {{ border-left: none; border-bottom: 2px solid transparent; padding: 10px 14px; }}
+      .nav-item.active {{ border-bottom-color: var(--cyan); border-left-color: transparent; background: transparent; }}
+      html, body, .main {{ overflow: auto; }}
+    }}
   </style>
 </head>
 <body>
-  <h1>Homelab Dashboard</h1>
-  <p class=\"muted\">Host: {html.escape(cfg['hostname'])}</p>
-  <div class=\"grid\">
-    <section class=\"card\">
-      <h2>Status</h2>
-      <pre id=\"status\">Loading…</pre>
-    </section>
-    <section class=\"card\">
-      <h2>Network Settings</h2>
-      <div class=\"deploy-notice\">
-        <strong>Saves overlay only.</strong> Changes do not take effect until a deployd candidate is built and confirmed by the operator.
+<div class=\"shell\">
+
+  <aside class=\"sidebar\">
+    <div class=\"logo\">
+      <div class=\"logo-name\">Homelab</div>
+      <div class=\"logo-sub\">control plane</div>
+    </div>
+    <nav class=\"nav\">
+      <div class=\"nav-item active\" data-sec=\"status\">
+        <span class=\"nav-icon\">&#9672;</span>Status
       </div>
-      <fieldset>
-        <legend>Domain &amp; ACME</legend>
-        <label for=\"network-domain\">Base domain <span class=\"field-hint\">e.g. mundus.in</span></label>
-        <input id=\"network-domain\" placeholder=\"mundus.in\" />
-        <label for=\"network-acme-email\">ACME email <span class=\"field-hint\">for TLS certificate requests</span></label>
-        <input id=\"network-acme-email\" placeholder=\"operator@example.com\" />
-      </fieldset>
-      <fieldset>
-        <legend>DNS</legend>
-        <label for=\"network-dns-upstreams\">Upstream servers <span class=\"field-hint\">one per line or comma-separated, max 8</span></label>
-        <textarea id=\"network-dns-upstreams\" rows=\"3\" placeholder=\"1.1.1.1&#10;8.8.8.8\"></textarea>
-      </fieldset>
-      <fieldset>
-        <legend>Cloudflare</legend>
-        <label for=\"network-cloudflare-zone\">Zone</label>
-        <input id=\"network-cloudflare-zone\" placeholder=\"mundus.in\" />
-        <label for=\"network-cloudflare-address\">Public DNS address <span class=\"field-hint\">IPv4 for A records</span></label>
-        <input id=\"network-cloudflare-address\" placeholder=\"203.0.113.10\" />
-        <label for=\"network-cloudflare-proxied\">Public proxied</label>
-        <select id=\"network-cloudflare-proxied\">
-          <option value=\"\">inherit / unset</option>
-          <option value=\"true\">true — orange cloud</option>
-          <option value=\"false\">false — DNS only</option>
-        </select>
-      </fieldset>
-      <fieldset class=\"reserved-fieldset\">
-        <legend>Cloudflared <span class=\"badge-reserved\">planning only</span></legend>
-        <p class=\"muted small\">Reserved in the overlay schema for a future slice; not editable here and has no backend effect yet. No token input is available here.</p>
-        <label for=\"network-cloudflared-enable\">Enable tunnel</label>
-        <input id=\"network-cloudflared-enable\" disabled placeholder=\"(not yet active)\" />
-        <label for=\"network-cloudflared-tunnel-name\">Tunnel name</label>
-        <input id=\"network-cloudflared-tunnel-name\" disabled placeholder=\"(not yet active)\" />
-        <label for=\"network-cloudflared-token-secret\">Token secret request</label>
-        <input id=\"network-cloudflared-token-secret\" disabled placeholder=\"(not yet active)\" />
-      </fieldset>
-      <button id=\"save-network-btn\" onclick=\"saveNetwork()\">Save network overlay</button>
-      <div id=\"network-save-status\"></div>
-      <pre id=\"network-result\" class=\"hidden\"></pre>
-    </section>
-    <section class=\"card\">
-      <h2>SSH Keys</h2>
-      <select id=\"ssh-user\"><option value=\"root\">root</option><option value=\"tanmay\">tanmay</option></select>
-      <textarea id=\"ssh-key\" rows=\"4\" placeholder=\"ssh-ed25519 AAAA... comment\"></textarea>
-      <button onclick=\"addKey()\">Add SSH key</button>
-      <pre id=\"ssh-result\"></pre>
-      <div id=\"ssh-list\"></div>
-    </section>
-    <section class=\"card\">
-      <h2>Services</h2>
-      <p class=\"muted small\">Published endpoints grouped by type and access policy.</p>
-      <div id=\"services\">Loading…</div>
-    </section>
-    <section class=\"card\">
-      <h2>Secrets</h2>
-      <p class=\"muted small\">Pending and fulfilled secret requests. Values are write-only and never shown back.</p>
-      <select id=\"secret-name\"></select>
-      <textarea id=\"secret-value\" rows=\"4\" placeholder=\"secret value\"></textarea>
-      <button onclick=\"fulfillSecret()\">Fulfill secret</button>
-      <pre id=\"secret-result\"></pre>
-      <div id=\"secrets\">Loading…</div>
-    </section>
-    <section class=\"card\">
-      <h2>Deployd</h2>
-      <button onclick=\"deploy()\">Deploy current repo</button>
-      <pre id=\"deploy-result\"></pre>
-    </section>
-  </div>
-  <script>
-    async function getJson(path) {{
-      const r = await fetch(path);
-      return await r.json();
-    }}
-    async function postJson(path, payload) {{
-      const r = await fetch(path, {{ method: 'POST', headers: {{'Content-Type': 'application/json'}}, body: JSON.stringify(payload) }});
-      return await r.json();
-    }}
-    function escapeHtml(value) {{
-      return String(value)
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;');
-    }}
-    async function refresh() {{
-      const status = await getJson('/api/status');
-      document.getElementById('status').textContent = JSON.stringify(status, null, 2);
-      const managed = await getJson('/api/user-managed');
-      renderKeys(managed.ssh || {{}});
-      const network = await getJson('/api/config/network');
-      populateNetwork(network);
-      const services = await getJson('/api/services');
-      renderServices(services);
-      const secrets = await getJson('/api/secrets/inventory');
-      renderSecrets(secrets);
-    }}
-    function renderKeys(ssh) {{
-      const root = document.getElementById('ssh-list');
-      let html = '';
-      for (const [user, cfg] of Object.entries(ssh)) {{
-        html += `<h3>${{escapeHtml(user)}}</h3><ul>` + (cfg.authorizedKeys || []).map(k => `<li>${{escapeHtml(k)}}</li>`).join('') + '</ul>';
-      }}
-      root.innerHTML = html;
-    }}
-    function accessBadgeClass(access) {{
-      if (access === 'public') return 'access-badge access-public';
-      if (access === 'lan+vpn') return 'access-badge access-lan-vpn';
-      return 'access-badge access-lan';
-    }}
-    function renderServices(payload) {{
-      const root = document.getElementById('services');
-      const services = payload.services || [];
-      const byKind = payload.byKind || {{
-        service: services.filter(item => item.kind === 'service'),
-        app: services.filter(item => item.kind === 'app'),
-      }};
-      const summary = payload.summary || {{
-        total: services.length,
-        services: byKind.service.length,
-        apps: byKind.app.length,
-        public: services.filter(item => item.access === 'public').length,
-        lanVpn: services.filter(item => item.access === 'lan+vpn').length,
-        lan: services.filter(item => item.access === 'lan').length,
-        websockets: services.filter(item => item.websockets).length,
-      }};
+      <div class=\"nav-item\" data-sec=\"network\">
+        <span class=\"nav-icon\">&#8863;</span>Network
+      </div>
+      <div class=\"nav-item\" data-sec=\"services\">
+        <span class=\"nav-icon\">&#8853;</span>Services
+      </div>
+      <div class=\"nav-item\" data-sec=\"secrets\">
+        <span class=\"nav-icon\">&#9678;</span>Secrets
+        <span class=\"nav-badge hidden\" id=\"pending-badge\">0</span>
+      </div>
+      <div class=\"nav-item\" data-sec=\"deployd\">
+        <span class=\"nav-icon\">&#10227;</span>Deployd
+      </div>
+      <div class=\"nav-item\" data-sec=\"ssh\">
+        <span class=\"nav-icon\">&#8862;</span>SSH Keys
+      </div>
+    </nav>
+    <div class=\"sidebar-foot\"><span>{html.escape(cfg['hostname'])}</span></div>
+  </aside>
 
-      if (!services.length) {{
-        root.innerHTML = '<p class="muted">No published services.</p>';
-        return;
-      }}
+  <div class=\"main\">
+    <div class=\"topbar\">
+      <div class=\"topbar-label\">/ <span id=\"topbar-label\">Status</span></div>
+    </div>
+    <div class=\"content\">
 
-      const chips = [
-        `Total: ${{summary.total}}`,
-        `Services: ${{summary.services}}`,
-        `Apps: ${{summary.apps}}`,
-        `Public: ${{summary.public}}`,
-        `LAN+VPN: ${{summary.lanVpn}}`,
-        `LAN: ${{summary.lan}}`,
-        `WebSockets: ${{summary.websockets}}`,
-      ].map(text => `<span class="summary-chip">${{escapeHtml(text)}}</span>`).join('');
+      <!-- ── Status ── -->
+      <div class=\"section active\" id=\"section-status\">
+        <div class=\"stat-grid\" id=\"status-stats\">
+          <div class=\"stat-card\"><div class=\"stat-label\">Loading</div><div class=\"stat-value\">…</div></div>
+        </div>
+        <div class=\"card\">
+          <div class=\"card-title\">System</div>
+          <table class=\"kv-table\" id=\"status-detail\"></table>
+        </div>
+      </div>
 
-      const renderGroup = (title, entries) => {{
-        if (!entries.length) return '';
-        return `<div class="service-group"><h3>${{escapeHtml(title)}}</h3><ul class="service-list">${{entries.map(item => `
-          <li class="service-item">
-            <div><strong>${{escapeHtml(item.host)}}</strong></div>
-            <div class="muted">${{escapeHtml(item.upstream)}}</div>
-            <div class="service-meta">
-              <span class="${{accessBadgeClass(item.access)}}">${{escapeHtml(item.access)}}</span>
-              <span class="summary-chip">kind: ${{escapeHtml(item.kind)}}</span>
-              <span class="summary-chip">websockets: ${{item.websockets ? 'yes' : 'no'}}</span>
+      <!-- ── Network ── -->
+      <div class=\"section\" id=\"section-network\">
+        <div class=\"deploy-notice\">
+          &#9888; <strong>Saves overlay only.</strong> Changes do not take effect until a deployd candidate is built and confirmed by the operator.
+        </div>
+        <div class=\"card\">
+          <fieldset>
+            <legend>Domain &amp; ACME</legend>
+            <div class=\"field\" style=\"margin-top:8px\">
+              <label for=\"network-domain\">Base domain <span class=\"hint\">e.g. mundus.in</span></label>
+              <input id=\"network-domain\" placeholder=\"mundus.in\" />
             </div>
-          </li>`).join('')}}</ul></div>`;
-      }};
+            <div class=\"field\">
+              <label for=\"network-acme-email\">ACME email <span class=\"hint\">for TLS certificate requests</span></label>
+              <input id=\"network-acme-email\" placeholder=\"operator@example.com\" />
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>DNS</legend>
+            <div class=\"field\" style=\"margin-top:8px\">
+              <label for=\"network-dns-upstreams\">Upstream servers <span class=\"hint\">one per line or comma-separated, max 8</span></label>
+              <textarea id=\"network-dns-upstreams\" rows=\"3\" placeholder=\"1.1.1.1&#10;8.8.8.8\"></textarea>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Cloudflare</legend>
+            <div class=\"field\" style=\"margin-top:8px\">
+              <label for=\"network-cloudflare-zone\">Zone</label>
+              <input id=\"network-cloudflare-zone\" placeholder=\"mundus.in\" />
+            </div>
+            <div class=\"field\">
+              <label for=\"network-cloudflare-address\">Public DNS address <span class=\"hint\">IPv4 for A records</span></label>
+              <input id=\"network-cloudflare-address\" placeholder=\"203.0.113.10\" />
+            </div>
+            <div class=\"field\">
+              <label for=\"network-cloudflare-proxied\">Public proxied</label>
+              <select id=\"network-cloudflare-proxied\">
+                <option value=\"\">inherit / unset</option>
+                <option value=\"true\">true &#8212; orange cloud</option>
+                <option value=\"false\">false &#8212; DNS only</option>
+              </select>
+            </div>
+          </fieldset>
+          <fieldset class=\"reserved-fs\">
+            <legend>Cloudflared <span class=\"badge-reserved\">planning only</span></legend>
+            <p style=\"font-size:11px;color:var(--text-3);margin:6px 0 10px\">Reserved in the overlay schema for a future slice; not editable here and has no backend effect yet. No token input is available here.</p>
+            <div class=\"field\">
+              <label for=\"network-cloudflared-enable\">Enable tunnel</label>
+              <input id=\"network-cloudflared-enable\" disabled placeholder=\"(not yet active)\" />
+            </div>
+            <div class=\"field\">
+              <label for=\"network-cloudflared-tunnel-name\">Tunnel name</label>
+              <input id=\"network-cloudflared-tunnel-name\" disabled placeholder=\"(not yet active)\" />
+            </div>
+            <div class=\"field\">
+              <label for=\"network-cloudflared-token-secret\">Token secret request</label>
+              <input id=\"network-cloudflared-token-secret\" disabled placeholder=\"(not yet active)\" />
+            </div>
+          </fieldset>
+          <div class=\"save-row\">
+            <button class=\"btn btn-primary\" id=\"save-network-btn\" onclick=\"saveNetwork()\">Save network overlay</button>
+            <span id=\"network-save-status\"></span>
+          </div>
+          <pre id=\"network-result\" class=\"hidden\"></pre>
+        </div>
+      </div>
 
-      root.innerHTML = `
-        <div class="summary-grid">${{chips}}</div>
-        ${{renderGroup('Core / packaged services', byKind.service || [])}}
-        ${{renderGroup('Apps / custom endpoints', byKind.app || [])}}
-      `;
-    }}
-    function renderSecrets(payload) {{
-      const root = document.getElementById('secrets');
-      const select = document.getElementById('secret-name');
-      const inventory = payload.inventory || {{}};
-      const items = payload.items || Object.entries(inventory).map(([name, item]) => ({{ name, ...item }}));
-      const summary = payload.summary || {{
-        total: items.length,
-        pending: items.filter(item => !item.exists).length,
-        present: items.filter(item => item.exists).length,
-      }};
-      select.innerHTML = items.map(item => {{
-        const status = item.exists ? 'present' : 'pending';
-        return `<option value="${{escapeHtml(item.name)}}">${{escapeHtml(item.name)}} [${{escapeHtml(status)}}]</option>`;
-      }}).join('');
-      if (!items.length) {{
-        root.innerHTML = '<p class="muted">No secret requests.</p>';
-        return;
-      }}
+      <!-- ── Services ── -->
+      <div class=\"section\" id=\"section-services\">
+        <div class=\"card\">
+          <div class=\"card-title\">Published endpoints</div>
+          <div id=\"services\">Loading&#8230;</div>
+        </div>
+      </div>
 
-      const chips = [
-        `Total: ${{summary.total}}`,
-        `Pending: ${{summary.pending}}`,
-        `Present: ${{summary.present}}`,
-      ].map(text => `<span class="summary-chip">${{escapeHtml(text)}}</span>`).join('');
+      <!-- ── Secrets ── -->
+      <div class=\"section\" id=\"section-secrets\">
+        <div class=\"card\">
+          <div class=\"card-title\">Fulfill a secret</div>
+          <div class=\"write-only-notice\">Values are write-only and never displayed. This form fulfills secrets; it does not show stored contents.</div>
+          <div class=\"field\">
+            <label for=\"secret-name\">Secret</label>
+            <select id=\"secret-name\"></select>
+          </div>
+          <div class=\"field\">
+            <label for=\"secret-value\">Value <span class=\"hint\">cleared after submit</span></label>
+            <textarea id=\"secret-value\" rows=\"3\" placeholder=\"paste secret value&#8230;\"></textarea>
+          </div>
+          <div class=\"save-row\">
+            <button class=\"btn btn-amber\" onclick=\"fulfillSecret()\">Fulfill secret</button>
+          </div>
+          <pre id=\"secret-result\" class=\"hidden\"></pre>
+        </div>
+        <div class=\"card\">
+          <div class=\"card-title\">Secret inventory</div>
+          <div id=\"secrets\">Loading&#8230;</div>
+        </div>
+      </div>
 
-      const renderGroup = (title, entries) => {{
-        if (!entries.length) return '';
-        return `<div class="service-group"><h3>${{escapeHtml(title)}}</h3><ul class="service-list">${{entries.map(item => {{
-          const app = item.app ? `<span class="summary-chip">app: ${{escapeHtml(item.app)}}</span>` : '';
-          const owner = item.requestedBy ? `<span class="summary-chip">requestedBy: ${{escapeHtml(item.requestedBy)}}</span>` : '';
-          const desc = item.description ? `<div class="muted">${{escapeHtml(item.description)}}</div>` : '';
-          return `<li class="service-item">
-            <div><strong>${{escapeHtml(item.name)}}</strong></div>
+      <!-- ── Deployd ── -->
+      <div class=\"section\" id=\"section-deployd\">
+        <div class=\"card\">
+          <div class=\"card-title\">Deploy actions</div>
+          <p style=\"font-size:12px;color:var(--text-2);margin-bottom:14px\">
+            Managed deploy path: request &#8594; verify &#8594; confirm/rollback via deployd.<br />
+            Do not use <code>nixos-rebuild switch</code> for managed rollouts.
+          </p>
+          <div class=\"save-row\">
+            <button class=\"btn btn-primary\" onclick=\"deploy()\">&#10227; Request deploy</button>
+          </div>
+          <pre id=\"deploy-result\" class=\"hidden\"></pre>
+        </div>
+      </div>
+
+      <!-- ── SSH Keys ── -->
+      <div class=\"section\" id=\"section-ssh\">
+        <div class=\"card\">
+          <div class=\"card-title\">Authorized keys</div>
+          <div id=\"ssh-list\">Loading&#8230;</div>
+        </div>
+        <div class=\"card\">
+          <div class=\"card-title\">Add key</div>
+          <div class=\"field\">
+            <label for=\"ssh-user\">User</label>
+            <select id=\"ssh-user\">
+              <option value=\"root\">root</option>
+              <option value=\"tanmay\">tanmay</option>
+            </select>
+          </div>
+          <div class=\"field\">
+            <label for=\"ssh-key\">Public key</label>
+            <textarea id=\"ssh-key\" rows=\"3\" placeholder=\"ssh-ed25519 AAAA&#8230; comment\"></textarea>
+          </div>
+          <div class=\"save-row\">
+            <button class=\"btn btn-primary\" onclick=\"addKey()\">Add SSH key</button>
+            <span id=\"ssh-result\"></span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<script>
+  // ── Nav switching ──
+  const navItems = document.querySelectorAll('.nav-item');
+  const sections = document.querySelectorAll('.section');
+  navItems.forEach(item => {{
+    item.addEventListener('click', () => {{
+      navItems.forEach(n => n.classList.remove('active'));
+      sections.forEach(s => s.classList.remove('active'));
+      item.classList.add('active');
+      document.getElementById('section-' + item.dataset.sec).classList.add('active');
+      document.getElementById('topbar-label').textContent = item.textContent.trim();
+    }});
+  }});
+
+  // ── API helpers ──
+  async function getJson(path) {{
+    const r = await fetch(path);
+    return r.json();
+  }}
+  async function postJson(path, payload) {{
+    const r = await fetch(path, {{ method: 'POST', headers: {{'Content-Type': 'application/json'}}, body: JSON.stringify(payload) }});
+    return r.json();
+  }}
+  function escapeHtml(v) {{
+    return String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+  }}
+  function chip(text, cls) {{ return `<span class="chip ${{cls || ''}}">${{escapeHtml(text)}}</span>`; }}
+
+  // ── Status ──
+  function renderStatus(s) {{
+    const stats = document.getElementById('status-stats');
+    const detail = document.getElementById('status-detail');
+    const pending = s.pendingSecretCount || 0;
+    const rows = [
+      ['Hostname', s.hostname,                                                         ''],
+      ['Domain',   s.domain || '—',                                               ''],
+      ['Version',  s.version,                                                          ''],
+      ['Deployd',  s.deploydEnabled ? 'enabled' : 'disabled',                          s.deploydEnabled ? 'pill pill-green' : 'pill pill-amber'],
+      ['Services', String(s.serviceCount ?? '—'),                                 ''],
+      ['Pending',  String(pending) + (pending ? ' secret' + (pending > 1 ? 's' : '') : ' secrets'), pending ? 'pill pill-amber' : ''],
+    ];
+    stats.innerHTML = rows.map(([label, val, cls]) => `
+      <div class="stat-card">
+        <div class="stat-label">${{escapeHtml(label)}}</div>
+        <div class="stat-value">${{cls ? `<span class="${{cls}}">${{escapeHtml(val)}}</span>` : escapeHtml(val)}}</div>
+      </div>`).join('');
+    detail.innerHTML = [
+      ['DNS records',     String(s.dnsRecordCount     ?? '—')],
+      ['Secret requests', String(s.secretRequestCount ?? '—')],
+    ].map(([k,v]) => `<tr><td class="kv-key">${{escapeHtml(k)}}</td><td class="kv-val">${{escapeHtml(v)}}</td></tr>`).join('');
+    const badge = document.getElementById('pending-badge');
+    badge.textContent = pending;
+    badge.classList.toggle('hidden', !pending);
+  }}
+
+  // ── SSH Keys ──
+  function renderKeys(ssh) {{
+    const root = document.getElementById('ssh-list');
+    const users = Object.entries(ssh);
+    if (!users.length) {{ root.innerHTML = '<p style="color:var(--text-3)">No managed users.</p>'; return; }}
+    root.innerHTML = users.map(([user, cfg]) => {{
+      const keys = cfg.authorizedKeys || [];
+      const keyHtml = keys.length
+        ? keys.map(k => {{
+            const parts = k.split(' ');
+            const type    = parts[0] || '';
+            const comment = parts.length > 2 ? parts.slice(2).join(' ') : '';
+            const fp      = parts[1] ? parts[1].slice(0, 36) + '…' : k;
+            return `<div class="key-item">
+              <div class="key-type">${{escapeHtml(type)}}</div>
+              <div class="key-fp">${{escapeHtml(fp)}}</div>
+              ${{comment ? `<div class="key-comment">${{escapeHtml(comment)}}</div>` : ''}}
+            </div>`;
+          }}).join('')
+        : '<p style="font-size:11px;color:var(--text-3);padding:6px 0">No authorized keys.</p>';
+      return `<div class="group-hdr">${{escapeHtml(user)}}</div>${{keyHtml}}`;
+    }}).join('');
+  }}
+
+  // ── Services ──
+  function accessChip(access) {{
+    if (access === 'public')  return chip(access, 'chip-pub');
+    if (access === 'lan+vpn') return chip(access, 'chip-vpn');
+    return chip(access, 'chip-lan');
+  }}
+  function renderServices(payload) {{
+    const root = document.getElementById('services');
+    const services = payload.services || [];
+    const byKind = payload.byKind || {{
+      service: services.filter(i => i.kind === 'service'),
+      app:     services.filter(i => i.kind === 'app'),
+    }};
+    const summary = payload.summary || {{
+      total:  services.length,
+      public: services.filter(i => i.access === 'public').length,
+      lanVpn: services.filter(i => i.access === 'lan+vpn').length,
+      lan:    services.filter(i => i.access === 'lan').length,
+    }};
+    if (!services.length) {{ root.innerHTML = '<p style="color:var(--text-3)">No published services.</p>'; return; }}
+    const renderGroup = (title, items) => {{
+      if (!items.length) return '';
+      return `<div class="group-hdr">${{escapeHtml(title)}}</div>
+        <ul class="item-list">${{items.map(item => `
+          <li class="item">
+            <div class="item-host">${{escapeHtml(item.host)}}</div>
+            <div class="item-upstream">${{escapeHtml(item.upstream)}}</div>
+            <div class="item-meta">
+              ${{accessChip(item.access)}}
+              ${{item.websockets ? chip('websockets') : ''}}
+            </div>
+          </li>`).join('')}}</ul>`;
+    }};
+    root.innerHTML = `
+      <div class="summary-row">
+        ${{chip(summary.total + ' total')}}
+        ${{chip(summary.public + ' public', 'chip-pub')}}
+        ${{chip(summary.lanVpn + ' lan+vpn', 'chip-vpn')}}
+        ${{chip(summary.lan + ' lan', 'chip-lan')}}
+      </div>
+      ${{renderGroup('Core / packaged services', byKind.service || [])}}
+      ${{renderGroup('Apps / custom endpoints', byKind.app || [])}}`;
+  }}
+
+  // ── Secrets ──
+  function renderSecrets(payload) {{
+    const root   = document.getElementById('secrets');
+    const select = document.getElementById('secret-name');
+    const inventory = payload.inventory || {{}};
+    const items = payload.items || Object.entries(inventory).map(([name, item]) => ({{ name, ...item }}));
+    const summary = payload.summary || {{
+      total:   items.length,
+      pending: items.filter(i => !i.exists).length,
+      present: items.filter(i =>  i.exists).length,
+    }};
+    select.innerHTML = items.map(i => {{
+      const status = i.exists ? 'present' : 'pending';
+      return `<option value="${{escapeHtml(i.name)}}">${{escapeHtml(i.name)}} [${{status}}]</option>`;
+    }}).join('');
+    if (!items.length) {{ root.innerHTML = '<p style="color:var(--text-3)">No secret requests.</p>'; return; }}
+    const renderGroup = (title, entries) => {{
+      if (!entries.length) return '';
+      return `<div class="group-hdr">${{escapeHtml(title)}}</div>
+        <ul class="item-list">${{entries.map(i => {{
+          const desc = i.description ? `<div class="item-desc">${{escapeHtml(i.description)}}</div>` : '';
+          const sc   = i.exists ? 'chip-present' : 'chip-pending';
+          const st   = i.exists ? 'present' : 'pending';
+          return `<li class="item">
+            <div class="item-host">${{escapeHtml(i.name)}}</div>
             ${{desc}}
-            <div class="service-meta">
-              <span class="summary-chip">status: ${{item.exists ? 'present' : 'pending'}}</span>
-              ${{app}}
-              ${{owner}}
+            <div class="item-meta">
+              <span class="chip ${{sc}}">${{st}}</span>
+              ${{i.requestedBy ? chip('req: ' + i.requestedBy) : ''}}
+              ${{i.app ? chip('app: ' + i.app) : ''}}
             </div>
           </li>`;
-        }}).join('')}}</ul></div>`;
-      }};
+        }}).join('')}}</ul>`;
+    }};
+    root.innerHTML = `
+      <div class="summary-row">
+        ${{chip(summary.total + ' total')}}
+        ${{chip(summary.pending + ' pending', 'chip-pending')}}
+        ${{chip(summary.present + ' present', 'chip-present')}}
+      </div>
+      ${{renderGroup('Pending', items.filter(i => !i.exists))}}
+      ${{renderGroup('Present', items.filter(i => i.exists))}}`;
+  }}
 
-      const pendingItems = items.filter(item => !item.exists);
-      const presentItems = items.filter(item => item.exists);
-      root.innerHTML = `
-        <div class="summary-grid">${{chips}}</div>
-        ${{renderGroup('Pending requests', pendingItems)}}
-        ${{renderGroup('Present secrets', presentItems)}}
-      `;
-    }}
-    async function fulfillSecret() {{
-      const payload = await postJson('/api/secrets/fulfill', {{ secretName: document.getElementById('secret-name').value, value: document.getElementById('secret-value').value }});
-      document.getElementById('secret-result').textContent = JSON.stringify(payload, null, 2);
-      document.getElementById('secret-value').value = '';
-      await refresh();
-    }}
-    function parseNullableString(value) {{
-      const trimmed = String(value || '').trim();
-      return trimmed === '' ? null : trimmed;
-    }}
-    function parseNullableBool(value) {{
-      if (value === '') return null;
-      return value === 'true';
-    }}
-    function parseDnsUpstreams(value) {{
-      const items = String(value || '')
-        .split(/[\n,]/)
-        .map(item => item.trim())
-        .filter(Boolean);
-      return items.length ? items : null;
-    }}
-    function populateNetwork(payload) {{
-      const network = payload.network || {{}};
-      document.getElementById('network-domain').value = (network.domain && network.domain.base) || payload.effectiveDomain || '';
-      document.getElementById('network-acme-email').value = (network.acme && network.acme.email) || '';
-      document.getElementById('network-dns-upstreams').value = ((network.dns && network.dns.upstreamServers) || []).join('\n');
-      document.getElementById('network-cloudflare-zone').value = (network.cloudflare && network.cloudflare.zone) || '';
-      document.getElementById('network-cloudflare-address').value = (network.cloudflare && network.cloudflare.publicDnsAddress) || '';
-      const proxied = network.cloudflare ? network.cloudflare.publicProxied : null;
-      document.getElementById('network-cloudflare-proxied').value = proxied === null || proxied === undefined ? '' : String(proxied);
-    }}
-    async function saveNetwork() {{
-      const btn = document.getElementById('save-network-btn');
-      const statusDiv = document.getElementById('network-save-status');
-      const resultPre = document.getElementById('network-result');
-      btn.disabled = true;
-      btn.textContent = 'Saving…';
-      statusDiv.className = '';
-      statusDiv.textContent = '';
-      resultPre.classList.add('hidden');
-      try {{
-        const payload = await postJson('/api/config/network', {{
-          domain: {{ base: parseNullableString(document.getElementById('network-domain').value) }},
-          acme: {{ email: parseNullableString(document.getElementById('network-acme-email').value) }},
-          dns: {{ upstreamServers: parseDnsUpstreams(document.getElementById('network-dns-upstreams').value) }},
-          cloudflare: {{
-            zone: parseNullableString(document.getElementById('network-cloudflare-zone').value),
-            publicDnsAddress: parseNullableString(document.getElementById('network-cloudflare-address').value),
-            publicProxied: parseNullableBool(document.getElementById('network-cloudflare-proxied').value),
-          }},
-        }});
-        if (payload.ok) {{
-          statusDiv.className = 'status-ok';
-          statusDiv.textContent = 'Overlay saved. Deploy through deployd to apply.';
-          await refresh();
-        }} else {{
-          statusDiv.className = 'status-err';
-          statusDiv.textContent = 'Error: ' + (payload.error || 'unknown error');
-          resultPre.textContent = JSON.stringify(payload, null, 2);
-          resultPre.classList.remove('hidden');
-        }}
-      }} catch (e) {{
-        statusDiv.className = 'status-err';
-        statusDiv.textContent = 'Request failed: ' + e.message;
-      }} finally {{
-        btn.disabled = false;
-        btn.textContent = 'Save network overlay';
+  // ── Secret fulfillment ──
+  async function fulfillSecret() {{
+    const result = document.getElementById('secret-result');
+    const payload = await postJson('/api/secrets/fulfill', {{
+      secretName: document.getElementById('secret-name').value,
+      value: document.getElementById('secret-value').value,
+    }});
+    result.textContent = JSON.stringify(payload, null, 2);
+    result.classList.remove('hidden');
+    document.getElementById('secret-value').value = '';
+    await refresh();
+  }}
+
+  // ── Network ──
+  function parseNullableString(v) {{ const t = String(v || '').trim(); return t || null; }}
+  function parseNullableBool(v)   {{ return v === '' ? null : v === 'true'; }}
+  function parseDnsUpstreams(v)   {{
+    const items = String(v || '').split(/[\n,]/).map(s => s.trim()).filter(Boolean);
+    return items.length ? items : null;
+  }}
+  function populateNetwork(payload) {{
+    const n = payload.network || {{}};
+    document.getElementById('network-domain').value             = (n.domain     && n.domain.base)             || payload.effectiveDomain || '';
+    document.getElementById('network-acme-email').value         = (n.acme       && n.acme.email)               || '';
+    document.getElementById('network-dns-upstreams').value      = ((n.dns       && n.dns.upstreamServers)      || []).join('\n');
+    document.getElementById('network-cloudflare-zone').value    = (n.cloudflare && n.cloudflare.zone)          || '';
+    document.getElementById('network-cloudflare-address').value = (n.cloudflare && n.cloudflare.publicDnsAddress) || '';
+    const proxied = n.cloudflare ? n.cloudflare.publicProxied : null;
+    document.getElementById('network-cloudflare-proxied').value = proxied == null ? '' : String(proxied);
+  }}
+  async function saveNetwork() {{
+    const btn    = document.getElementById('save-network-btn');
+    const status = document.getElementById('network-save-status');
+    const pre    = document.getElementById('network-result');
+    btn.disabled = true; btn.textContent = 'Saving…';
+    status.className = ''; status.textContent = '';
+    pre.classList.add('hidden');
+    try {{
+      const payload = await postJson('/api/config/network', {{
+        domain:     {{ base: parseNullableString(document.getElementById('network-domain').value) }},
+        acme:       {{ email: parseNullableString(document.getElementById('network-acme-email').value) }},
+        dns:        {{ upstreamServers: parseDnsUpstreams(document.getElementById('network-dns-upstreams').value) }},
+        cloudflare: {{
+          zone:             parseNullableString(document.getElementById('network-cloudflare-zone').value),
+          publicDnsAddress: parseNullableString(document.getElementById('network-cloudflare-address').value),
+          publicProxied:    parseNullableBool(document.getElementById('network-cloudflare-proxied').value),
+        }},
+      }});
+      if (payload.ok) {{
+        status.className = 'save-ok';
+        status.textContent = '✓ Overlay saved — deploy through deployd to apply.';
+        await refresh();
+      }} else {{
+        status.className = 'save-err';
+        status.textContent = '✗ ' + (payload.error || 'unknown error');
+        pre.textContent = JSON.stringify(payload, null, 2);
+        pre.classList.remove('hidden');
       }}
+    }} catch(e) {{
+      status.className = 'save-err';
+      status.textContent = '✗ Request failed: ' + e.message;
+    }} finally {{
+      btn.disabled = false; btn.textContent = 'Save network overlay';
     }}
-    async function addKey() {{
-      const payload = await postJson('/api/config/ssh-key/add', {{ user: document.getElementById('ssh-user').value, publicKey: document.getElementById('ssh-key').value }});
-      document.getElementById('ssh-result').textContent = JSON.stringify(payload, null, 2);
-      document.getElementById('ssh-key').value = '';
-      await refresh();
-    }}
-    async function deploy() {{
-      const payload = await postJson('/api/deployd/deploy', {{}});
-      document.getElementById('deploy-result').textContent = JSON.stringify(payload, null, 2);
-    }}
-    refresh();
-  </script>
+  }}
+
+  // ── SSH ──
+  async function addKey() {{
+    const result  = document.getElementById('ssh-result');
+    const payload = await postJson('/api/config/ssh-key/add', {{
+      user: document.getElementById('ssh-user').value,
+      publicKey: document.getElementById('ssh-key').value,
+    }});
+    result.className  = payload.ok ? 'save-ok' : 'save-err';
+    result.textContent = payload.ok ? '✓ Key added' : ('✗ ' + (payload.error || 'error'));
+    document.getElementById('ssh-key').value = '';
+    await refresh();
+  }}
+
+  // ── Deploy ──
+  async function deploy() {{
+    const pre = document.getElementById('deploy-result');
+    const payload = await postJson('/api/deployd/deploy', {{}});
+    pre.textContent = JSON.stringify(payload, null, 2);
+    pre.classList.remove('hidden');
+  }}
+
+  // ── Refresh (parallel fetches) ──
+  async function refresh() {{
+    const [status, managed, network, services, secrets] = await Promise.all([
+      getJson('/api/status'),
+      getJson('/api/user-managed'),
+      getJson('/api/config/network'),
+      getJson('/api/services'),
+      getJson('/api/secrets/inventory'),
+    ]);
+    renderStatus(status);
+    renderKeys(managed.ssh || {{}});
+    populateNetwork(network);
+    renderServices(services);
+    renderSecrets(secrets);
+  }}
+
+  refresh();
+</script>
 </body>
 </html>"""
 

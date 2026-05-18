@@ -37,9 +37,9 @@ pkgs.testers.runNixOSTest {
     vm.succeed("jq -e '.inventory[\"wellness-app-env\"].requestedBy == \"wellness-main\" and .inventory[\"forgejo-initial-admin-password\"].app == \"forgejo\"' /tmp/secrets.json")
 
     vm.succeed("curl -sS http://127.0.0.1:9080/ > /tmp/dashboard.html")
-    vm.succeed("grep -F 'Pending and fulfilled secret requests. Values are write-only and never shown back.' /tmp/dashboard.html")
+    vm.succeed("grep -F 'Values are write-only and never displayed.' /tmp/dashboard.html")
     vm.succeed("grep -F 'function renderSecrets(payload)' /tmp/dashboard.html")
-    vm.succeed("grep -F 'Pending requests' /tmp/dashboard.html")
-    vm.succeed("grep -F 'Present secrets' /tmp/dashboard.html")
+    vm.succeed("grep -F 'chip-pending' /tmp/dashboard.html")
+    vm.succeed("grep -F 'chip-present' /tmp/dashboard.html")
   '';
 }

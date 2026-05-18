@@ -59,10 +59,10 @@ pkgs.testers.runNixOSTest {
     vm.succeed("jq -e '.byKind.service[0].host == \"home-assistant.mundus.in\" and .byKind.app[0].host == \"wellness.mundus.in\"' /tmp/services.json")
 
     vm.succeed("curl -sS http://127.0.0.1:9080/ > /tmp/dashboard.html")
-    vm.succeed("grep -F 'Published endpoints grouped by type and access policy.' /tmp/dashboard.html")
+    vm.succeed("grep -F 'Published endpoints' /tmp/dashboard.html")
     vm.succeed("grep -F 'function renderServices(payload)' /tmp/dashboard.html")
     vm.succeed("grep -F 'Core / packaged services' /tmp/dashboard.html")
     vm.succeed("grep -F 'Apps / custom endpoints' /tmp/dashboard.html")
-    vm.succeed("grep -F 'summary-chip' /tmp/dashboard.html")
+    vm.succeed("grep -F 'chip-pub' /tmp/dashboard.html")
   '';
 }
