@@ -4,19 +4,19 @@
   pkgs,
   ...
 }: let
-  cfg = config.homelab.home-assistant;
-  router = config.homelab.router;
+  cfg = config.homelab.core.services.homeAssistant;
+  router = config.homelab.core.network.router;
   lanIp = lib.head (lib.splitString "/" router.lanAddress);
   mqttHostDefault =
-    if (config.homelab.mqtt.enable or false) && (config.homelab.mqtt.bindToLan or false)
+    if (config.homelab.core.services.mqtt.enable or false) && (config.homelab.core.services.mqtt.bindToLan or false)
     then
-      if config.homelab.netns.enable or false
-      then config.homelab.netns.ip
+      if config.homelab.core.network.netns.enable or false
+      then config.homelab.core.network.netns.ip
       else lanIp
     else "127.0.0.1";
   apiHostDefault =
-    if config.homelab.netns.enable or false
-    then config.homelab.netns.ip
+    if config.homelab.core.network.netns.enable or false
+    then config.homelab.core.network.netns.ip
     else "127.0.0.1";
   apiUrlDefault = "http://${apiHostDefault}:${toString cfg.port}";
   haApiScript = name: text:
@@ -28,8 +28,8 @@
       ];
     };
   tokenFile =
-    if config.homelab.secrets.homeAssistant.enable or false
-    then toString config.homelab.secrets.homeAssistant.tokenFile
+    if config.homelab.core.secrets.materialization.homeAssistant.enable or false
+    then toString config.homelab.core.secrets.materialization.homeAssistant.tokenFile
     else "/run/secrets/home_assistant_long_lived_token";
   authHeader = ''
     : "''${HASS_SERVER:=${apiUrlDefault}}"
@@ -93,7 +93,7 @@ in {
     mqtt = {
       enable = lib.mkOption {
         type = lib.types.bool;
-        default = config.homelab.mqtt.enable or false;
+        default = config.homelab.core.services.mqtt.enable or false;
         description = "Enable Home Assistant's MQTT integration.";
       };
 
@@ -105,7 +105,7 @@ in {
 
       port = lib.mkOption {
         type = lib.types.port;
-        default = config.homelab.mqtt.port or 1883;
+        default = config.homelab.core.services.mqtt.port or 1883;
         description = "MQTT broker port for Home Assistant to connect to.";
       };
 

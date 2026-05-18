@@ -1,10 +1,11 @@
-{ pkgs, lib, nixosSystem, compatCoreServicesModule, compatCoreDataModule, sopsModule, homelabModules }:
+{ pkgs, lib, nixosSystem, compatCoreServicesModule, compatCoreServicesHostLocalModule, compatCoreDataModule, sopsModule, homelabModules }:
 let
   minimalConfig = (nixosSystem {
     system = pkgs.stdenv.hostPlatform.system;
     modules = [
       sopsModule
       compatCoreServicesModule
+      compatCoreServicesHostLocalModule
       compatCoreDataModule
       homelabModules.router
       homelabModules.netns

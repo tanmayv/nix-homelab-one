@@ -4,12 +4,12 @@
   pkgs,
   ...
 }: let
-  cfg = config.homelab.lan-dashboard;
-  router = config.homelab.router;
+  cfg = config.homelab.core.services.lanDashboard;
+  router = config.homelab.core.network.router;
   lanIp = lib.head (lib.splitString "/" router.lanAddress);
   bindIp =
-    if (config.homelab.netns.enable or false) && (config.homelab.netns.runNginx or true)
-    then config.homelab.netns.ip
+    if (config.homelab.core.network.netns.enable or false) && (config.homelab.core.network.netns.runNginx or true)
+    then config.homelab.core.network.netns.ip
     else lanIp;
 
   stateDir = "/var/lib/homelab-lan-dashboard";
@@ -230,14 +230,14 @@ in {
         };
       };
 
-      homelab.router.dns.aRecords = lib.mkIf config.homelab.router.dns.enable (lib.mkAfter [
+      homelab.router.dns.aRecords = lib.mkIf config.homelab.core.network.router.dns.enable (lib.mkAfter [
         {
           name = cfg.vhost;
           address = bindIp;
         }
       ]);
 
-      homelab.firewall.extraLanTcpPorts = lib.mkIf config.homelab.firewall.enable (lib.mkAfter [cfg.port]);
+      homelab.firewall.extraLanTcpPorts = lib.mkIf config.homelab.core.network.firewall.enable (lib.mkAfter [cfg.port]);
 
       # Generate the dashboard at least once during activation so the vhost
       # never starts with an empty directory (which yields 403 for `/`).

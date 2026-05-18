@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: let
-  cfg = config.homelab.neovim;
+  cfg = config.homelab.core.operatorTools.neovim;
 in {
   options.homelab.neovim = {
     enable = lib.mkEnableOption "Neovim";

@@ -3,7 +3,7 @@
   lib,
   ...
 }: let
-  cfg = config.homelab.databases;
+  cfg = config.homelab.core.data.databases;
 in {
   options.homelab.databases.postgresql = {
     enable = lib.mkEnableOption "shared PostgreSQL instance for homelab services";

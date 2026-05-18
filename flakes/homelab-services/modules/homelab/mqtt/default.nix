@@ -3,12 +3,12 @@
   lib,
   ...
 }: let
-  cfg = config.homelab.mqtt;
-  router = config.homelab.router;
+  cfg = config.homelab.core.services.mqtt;
+  router = config.homelab.core.network.router;
   lanIp = lib.head (lib.splitString "/" router.lanAddress);
   bindIp =
-    if config.homelab.netns.enable or false
-    then config.homelab.netns.ip
+    if config.homelab.core.network.netns.enable or false
+    then config.homelab.core.network.netns.ip
     else lanIp;
 in {
   options.homelab.mqtt = {
@@ -64,6 +64,6 @@ in {
       ];
     };
 
-    homelab.firewall.extraLanTcpPorts = lib.mkIf config.homelab.firewall.enable (lib.mkAfter [cfg.port]);
+    homelab.firewall.extraLanTcpPorts = lib.mkIf config.homelab.core.network.firewall.enable (lib.mkAfter [cfg.port]);
   };
 }

@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: let
-  cfg = config.homelab.gpgAgent;
+  cfg = config.homelab.core.security.gpgAgent;
   userHome =
     if cfg.homeDirectory != null
     then cfg.homeDirectory

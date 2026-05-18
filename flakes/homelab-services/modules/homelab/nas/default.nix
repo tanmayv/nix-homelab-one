@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: let
-  cfg = config.homelab.nas;
+  cfg = config.homelab.core.storage.nas;
 
   shareType = lib.types.submodule ({name, ...}: {
     options = {

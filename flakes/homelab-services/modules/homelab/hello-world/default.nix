@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: let
-  cfg = config.homelab.helloWorld;
+  cfg = config.homelab.core.fixtures.helloWorld;
   siteDir = pkgs.writeTextDir "index.html" cfg.html;
 in {
   options.homelab.helloWorld = {
@@ -54,7 +54,7 @@ in {
 
       host = lib.mkOption {
         type = lib.types.str;
-        default = "test.${config.homelab.router.domain}";
+        default = "test.${config.homelab.core.network.router.domain}";
         description = "Hostname to register in homelab.services.";
       };
 

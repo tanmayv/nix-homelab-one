@@ -92,6 +92,7 @@
       homelab-namespace-compat-deployd = import ./core/namespace-compat-deployd.nix;
       homelab-namespace-compat-extensions = import ./core/namespace-compat-extensions.nix;
       homelab-namespace-compat-core-services = import ./core/namespace-compat-core-services.nix;
+      homelab-namespace-compat-core-services-host-local = import ./core/namespace-compat-core-services-host-local.nix;
       homelab-namespace-compat-core-data = import ./core/namespace-compat-core-data.nix;
       homelab-control-plane = import ./core/control-plane.nix;
       homelab-ai-managed = import ./homelab/ai-managed-module.nix;
@@ -118,6 +119,7 @@
           self.nixosModules.homelab-namespace-compat-deployd
           self.nixosModules.homelab-namespace-compat-extensions
           self.nixosModules.homelab-namespace-compat-core-services
+          self.nixosModules.homelab-namespace-compat-core-services-host-local
           self.nixosModules.homelab-namespace-compat-core-data
           self.nixosModules.homelab-control-plane
           {
@@ -172,6 +174,8 @@
           self.nixosModules.homelab-user-managed-interface
           self.nixosModules.homelab-namespace-compat
           self.nixosModules.homelab-namespace-compat-edge
+          self.nixosModules.homelab-namespace-compat-core-services
+          self.nixosModules.homelab-namespace-compat-core-data
           self.nixosModules.homelab-control-plane
           {
             homelab.userManaged = import ./homelab/user-managed.nix;
@@ -256,6 +260,7 @@
         inherit pkgs lib homelabModules;
         nixosSystem = lib.nixosSystem;
         compatCoreServicesModule = self.nixosModules.homelab-namespace-compat-core-services;
+        compatCoreServicesHostLocalModule = self.nixosModules.homelab-namespace-compat-core-services-host-local;
         compatCoreDataModule = self.nixosModules.homelab-namespace-compat-core-data;
         sopsModule = self.nixosModules.sops;
       };
