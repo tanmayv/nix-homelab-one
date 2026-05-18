@@ -40,8 +40,8 @@
       "metadataPath": "extensions/packs/music-playlists/metadata.json",
       "approvedRevisions": [
         {
-          "rev": "2e6c70f34338d2b2f5e0cb04ece9ea3df0656dd5",
-          "approvedAt": "2026-05-18T04:02:31Z",
+          "rev": "90163149478f58fe4c4e4b8a150d7330f752f188",
+          "approvedAt": "2026-05-18T04:20:00Z",
           "approvedBy": "tanmay",
           "note": "music helper canary metadata skeleton before runtime helper implementation"
         }

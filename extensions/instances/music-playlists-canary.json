@@ -5,7 +5,7 @@
   "enabled": true,
   "targetHost": "dawnstar",
   "sourceId": "music-playlists-pack",
-  "revision": "2e6c70f34338d2b2f5e0cb04ece9ea3df0656dd5",
+  "revision": "90163149478f58fe4c4e4b8a150d7330f752f188",
   "packId": "music-playlists",
   "settings": {
     "mediaRoot": "/mnt/nas/media/Music",
