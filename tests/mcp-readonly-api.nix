@@ -1,0 +1,201 @@
+{
+  pkgs,
+  orchestrationModule,
+  mcpModule,
+}: let
+  invalidJsonServer = pkgs.writeText "invalid-json-server.py" ''
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b"not-json")
+
+    ThreadingHTTPServer(("127.0.0.1", 9082), Handler).serve_forever()
+  '';
+
+  richControlPlaneServer = pkgs.writeText "rich-control-plane-server.py" ''
+    import json
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    RESPONSES = {
+        "/api/secrets/inventory": {
+            "ok": True,
+            "summary": {"total": 1, "pending": 1, "present": 0},
+            "items": [
+                {
+                    "name": "demo-secret",
+                    "app": "demo-app",
+                    "requestedBy": "demo-instance",
+                    "description": "demo secret",
+                    "exists": False,
+                    "path": "/run/secrets/demo-secret",
+                    "owner": "root",
+                    "group": "root",
+                    "mode": "0400",
+                    "fileName": "demo.yaml",
+                    "restartUnits": ["demo.service"],
+                    "token": "secret-token",
+                }
+            ],
+        },
+    }
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def do_GET(self):
+            payload = RESPONSES.get(self.path, {"ok": False, "error": "not found"})
+            self.send_response(200 if self.path in RESPONSES else 404)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(payload).encode("utf-8"))
+
+    ThreadingHTTPServer(("127.0.0.1", 9083), Handler).serve_forever()
+  '';
+in
+  pkgs.testers.runNixOSTest {
+    name = "mcp-readonly-api";
+
+    nodes.vm = { lib, ... }: {
+      imports = [
+        ../hosts/deployd-vm
+        orchestrationModule
+        mcpModule
+      ];
+
+      homelab.core.mcp.readOnly.enable = true;
+
+      systemd.services.invalid-json-server = {
+        description = "Invalid JSON backend fixture";
+        wantedBy = ["multi-user.target"];
+        after = ["network-online.target"];
+        wants = ["network-online.target"];
+        serviceConfig = {
+          Type = "simple";
+          ExecStart = "${pkgs.python3}/bin/python3 ${invalidJsonServer}";
+          Restart = "always";
+          RestartSec = "1s";
+        };
+      };
+
+      systemd.services.rich-control-plane-server = {
+        description = "Rich control-plane backend fixture";
+        wantedBy = ["multi-user.target"];
+        after = ["network-online.target"];
+        wants = ["network-online.target"];
+        serviceConfig = {
+          Type = "simple";
+          ExecStart = "${pkgs.python3}/bin/python3 ${richControlPlaneServer}";
+          Restart = "always";
+          RestartSec = "1s";
+        };
+      };
+    };
+
+    testScript = ''
+      start_all()
+
+      vm.wait_for_unit("multi-user.target")
+      vm.wait_for_unit("homelab-control-plane.service")
+      vm.wait_for_unit("homelab-mcp-readonly.service")
+      vm.wait_for_unit("invalid-json-server.service")
+      vm.wait_for_unit("rich-control-plane-server.service")
+      vm.wait_for_open_port(9080)
+      vm.wait_for_open_port(9091)
+      vm.wait_for_open_port(9082)
+      vm.wait_for_open_port(9083)
+
+      vm.succeed("""
+        jq '.services = [
+          {"kind":"service","host":"ha.mundus.in","access":"lan+vpn","upstream":"http://127.0.0.1:8123","websockets":true},
+          {"kind":"app","host":"hello.mundus.in","access":"lan","upstream":"http://127.0.0.1:8088","websockets":false}
+        ]' /etc/homelab-control-plane/config.json > /tmp/control-plane-config.json
+        mv /tmp/control-plane-config.json /etc/homelab-control-plane/config.json
+        systemctl restart homelab-control-plane.service
+      """)
+
+      vm.wait_for_unit("homelab-control-plane.service")
+      vm.wait_for_open_port(9080)
+      vm.wait_for_unit("homelab-mcp-readonly.service")
+      vm.wait_for_open_port(9091)
+
+      vm.succeed("curl -sS http://127.0.0.1:9091/health | jq -e '.ok == true and .service == \"homelab-mcp-readonly\"'")
+      vm.succeed("ss -ltn '( sport = :9091 )' | grep -F '127.0.0.1:9091'")
+      vm.fail("ss -ltn '( sport = :9091 )' | grep -F '0.0.0.0:9091'")
+
+      vm.succeed("systemctl cat homelab-mcp-readonly.service > /tmp/mcp-unit.txt")
+      vm.succeed("grep -F 'DynamicUser=true' /tmp/mcp-unit.txt")
+      vm.succeed("grep -F 'NoNewPrivileges=true' /tmp/mcp-unit.txt")
+      vm.succeed("grep -F 'ProtectSystem=strict' /tmp/mcp-unit.txt")
+      vm.succeed("grep -F 'ProtectHome=true' /tmp/mcp-unit.txt")
+      vm.succeed("grep -F 'PrivateTmp=true' /tmp/mcp-unit.txt")
+      vm.succeed("grep -F 'RestrictAddressFamilies=' /tmp/mcp-unit.txt")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' http://127.0.0.1:9091/mcp | jq -e '.result.protocolVersion == "2024-11-05" and .result.serverInfo.name == "homelab-mcp-readonly"'""")
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' http://127.0.0.1:9091/mcp > /tmp/mcp-tools.json""")
+      vm.succeed("""jq -e '(.result.tools | length) == 5 and ([.result.tools[].name] | sort) == [\"get_deployd_health\",\"get_deployd_status\",\"get_status\",\"list_secret_requests\",\"list_services\"]' /tmp/mcp-tools.json""")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-status.json""")
+      vm.succeed("jq -e '.result.isError == false and .result.structuredContent.ok == true and .result.structuredContent.deploydEnabled == true and .result.structuredContent.secretRequestCount == 2 and .result.structuredContent.pendingSecretCount == 1' /tmp/mcp-status.json")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_services","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-services.json""")
+      vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.summary.total == 2 and .result.structuredContent.summary.services == 1 and .result.structuredContent.summary.apps == 1 and .result.structuredContent.services[0].upstream == \"http://127.0.0.1:8123\" and .result.structuredContent.services[1].upstream == \"http://127.0.0.1:8088\"' /tmp/mcp-services.json""")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"list_secret_requests","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-secrets-all.json""")
+      vm.succeed("jq -e '.result.isError == false and .result.structuredContent.summary.total == 2 and .result.structuredContent.summary.pending == 1 and .result.structuredContent.summary.present == 1' /tmp/mcp-secrets-all.json")
+      vm.succeed("""jq -e 'all(.result.structuredContent.items[]; has(\"name\") and has(\"app\") and has(\"requestedBy\") and has(\"description\") and has(\"exists\") and (has(\"path\") | not) and (has(\"owner\") | not) and (has(\"group\") | not) and (has(\"mode\") | not) and (has(\"fileName\") | not) and (has(\"restartUnits\") | not))' /tmp/mcp-secrets-all.json""")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"list_secret_requests","arguments":{"status":"pending"}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-secrets-pending.json""")
+      vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.summary.total == 1 and .result.structuredContent.items[0].name == \"wellness-app-env\" and .result.structuredContent.items[0].exists == false' /tmp/mcp-secrets-pending.json""")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"get_deployd_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-deployd-status.json""")
+      vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.ok == true and (.result.structuredContent.status | type == \"string\") and .result.structuredContent.result.ok == true' /tmp/mcp-deployd-status.json""")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"get_deployd_health","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-deployd-health.json""")
+      vm.succeed("jq -e '.result.isError == false and .result.structuredContent.ok == true and .result.structuredContent.result.ok == true' /tmp/mcp-deployd-health.json")
+
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"no_such_tool","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-unsupported.json""")
+      vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == \"unsupported tool\"' /tmp/mcp-unsupported.json""")
+
+      vm.succeed("""
+        jq '.controlPlaneBaseUrl = "http://127.0.0.1:65530"' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
+        mv /tmp/mcp-config.json /etc/homelab-mcp-readonly/config.json
+        systemctl restart homelab-mcp-readonly.service
+      """)
+      vm.wait_for_unit("homelab-mcp-readonly.service")
+      vm.wait_for_open_port(9091)
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-unavailable.json""")
+      vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == \"control-plane unavailable\"' /tmp/mcp-unavailable.json""")
+      vm.fail("grep -F 'Traceback' /tmp/mcp-unavailable.json")
+      vm.fail("grep -F '/nix/store/' /tmp/mcp-unavailable.json")
+
+      vm.succeed("""
+        jq '.controlPlaneBaseUrl = "http://127.0.0.1:9082"' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
+        mv /tmp/mcp-config.json /etc/homelab-mcp-readonly/config.json
+        systemctl restart homelab-mcp-readonly.service
+      """)
+      vm.wait_for_unit("homelab-mcp-readonly.service")
+      vm.wait_for_open_port(9091)
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"get_status","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-invalid-json.json""")
+      vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == \"control-plane returned invalid JSON\"' /tmp/mcp-invalid-json.json""")
+      vm.fail("grep -F 'Traceback' /tmp/mcp-invalid-json.json")
+      vm.fail("grep -F '/nix/store/' /tmp/mcp-invalid-json.json")
+
+      vm.succeed("""
+        jq '.controlPlaneBaseUrl = "http://127.0.0.1:9083"' /etc/homelab-mcp-readonly/config.json > /tmp/mcp-config.json
+        mv /tmp/mcp-config.json /etc/homelab-mcp-readonly/config.json
+        systemctl restart homelab-mcp-readonly.service
+      """)
+      vm.wait_for_unit("homelab-mcp-readonly.service")
+      vm.wait_for_open_port(9091)
+      vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"list_secret_requests","arguments":{}}}' http://127.0.0.1:9091/mcp > /tmp/mcp-redacted-rich.json""")
+      vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.items == [{\"name\":\"demo-secret\",\"app\":\"demo-app\",\"requestedBy\":\"demo-instance\",\"description\":\"demo secret\",\"exists\":false}]' /tmp/mcp-redacted-rich.json""")
+    '';
+  }

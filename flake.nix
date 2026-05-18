@@ -95,6 +95,7 @@
       homelab-namespace-compat-core-services-host-local = import ./core/namespace-compat-core-services-host-local.nix;
       homelab-namespace-compat-core-data = import ./core/namespace-compat-core-data.nix;
       homelab-control-plane = import ./core/control-plane.nix;
+      homelab-mcp-readonly = import ./core/mcp-readonly.nix;
       homelab-ai-managed = import ./homelab/ai-managed-module.nix;
     };
 
@@ -122,6 +123,7 @@
           self.nixosModules.homelab-namespace-compat-core-services-host-local
           self.nixosModules.homelab-namespace-compat-core-data
           self.nixosModules.homelab-control-plane
+          self.nixosModules.homelab-mcp-readonly
           {
             homelab.core.secrets.requests = (import ./homelab/ai-secrets.nix).requests;
             homelab.userManaged = import ./homelab/user-managed.nix;
@@ -177,6 +179,7 @@
           self.nixosModules.homelab-namespace-compat-core-services
           self.nixosModules.homelab-namespace-compat-core-data
           self.nixosModules.homelab-control-plane
+          self.nixosModules.homelab-mcp-readonly
           {
             homelab.userManaged = import ./homelab/user-managed.nix;
           }
@@ -259,6 +262,11 @@
       control-plane-deployd-api-contract = import ./tests/control-plane-deployd-api-contract.nix {
         inherit pkgs;
         orchestrationModule = orchestrationModules.deployd;
+      };
+      mcp-readonly-api = import ./tests/mcp-readonly-api.nix {
+        inherit pkgs;
+        orchestrationModule = orchestrationModules.deployd;
+        mcpModule = self.nixosModules.homelab-mcp-readonly;
       };
       namespace-compat-eval = import ./tests/namespace-compat-eval.nix {
         inherit pkgs lib homelabModules;
