@@ -49,6 +49,7 @@ nix build .#checks.x86_64-linux.extension-authoritative-nfc-music-proxy-canary -
 nix build .#checks.x86_64-linux.extensions-prototype-authoritative-nfc-music-proxy-canary --no-link
 nix build .#checks.x86_64-linux.extensions-prototype-nfc-canary-secret-bootstrap --no-link
 nix build .#checks.x86_64-linux.dawnstar-nfc-canary-host-prep --no-link
+nix build .#checks.x86_64-linux.dawnstar-nfc-canary-activation-vm --no-link
 nix build .#nixosConfigurations.dawnstar.config.system.build.toplevel --no-link
 ```
 
@@ -66,6 +67,18 @@ Expected:
 - proxy integration = `true`
 - canary app upstream = `http://127.0.0.1:18090`
 - canary secret alias request uses app/key/path = `nfc-music-proxy` / `proxy_token` / `/run/secrets/nfc-music-proxy-canary-token`
+
+Optional VM proof before any real deploy:
+
+```bash
+nix build .#checks.x86_64-linux.dawnstar-nfc-canary-activation-vm --no-link
+```
+
+This check proves a VM config equivalent to the prepared `hosts/dawnstar/migrations/extensions-canary.nix` host switch can:
+- start `extension-nfc-music-proxy-canary-app.service` with mocked runtime secret files
+- return HTTP 200 from `http://127.0.0.1:18090/health`
+- keep a legacy `nfc-music-proxy.service` running alongside the canary on `8090`
+- keep token values in credential files rather than inline in the generated canary service
 
 ## Deploy on dawnstar
 

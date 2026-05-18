@@ -343,6 +343,11 @@
         inherit pkgs;
         nixosConfig = self.nixosConfigurations.dawnstar.config;
       };
+      dawnstar-nfc-canary-activation-vm = import ./tests/dawnstar-nfc-canary-activation-vm.nix {
+        inherit pkgs home-manager-core;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+        secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
+      };
       extensions-prototype-state-dirs = import ./tests/extensions-prototype-state-dirs.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
