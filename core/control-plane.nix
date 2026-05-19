@@ -80,6 +80,7 @@
     serviceLogs = cfg.serviceLogs;
     extensionRequestStoreFile = cfg.extensionRequestStoreFile;
     extensionRequestTargetHosts = cfg.extensionRequestTargetHosts;
+    extensionApprovalTtlSeconds = cfg.extensionApprovalTtlSeconds;
     approvedExtensionSources = approvedExtensionSources;
     approvedExtensionPacks = approvedExtensionPacks;
   };
@@ -197,6 +198,12 @@ in {
       type = lib.types.listOf lib.types.str;
       default = [config.networking.hostName];
       description = "Allowlisted target hosts accepted by the control-plane extension request APIs.";
+    };
+
+    extensionApprovalTtlSeconds = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 900;
+      description = "Maximum age in seconds for an extension request approval before a fresh approval is required for deploy.";
     };
   };
 

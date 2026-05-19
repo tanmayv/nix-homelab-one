@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import datetime
+import hashlib
 import html
 import ipaddress
 import json
@@ -26,6 +27,7 @@ MAX_DNS_UPSTREAM_SERVERS = 8
 MAX_SERVICE_LOG_LINES = 200
 MAX_SERVICE_LOG_BYTES = 16 * 1024
 MAX_EXTENSION_REQUEST_BYTES = 16 * 1024
+MAX_EXTENSION_ROLLBACK_REASON_LENGTH = 120
 DISALLOWED_REQUEST_KEY_PARTS = (
     "token",
     "secret",
@@ -37,6 +39,15 @@ DISALLOWED_REQUEST_KEY_PARTS = (
     "bearer",
     "privatekey",
 )
+EXTENSION_ACTIVE_DEPLOYMENT_STATES = {
+    "candidate_requested",
+    "candidate",
+    "building",
+    "switching",
+    "verifying",
+    "awaiting_confirmation",
+    "rollback_pending",
+}
 ALLOWED_EXTENSION_REQUEST_FIELDS = {
     "apiVersion",
     "kind",
@@ -591,9 +602,61 @@ def write_extension_request_store(cfg, store):
     os.chmod(path, 0o600)
 
 
-def extension_request_summary(entry):
+def parse_iso8601_utc(value):
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return datetime.datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(datetime.timezone.utc)
+    except ValueError:
+        return None
+
+
+def compute_extension_request_hash(request):
+    payload = json.dumps(request, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def extension_approval_is_fresh(cfg, entry):
+    approval = entry.get("approval") or {}
+    request_hash = entry.get("requestHash")
+    approved_at = parse_iso8601_utc(approval.get("approvedAt"))
+    ttl_seconds = int(cfg.get("extensionApprovalTtlSeconds", 900) or 900)
+    if approval.get("approved") is not True:
+        return False
+    if not request_hash or approval.get("requestHash") != request_hash:
+        return False
+    if approved_at is None:
+        return False
+    age = (datetime.datetime.now(datetime.timezone.utc) - approved_at).total_seconds()
+    return age <= ttl_seconds
+
+
+def extension_deployment_is_active(entry):
+    deployment = entry.get("deployment") or {}
+    return deployment.get("status") in EXTENSION_ACTIVE_DEPLOYMENT_STATES
+
+
+def normalize_deployd_status(payload):
+    if not isinstance(payload, dict):
+        return "unknown", None
+    status = payload.get("status")
+    deployment_id = payload.get("deploymentId")
+    state = payload.get("state")
+    if isinstance(state, dict):
+        if not isinstance(status, str):
+            status = state.get("status")
+        if deployment_id is None:
+            deployment_id = state.get("deploymentId")
+    if not isinstance(status, str):
+        status = "unknown"
+    return status, deployment_id
+
+
+def extension_request_summary(cfg, entry):
     request = entry.get("request", {})
     validation = entry.get("validation", {})
+    approval = entry.get("approval") or {}
+    deployment = entry.get("deployment") or {}
     return {
         "requestId": request.get("requestId"),
         "instanceId": request.get("instanceId"),
@@ -605,6 +668,12 @@ def extension_request_summary(entry):
         "enabled": request.get("enabled"),
         "state": entry.get("state"),
         "validationOk": bool(validation.get("ok", False)),
+        "requestHash": entry.get("requestHash"),
+        "approvalApproved": bool(approval.get("approved", False)),
+        "approvalFresh": extension_approval_is_fresh(cfg, entry),
+        "approvalApprovedAt": approval.get("approvedAt"),
+        "deploymentStatus": deployment.get("status"),
+        "deploymentId": deployment.get("deploymentId"),
         "createdAt": entry.get("createdAt"),
         "updatedAt": entry.get("updatedAt"),
     }
@@ -801,16 +870,34 @@ def upsert_extension_request(cfg, body, actor):
     request_id = normalized["requestId"]
     now = now_iso8601()
     existing = store["requests"].get(request_id, {})
+    if existing and extension_deployment_is_active(existing):
+        return None, {"ok": False, "error": "cannot update request with active deployment", "status": 409}
     created_at = existing.get("createdAt", now)
     audit = list(existing.get("audit", []))
+    previous_hash = existing.get("requestHash")
+    request_hash = compute_extension_request_hash(normalized)
+    approval = existing.get("approval") if isinstance(existing.get("approval"), dict) else None
+    deployment = existing.get("deployment") if isinstance(existing.get("deployment"), dict) else None
+    if previous_hash and previous_hash != request_hash:
+        approval = {
+            "approved": False,
+            "requestHash": request_hash,
+            "invalidatedAt": now,
+            "invalidatedReason": "request-updated",
+        }
+        deployment = None
+        audit.append({"at": now, "action": "approval-invalidated", "actor": actor, "reason": "request-updated"})
     audit.append({"at": now, "action": "updated" if existing else "created", "actor": actor})
     entry = {
         "request": normalized,
+        "requestHash": request_hash,
         "validation": validation,
         "state": "validated",
         "createdAt": created_at,
         "updatedAt": now,
         "audit": audit,
+        "approval": approval,
+        "deployment": deployment,
     }
     store["requests"][request_id] = entry
     try:
@@ -833,13 +920,17 @@ def revalidate_extension_request(cfg, request_id, actor):
     now = now_iso8601()
     audit = list(entry.get("audit", []))
     audit.append({"at": now, "action": "validated", "actor": actor})
+    request_hash = compute_extension_request_hash(normalized)
     updated = {
         "request": normalized,
+        "requestHash": request_hash,
         "validation": validation,
         "state": "validated",
         "createdAt": entry.get("createdAt", now),
         "updatedAt": now,
         "audit": audit,
+        "approval": entry.get("approval"),
+        "deployment": entry.get("deployment"),
     }
     store["requests"][request_id] = updated
     try:
@@ -847,6 +938,194 @@ def revalidate_extension_request(cfg, request_id, actor):
     except OSError:
         return None, {"ok": False, "error": "failed to persist extension request", "status": 500}
     return updated, None
+
+
+def approve_extension_request(cfg, request_id, actor):
+    store, error = read_extension_request_store(cfg)
+    if error:
+        return None, error
+    entry = store["requests"].get(request_id)
+    if not isinstance(entry, dict):
+        return None, {"ok": False, "error": "extension request not found", "status": 404}
+    if not entry.get("validation", {}).get("ok", False):
+        return None, {"ok": False, "error": "extension request is not validated", "status": 409}
+    now = now_iso8601()
+    approval = {
+        "approved": True,
+        "requestHash": entry.get("requestHash"),
+        "approvedAt": now,
+        "approvedBy": actor,
+    }
+    updated = {
+        **entry,
+        "approval": approval,
+        "updatedAt": now,
+        "audit": list(entry.get("audit", [])) + [{"at": now, "action": "approved", "actor": actor, "requestHash": entry.get("requestHash")}],
+    }
+    store["requests"][request_id] = updated
+    try:
+        write_extension_request_store(cfg, store)
+    except OSError:
+        return None, {"ok": False, "error": "failed to persist extension request", "status": 500}
+    return updated, None
+
+
+def sanitize_extension_deploy_result(cfg, entry, message=None):
+    deployment = entry.get("deployment") or {}
+    payload = {
+        "ok": True,
+        "requestId": entry.get("request", {}).get("requestId"),
+        "requestHash": entry.get("requestHash"),
+        "approvalFresh": extension_approval_is_fresh(cfg, entry),
+        "deployment": {
+            "status": deployment.get("status"),
+            "deploymentId": deployment.get("deploymentId"),
+        },
+    }
+    if message:
+        payload["message"] = message
+    return payload
+
+
+def parse_active_extension_deployment(payload):
+    status, deployment_id = normalize_deployd_status(payload)
+    if status not in EXTENSION_ACTIVE_DEPLOYMENT_STATES:
+        return None
+    if not isinstance(deployment_id, str):
+        return None
+    deployment_id = deployment_id.strip()
+    if not deployment_id:
+        return None
+    return {
+        "status": status,
+        "deploymentId": deployment_id,
+    }
+
+
+def deployd_has_active_candidate(cfg):
+    payload = request_deployd(cfg["deploydBin"], "status")
+    status, deployment_id = normalize_deployd_status(payload)
+    if status in EXTENSION_ACTIVE_DEPLOYMENT_STATES:
+        return True
+    if isinstance(payload, dict) and payload.get("ok") is False:
+        return None
+    return False
+
+
+def request_extension_deploy(cfg, request_id, actor):
+    store, error = read_extension_request_store(cfg)
+    if error:
+        return None, error
+    entry = store["requests"].get(request_id)
+    if not isinstance(entry, dict):
+        return None, {"ok": False, "error": "extension request not found", "status": 404}
+    request = entry.get("request") or {}
+    if entry.get("state") != "validated" or not entry.get("validation", {}).get("ok", False):
+        return None, {"ok": False, "error": "extension request is not validated", "status": 409}
+    if request.get("mode") != "canary":
+        return None, {"ok": False, "error": "only canary mode is deployable in this slice", "status": 409}
+    if request.get("targetHost") not in cfg.get("extensionRequestTargetHosts", [cfg.get("hostname")]):
+        return None, {"ok": False, "error": "target host not allowed", "status": 409}
+    if not extension_approval_is_fresh(cfg, entry):
+        return None, {"ok": False, "error": "extension request approval is missing or stale", "status": 409}
+    if extension_deployment_is_active(entry):
+        return None, {"ok": False, "error": "extension request already has an active deployment", "status": 409}
+    global_active = deployd_has_active_candidate(cfg)
+    if global_active is None:
+        return None, {"ok": False, "error": "deployd status unavailable", "status": 409}
+    if global_active is True:
+        return None, {"ok": False, "error": "another deployment is already active", "status": 409}
+
+    params = {
+        "flake": cfg.get("defaultFlake"),
+        "host": request.get("targetHost"),
+        "timeout": cfg.get("confirmationTimeout"),
+        "healthProfiles": cfg.get("healthProfiles", []),
+    }
+    deploy_result = request_deployd(cfg["deploydBin"], "deploy", params)
+    if not isinstance(deploy_result, dict) or deploy_result.get("ok") is not True:
+        return None, {"ok": False, "error": "extension deploy request failed", "status": 502}
+
+    active_deployment = parse_active_extension_deployment(deploy_result)
+    if active_deployment is None:
+        return None, {"ok": False, "error": "extension deploy request failed", "status": 502}
+
+    now = now_iso8601()
+    deployment = {
+        "status": active_deployment["status"],
+        "deploymentId": active_deployment["deploymentId"],
+        "requestedAt": now,
+    }
+    updated = {
+        **entry,
+        "updatedAt": now,
+        "deployment": deployment,
+        "audit": list(entry.get("audit", [])) + [{"at": now, "action": "deploy-requested", "actor": actor, "deploymentId": deployment.get("deploymentId"), "status": deployment.get("status")}],
+    }
+    store["requests"][request_id] = updated
+    try:
+        write_extension_request_store(cfg, store)
+    except OSError:
+        return None, {"ok": False, "error": "failed to persist extension request", "status": 500}
+    return sanitize_extension_deploy_result(cfg, updated, "extension deploy requested"), None
+
+
+def sanitize_extension_rollback_reason(reason):
+    if reason is None:
+        return "extension-request"
+    if not isinstance(reason, str):
+        return None
+    value = reason.strip()
+    if not value or len(value) > MAX_EXTENSION_ROLLBACK_REASON_LENGTH or any(ord(ch) < 32 for ch in value):
+        return None
+    return value
+
+
+def update_extension_request_deployment_action(cfg, request_id, actor, action, reason=None):
+    store, error = read_extension_request_store(cfg)
+    if error:
+        return None, error
+    entry = store["requests"].get(request_id)
+    if not isinstance(entry, dict):
+        return None, {"ok": False, "error": "extension request not found", "status": 404}
+    deployment = entry.get("deployment") or {}
+    if not extension_deployment_is_active(entry) or not deployment.get("deploymentId"):
+        return None, {"ok": False, "error": "extension request has no active deployment", "status": 409}
+
+    params = {"deploymentId": deployment.get("deploymentId")}
+    if action == "rollback":
+        safe_reason = sanitize_extension_rollback_reason(reason)
+        if safe_reason is None:
+            return None, {"ok": False, "error": "invalid rollback reason", "status": 400}
+        params["reason"] = safe_reason
+
+    deploy_result = request_deployd(cfg["deploydBin"], action, params)
+    if not isinstance(deploy_result, dict) or deploy_result.get("ok") is not True:
+        return None, {"ok": False, "error": f"extension {action} request failed", "status": 502}
+
+    now = now_iso8601()
+    new_status = "confirmed" if action == "confirm" else "rolled_back"
+    updated_deployment = {
+        **deployment,
+        "status": new_status,
+    }
+    if action == "confirm":
+        updated_deployment["confirmedAt"] = now
+    else:
+        updated_deployment["rolledBackAt"] = now
+    updated = {
+        **entry,
+        "updatedAt": now,
+        "deployment": updated_deployment,
+        "audit": list(entry.get("audit", [])) + [{"at": now, "action": action, "actor": actor, "deploymentId": deployment.get("deploymentId")}],
+    }
+    store["requests"][request_id] = updated
+    try:
+        write_extension_request_store(cfg, store)
+    except OSError:
+        return None, {"ok": False, "error": "failed to persist extension request", "status": 500}
+    message = "extension deployment confirmed" if action == "confirm" else "extension deployment rolled back"
+    return sanitize_extension_deploy_result(cfg, updated, message), None
 
 
 def dashboard_html(cfg):
@@ -1843,7 +2122,7 @@ class Handler(BaseHTTPRequestHandler):
             if error:
                 return self._send(error.pop("status", 500), error)
             items = [
-                extension_request_summary(entry)
+                extension_request_summary(cfg, entry)
                 for _, entry in sorted(store.get("requests", {}).items(), key=lambda item: item[0])
             ]
             return self._send(200, {"ok": True, "items": items, "summary": {"total": len(items), "validated": sum(1 for item in items if item.get("validationOk")), "invalid": sum(1 for item in items if not item.get("validationOk"))}})
@@ -1860,7 +2139,7 @@ class Handler(BaseHTTPRequestHandler):
             entry = store.get("requests", {}).get(request_id)
             if not isinstance(entry, dict):
                 return self._send(404, {"ok": False, "error": "extension request not found"})
-            return self._send(200, {"ok": True, **entry})
+            return self._send(200, {"ok": True, **entry, "approvalFresh": extension_approval_is_fresh(cfg, entry)})
 
         if parsed.path == "/api/deployd/status":
             if not self._require_scope("deploy:read"):
@@ -2012,6 +2291,54 @@ class Handler(BaseHTTPRequestHandler):
             if error:
                 return self._send(error.pop("status", 400), error)
             return self._send(200, {"ok": True, **entry})
+
+        if parsed.path.startswith("/api/extensions/requests/") and parsed.path.endswith("/approve"):
+            if not self._require_scope("extensions:approve"):
+                return
+            request_id = parsed.path.removeprefix("/api/extensions/requests/").removesuffix("/approve")
+            request_id = request_id.rstrip("/")
+            if not isinstance(request_id, str) or not IDENTIFIER_RE.fullmatch(request_id):
+                return self._send(404, {"ok": False, "error": "not found"})
+            entry, error = approve_extension_request(cfg, request_id, self._actor_label())
+            if error:
+                return self._send(error.pop("status", 400), error)
+            return self._send(200, {"ok": True, **entry, "approvalFresh": extension_approval_is_fresh(cfg, entry)})
+
+        if parsed.path.startswith("/api/extensions/requests/") and parsed.path.endswith("/deploy"):
+            if not self._require_scope("extensions:deploy"):
+                return
+            request_id = parsed.path.removeprefix("/api/extensions/requests/").removesuffix("/deploy")
+            request_id = request_id.rstrip("/")
+            if not isinstance(request_id, str) or not IDENTIFIER_RE.fullmatch(request_id):
+                return self._send(404, {"ok": False, "error": "not found"})
+            result, error = request_extension_deploy(cfg, request_id, self._actor_label())
+            if error:
+                return self._send(error.pop("status", 400), error)
+            return self._send(200, result)
+
+        if parsed.path.startswith("/api/extensions/requests/") and parsed.path.endswith("/confirm"):
+            if not self._require_scope("extensions:confirm"):
+                return
+            request_id = parsed.path.removeprefix("/api/extensions/requests/").removesuffix("/confirm")
+            request_id = request_id.rstrip("/")
+            if not isinstance(request_id, str) or not IDENTIFIER_RE.fullmatch(request_id):
+                return self._send(404, {"ok": False, "error": "not found"})
+            result, error = update_extension_request_deployment_action(cfg, request_id, self._actor_label(), "confirm")
+            if error:
+                return self._send(error.pop("status", 400), error)
+            return self._send(200, result)
+
+        if parsed.path.startswith("/api/extensions/requests/") and parsed.path.endswith("/rollback"):
+            if not self._require_scope("extensions:rollback"):
+                return
+            request_id = parsed.path.removeprefix("/api/extensions/requests/").removesuffix("/rollback")
+            request_id = request_id.rstrip("/")
+            if not isinstance(request_id, str) or not IDENTIFIER_RE.fullmatch(request_id):
+                return self._send(404, {"ok": False, "error": "not found"})
+            result, error = update_extension_request_deployment_action(cfg, request_id, self._actor_label(), "rollback", body.get("reason"))
+            if error:
+                return self._send(error.pop("status", 400), error)
+            return self._send(200, result)
 
         if parsed.path == "/api/deployd/deploy":
             if not self._require_scope("deploy:request"):
