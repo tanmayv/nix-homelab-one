@@ -38,6 +38,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    wellness-compass-staging = {
+      url = "path:/home/tanmay/my-wellness-compass";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
   };
 
   outputs = inputs @ {
@@ -52,6 +57,7 @@
     home-manager-core,
     home-manager-extensions,
     wellness-compass,
+    wellness-compass-staging,
     ...
   }: let
     system = "x86_64-linux";
@@ -73,7 +79,7 @@
     };
     dawnstarHomeSpecialArgs = {
       home-manager-core = home-manager-core-patched;
-      inherit home-manager-extensions;
+      inherit home-manager-extensions wellness-compass-staging;
       inputs = inputs // home-manager-core.inputs // home-manager-extensions.inputs;
       userSettings = import ./hosts/dawnstar/home-settings.nix;
     };

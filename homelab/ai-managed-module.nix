@@ -9,20 +9,25 @@
   wellnessPackages = inputs.wellness-compass.packages.${pkgs.system};
   wellnessServer = wellnessPackages.server;
   wellnessFrontend = wellnessPackages.frontend;
-  wellnessCaddyfile = pkgs.writeText "wellness-caddyfile" ''
-    :8081 {
-      root * ${wellnessFrontend}
+  wellnessStagingPackages = inputs.wellness-compass-staging.packages.${pkgs.system};
+  wellnessStagingServer = wellnessStagingPackages.server;
+  wellnessStagingFrontend = wellnessStagingPackages.frontend;
+  wellnessCaddyfileFor = name: port: frontend: apiPort: pkgs.writeText "${name}-caddyfile" ''
+    :${toString port} {
+      root * ${frontend}
       encode zstd gzip
 
       route {
         @api path /api/*
-        reverse_proxy @api 127.0.0.1:3001
+        reverse_proxy @api 127.0.0.1:${toString apiPort}
 
         try_files {path} /index.html
         file_server
       }
     }
   '';
+  wellnessCaddyfile = wellnessCaddyfileFor "wellness" 8081 wellnessFrontend 3001;
+  wellnessStagingCaddyfile = wellnessCaddyfileFor "wellness-staging" 18081 wellnessStagingFrontend 13001;
   piRemoteWebUi = pkgs.buildNpmPackage {
     pname = "pi-remote-web-ui";
     version = "94d20cdc";
@@ -442,6 +447,12 @@ in {
           websockets = false;
         };
 
+        "test-wellness.mundus.in" = {
+          access = "lan+vpn";
+          upstream = "http://127.0.0.1:18081";
+          websockets = false;
+        };
+
         "register.mundus.in" = {
           access = "lan+vpn";
           upstream = "http://127.0.0.1:8096";
@@ -788,6 +799,66 @@ in {
         wantedBy = ["multi-user.target"];
         serviceConfig = {
           ExecStart = "${pkgs.caddy}/bin/caddy run --config ${wellnessCaddyfile} --adapter caddyfile";
+          User = "wellness";
+          Group = "wellness";
+          Restart = "always";
+          RestartSec = "5s";
+        };
+      };
+
+      systemd.services.wellness-staging-db-init = {
+        description = "Initialize My Wellness Compass staging PostgreSQL schema";
+        after = ["postgresql.service"];
+        requires = ["postgresql.service"];
+        wantedBy = ["multi-user.target"];
+        serviceConfig = {
+          Type = "oneshot";
+          User = "wellness";
+          Group = "wellness";
+          ExecStart = ''${config.services.postgresql.package}/bin/psql postgresql:///wellness_staging?host=/run/postgresql -f ${wellnessStagingServer}/share/wellness-compass/schema.sql'';
+        };
+      };
+
+      systemd.services.wellness-staging-api = {
+        description = "My Wellness Compass staging API";
+        after = [
+          "network-online.target"
+          "postgresql.service"
+          "wellness-staging-db-init.service"
+        ];
+        wants = [
+          "network-online.target"
+          "wellness-staging-db-init.service"
+        ];
+        wantedBy = ["multi-user.target"];
+        serviceConfig = {
+          ExecStart = "${wellnessStagingServer}/bin/wellness-server";
+          User = "wellness";
+          Group = "wellness";
+          Environment = [
+            "DATABASE_URL=postgresql:///wellness_staging?host=/run/postgresql"
+            "PORT=13001"
+            "ALLOWED_ORIGINS=https://test-wellness.mundus.in"
+            "NODE_ENV=production"
+          ];
+          Restart = "always";
+          RestartSec = "5s";
+        };
+      };
+
+      systemd.services.wellness-staging-web = {
+        description = "My Wellness Compass staging web frontend";
+        after = [
+          "network-online.target"
+          "wellness-staging-api.service"
+        ];
+        wants = [
+          "network-online.target"
+          "wellness-staging-api.service"
+        ];
+        wantedBy = ["multi-user.target"];
+        serviceConfig = {
+          ExecStart = "${pkgs.caddy}/bin/caddy run --config ${wellnessStagingCaddyfile} --adapter caddyfile";
           User = "wellness";
           Group = "wellness";
           Restart = "always";

@@ -357,7 +357,8 @@
         "nixPiAgent": "nixPiAgent",
         "nixpkgs": "nixpkgs_2",
         "sops-nix": "sops-nix",
-        "wellness-compass": "wellness-compass"
+        "wellness-compass": "wellness-compass",
+        "wellness-compass-staging": "wellness-compass-staging"
       }
     },
     "sops-nix": {
@@ -466,6 +467,26 @@
         "type": "path"
       },
       "parent": []
+    },
+    "wellness-compass-staging": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1779465695,
+        "narHash": "sha256-c1m+WnDlqFYKBBvSdHVyjziSePkJUU6ozdUoMthqekY=",
+        "path": "/home/tanmay/my-wellness-compass",
+        "type": "path"
+      },
+      "original": {
+        "path": "/home/tanmay/my-wellness-compass",
+        "type": "path"
+      }
     },
     "xwayland-satellite-stable": {
       "flake": false,
