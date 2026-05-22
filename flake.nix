@@ -57,8 +57,23 @@
     system = "x86_64-linux";
     lib = nixpkgs.lib;
     pkgs = nixpkgs.legacyPackages.${system};
+    home-manager-core-patched-src = pkgs.applyPatches {
+      name = "home-manager-core-agent-tracker-spin-patched";
+      src = home-manager-core;
+      patches = [./patches/home-manager-core-agent-tracker-spin.patch];
+    };
+    home-manager-core-patched = home-manager-core // {
+      outPath = home-manager-core-patched-src;
+      homeManagerModules = home-manager-core.homeManagerModules // {
+        default = {
+          imports = ["${home-manager-core-patched-src}/home.nix"];
+          _module.args.inputs = home-manager-core.inputs;
+        };
+      };
+    };
     dawnstarHomeSpecialArgs = {
-      inherit home-manager-core home-manager-extensions;
+      home-manager-core = home-manager-core-patched;
+      inherit home-manager-extensions;
       inputs = inputs // home-manager-core.inputs // home-manager-extensions.inputs;
       userSettings = import ./hosts/dawnstar/home-settings.nix;
     };
@@ -111,7 +126,8 @@
       specialArgs = {
         inherit niri-flake;
         inherit nixPiAgent;
-        inherit home-manager-core home-manager-extensions;
+        home-manager-core = home-manager-core-patched;
+        inherit home-manager-extensions;
         inputs = dawnstarHomeSpecialArgs.inputs;
       };
       modules =
@@ -174,7 +190,7 @@
     nixosConfigurations.vps = lib.nixosSystem {
       inherit system;
       specialArgs = {
-        inherit home-manager-core;
+        home-manager-core = home-manager-core-patched;
       };
       modules =
         [

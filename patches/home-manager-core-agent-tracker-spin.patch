@@ -1,0 +1,14 @@
+diff --git a/modules/agent-tracker/rpc_handler.py b/modules/agent-tracker/rpc_handler.py
+index 1d5f67d..e322734 100644
+--- a/modules/agent-tracker/rpc_handler.py
++++ b/modules/agent-tracker/rpc_handler.py
+@@ -402,7 +402,8 @@ def handle_spin_agent(params: dict, caller_pid: int = None) -> str:
+ 
+     # Context-aware environment inheritance stripping
+     if caller_pid:
+-        caller_agent = _identify_agent(caller_pid)
++        caller_agent_name = _identify_agent({}, caller_pid)
++        caller_agent = state.get_agent(caller_agent_name) if caller_agent_name else None
+         if caller_agent:
+             parent_id = caller_agent.get("agent_id")
+             if parent_id and env.get("AGENT_ID") == parent_id:
