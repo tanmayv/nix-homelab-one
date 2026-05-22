@@ -38,6 +38,10 @@
             "type": "string",
             "pattern": "^(?!/).+"
           },
+          "fixtureOnly": {
+            "type": "boolean",
+            "description": "Test fixtures only. Not a production approval mechanism and only usable by explicit test resolver flags."
+          },
           "approvedRevisions": {
             "type": "array",
             "minItems": 1,
