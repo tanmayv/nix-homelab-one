@@ -33,6 +33,11 @@
       url = "github:tanmayv/home-manager-extensions";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    wellness-compass = {
+      url = "path:./source-code/my-wellness-compass";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
   };
 
   outputs = inputs @ {
@@ -46,6 +51,7 @@
     home-manager,
     home-manager-core,
     home-manager-extensions,
+    wellness-compass,
     ...
   }: let
     system = "x86_64-linux";

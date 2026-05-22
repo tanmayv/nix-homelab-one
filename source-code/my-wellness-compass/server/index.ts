@@ -24,6 +24,11 @@ const allowedOrigins = new Set(
     .filter(Boolean)
 );
 
+app.use((req, _res, next) => {
+  console.log(`[api] ${req.method} ${req.path}`);
+  next();
+});
+
 app.use(cors({
   origin(origin, callback) {
     if (!origin || allowedOrigins.has(origin)) {
@@ -49,8 +54,8 @@ app.use("/api/customizations",  customizationRoutes);
 app.use("/api/events",          eventRoutes);
 app.use("/api/salon-visits",    salonRoutes);
 
-app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error(err);
+app.use((err: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error(`[api] error ${req.method} ${req.path}`, err);
   res.status(500).json({ error: err.message });
 });
 

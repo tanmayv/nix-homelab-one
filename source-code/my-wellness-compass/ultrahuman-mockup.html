@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Wellness Ring — Mockup</title>
+<style>
+  :root {
+    --bg: #0e0b1a; --bg2: #13102a; --bg3: #1a1630;
+    --card: #1e1a35; --border: #2d2850;
+    --primary: #a78bfa; --primary-dim: #7c5fc4;
+    --sky: #7dd3fc; --sage: #86efac; --peach: #fdba74;
+    --lavender: #c4b5fd; --sunshine: #fde68a; --bubblegum: #f9a8d4;
+    --muted: #6b7280; --text: #f1f0f8; --text2: #9d9bbf;
+    --red: #f87171; --green: #4ade80;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #111;
+    display: flex; justify-content: center; align-items: flex-start;
+    min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+    padding: 20px 0 40px;
+  }
+  .phone {
+    width: 390px; min-height: 844px; background: var(--bg);
+    border-radius: 44px; overflow: hidden; position: relative;
+    box-shadow: 0 0 0 1px #333, 0 40px 80px rgba(0,0,0,0.9);
+  }
+  .status-bar {
+    height: 44px; background: var(--bg); display: flex; align-items: center;
+    justify-content: space-between; padding: 0 24px; font-size: 12px; color: var(--text); font-weight: 600;
+  }
+  .screen {
+    display: none; overflow-y: auto;
+    height: calc(844px - 44px - 72px); padding: 12px 16px 16px; background: var(--bg);
+  }
+  .screen.active { display: block; }
+  .bottom-nav {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 72px;
+    background: rgba(19,16,42,0.96); backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border); display: flex; align-items: center;
+    justify-content: space-around; padding: 0 8px 12px;
+  }
+  .nav-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 6px 12px; border: none; background: none; cursor: pointer;
+    border-radius: 12px; transition: background 0.2s;
+  }
+  .nav-btn.active { background: rgba(167,139,250,0.15); }
+  .nav-btn .icon { font-size: 22px; }
+  .nav-btn .label { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .nav-btn.active .label { color: var(--primary); }
+
+  /* Cards */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
+  .card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text2); margin-bottom: 10px; }
+  .section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--text2); margin: 14px 0 7px 2px; }
+
+  /* Progress */
+  .pr { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; }
+  .pr:last-child { margin-bottom: 0; }
+  .pr-lbl { font-size: 12px; color: var(--text2); width: 72px; flex-shrink: 0; }
+  .pr-track { flex: 1; height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .pr-fill { height: 100%; border-radius: 3px; }
+  .pr-val { font-size: 11px; color: var(--text); font-weight: 600; width: 60px; text-align: right; flex-shrink: 0; }
+
+  /* ── MOOD CARD ── */
+  .mood-card {
+    border-radius: 20px; padding: 18px; margin-bottom: 10px; position: relative; overflow: hidden;
+  }
+  .mood-card-high {
+    background: linear-gradient(135deg, #1a2a1a 0%, #1e1a35 60%, #2d1b69 100%);
+    border: 1px solid rgba(134,239,172,0.3);
+  }
+  .mood-card-mid {
+    background: linear-gradient(135deg, #1a1a2a 0%, #1e1a35 60%, #2d2460 100%);
+    border: 1px solid rgba(167,139,250,0.3);
+  }
+  .mood-card-low {
+    background: linear-gradient(135deg, #2a1a1a 0%, #1e1a35 100%);
+    border: 1px solid rgba(253,186,116,0.3);
+  }
+  .mood-emoji { font-size: 42px; margin-bottom: 8px; display: block; }
+  .mood-headline { font-size: 22px; font-weight: 900; color: var(--text); line-height: 1.1; margin-bottom: 8px; letter-spacing: -0.3px; }
+  .mood-body { font-size: 13px; color: rgba(241,240,248,0.8); line-height: 1.55; margin-bottom: 10px; }
+  .mood-quote { font-size: 11px; color: var(--text2); font-style: italic; line-height: 1.4; border-left: 2px solid rgba(167,139,250,0.4); padding-left: 8px; }
+  .mood-meta { margin-top: 12px; font-size: 10px; color: rgba(255,255,255,0.3); letter-spacing: 0.5px; }
+
+  /* ── INTENT CHECK-IN (disappears after answer) ── */
+  .intent-card {
+    background: rgba(196,181,253,0.08); border: 1px solid rgba(196,181,253,0.25);
+    border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
+  }
+  .intent-q { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 10px; }
+  .intent-opts { display: flex; gap: 8px; }
+  .intent-btn {
+    flex: 1; padding: 9px 6px; background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text2); font-size: 12px; font-weight: 600;
+    text-align: center; cursor: pointer; transition: all 0.2s;
+  }
+  .intent-btn:hover { border-color: var(--primary); color: var(--text); }
+  .intent-btn.selected { background: rgba(167,139,250,0.2); border-color: var(--primary); color: var(--primary); }
+  .intent-answered {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(134,239,172,0.07); border: 1px solid rgba(134,239,172,0.2);
+    border-radius: 14px; padding: 10px 14px; margin-bottom: 10px; font-size: 12px; color: var(--sage);
+  }
+
+  /* ── SCORECARD ── */
+  .sc-wrap { background: rgba(196,181,253,0.07); border: 1px solid rgba(196,181,253,0.2); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
+  .sc-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .sc-title { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--text); }
+  .sc-score { font-size: 48px; font-weight: 900; color: var(--lavender); line-height: 1; }
+  .sc-bar-track { height: 7px; background: rgba(0,0,0,0.3); border-radius: 4px; margin-bottom: 6px; overflow: hidden; }
+  .sc-bar-fill { height: 100%; border-radius: 4px; background: var(--lavender); }
+  .sc-verdict { font-size: 11px; color: var(--lavender); margin-bottom: 12px; }
+  .sc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+  .sc-row { display: flex; align-items: center; gap: 6px; }
+  .sc-emoji { font-size: 13px; width: 18px; text-align: center; flex-shrink: 0; }
+  .sc-item { flex: 1; min-width: 0; }
+  .sc-item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+  .sc-item-name { font-size: 11px; color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sc-item-name.done { color: var(--sage); }
+  .sc-item-pct { font-size: 10px; color: var(--text2); flex-shrink: 0; }
+  .sc-item-bar { height: 3px; background: rgba(0,0,0,0.4); border-radius: 2px; overflow: hidden; }
+  .sc-item-fill { height: 100%; border-radius: 2px; background: rgba(196,181,253,0.6); }
+  .sc-item-fill.done { background: var(--sage); }
+
+  /* ── COUNTDOWNS ── */
+  .countdown-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .countdown-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+  .countdown-num { font-size: 20px; font-weight: 800; color: var(--text); }
+  .countdown-lbl { font-size: 10px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; margin-top: 1px; }
+
+  /* ── WATER ── */
+  .water-dots { display: flex; gap: 5px; flex-wrap: wrap; }
+  .wd { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); background: var(--bg3); cursor: pointer; transition: all 0.15s; }
+  .wd.filled { background: var(--sky); border-color: var(--sky); }
+  .water-ctrl-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+  .wbtn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg3); color: var(--text); font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  /* ── MEALS ── */
+  .meal-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .meal-row:last-child { border-bottom: none; }
+  .meal-name { color: var(--text); }
+  .meal-meta { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .meal-cal { color: var(--peach); font-weight: 700; font-size: 13px; flex-shrink: 0; }
+  .add-btn { width: 100%; padding: 10px; background: rgba(167,139,250,0.08); border: 1px dashed var(--primary-dim); border-radius: 10px; color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; margin-top: 8px; display: block; }
+
+  /* ── SUPPS + SKINCARE ── */
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill { display: flex; align-items: center; gap: 5px; background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; padding: 5px 12px; font-size: 12px; color: var(--text2); cursor: pointer; transition: all 0.2s; }
+  .pill.checked-green { background: rgba(134,239,172,0.1); border-color: var(--sage); color: var(--sage); }
+  .pill.checked-pink { background: rgba(249,168,212,0.1); border-color: var(--bubblegum); color: var(--bubblegum); }
+
+  /* ── TODO ── */
+  .date-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; scrollbar-width: none; }
+  .date-strip::-webkit-scrollbar { display: none; }
+  .date-chip { flex-shrink: 0; width: 44px; padding: 8px 4px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg3); text-align: center; cursor: pointer; }
+  .date-chip.today { background: var(--primary-dim); border-color: var(--primary); }
+  .date-chip .dow { font-size: 10px; color: var(--text2); font-weight: 600; text-transform: uppercase; }
+  .date-chip.today .dow { color: rgba(255,255,255,0.7); }
+  .date-chip .day { font-size: 16px; font-weight: 700; color: var(--text); margin-top: 2px; }
+  .phase-tip { background: rgba(167,139,250,0.07); border: 1px solid rgba(167,139,250,0.2); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+
+  /* Task items with time */
+  .task-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .task-item:last-child { border-bottom: none; }
+  .task-check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; transition: all 0.2s; margin-top: 1px; }
+  .task-check.done { background: var(--sage); border-color: var(--sage); color: #0a2a0a; }
+  .task-body { flex: 1; min-width: 0; }
+  .task-text { font-size: 14px; color: var(--text); }
+  .task-text.done { text-decoration: line-through; color: var(--muted); }
+  .task-meta { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+  .task-time { font-size: 11px; color: var(--text2); background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 1px 7px; cursor: pointer; transition: all 0.15s; }
+  .task-time:hover { border-color: var(--primary); color: var(--primary); }
+  .task-badge { font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: 600; flex-shrink: 0; background: rgba(125,211,252,0.15); color: var(--sky); }
+
+  /* Time picker sheet */
+  .time-sheet { display: none; position: absolute; bottom: 72px; left: 0; right: 0; background: var(--bg2); border-top: 1px solid var(--border); border-radius: 20px 20px 0 0; z-index: 50; padding: 20px 20px 24px; }
+  .time-sheet.active { display: block; }
+  .time-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 16px; }
+  .time-opt { padding: 10px 4px; background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; text-align: center; font-size: 13px; font-weight: 600; color: var(--text2); cursor: pointer; transition: all 0.15s; }
+  .time-opt:hover, .time-opt.selected { background: rgba(167,139,250,0.2); border-color: var(--primary); color: var(--primary); }
+  .time-custom-row { display: flex; gap: 10px; align-items: center; }
+  .time-custom-input { flex: 1; background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; color: var(--text); font-size: 14px; font-family: inherit; outline: none; }
+  .time-custom-input:focus { border-color: var(--primary-dim); }
+
+  /* ── RHYTHM ── */
+  .bsig-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .bsig { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 9px 8px; text-align: center; }
+  .bsig-arrow { font-size: 18px; }
+  .bsig-lbl { font-size: 10px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; margin: 1px 0; }
+  .bsig-val { font-size: 12px; color: var(--text); font-weight: 700; }
+  .reflect-area { width: 100%; background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 13px; padding: 10px 12px; resize: none; font-family: inherit; line-height: 1.5; margin-top: 6px; }
+  .reflect-area:focus { outline: none; border-color: var(--primary-dim); }
+  .save-btn { width: 100%; margin-top: 8px; padding: 9px; background: var(--primary-dim); border: none; border-radius: 8px; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .collapsible-hdr { display: flex; justify-content: space-between; align-items: center; cursor: pointer; padding: 10px 0; }
+  .collapsible-title { font-size: 14px; color: var(--text); font-weight: 600; }
+  .collapsible-arrow { color: var(--text2); transition: transform 0.2s; font-size: 12px; }
+  .collapsible-arrow.open { transform: rotate(180deg); }
+  .collapsible-body { display: none; padding-bottom: 8px; }
+  .collapsible-body.open { display: block; }
+
+  /* ── COACH ── */
+  .ctx-strip { background: rgba(125,211,252,0.07); border: 1px solid rgba(125,211,252,0.2); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .ctx-chip { font-size: 11px; color: var(--sky); font-weight: 600; display: flex; align-items: center; gap: 4px; }
+  .ctx-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sage); flex-shrink: 0; }
+  .chat-area { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+  .bubble { max-width: 86%; padding: 12px 14px; border-radius: 18px; font-size: 13px; line-height: 1.55; }
+  .bubble-ai { background: var(--card); border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 4px; color: var(--text); }
+  .bubble-user { background: var(--primary-dim); align-self: flex-end; border-bottom-right-radius: 4px; color: #fff; }
+  .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .qchip { font-size: 12px; padding: 6px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; color: var(--text2); cursor: pointer; transition: all 0.2s; }
+  .qchip:hover { border-color: var(--primary); color: var(--text); }
+  .chat-input-row { display: flex; gap: 8px; }
+  .chat-input { flex: 1; background: var(--bg3); border: 1px solid var(--border); border-radius: 24px; padding: 10px 16px; color: var(--text); font-size: 13px; font-family: inherit; outline: none; }
+  .chat-input:focus { border-color: var(--primary-dim); }
+  .chat-send { width: 40px; height: 40px; background: var(--primary-dim); border: none; border-radius: 50%; color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .proposal-card { background: rgba(253,186,116,0.07); border: 1px solid rgba(253,186,116,0.3); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+  .proposal-text { font-size: 12px; color: var(--text); margin-bottom: 8px; }
+  .proposal-btns { display: flex; gap: 8px; }
+  .prop-btn { flex: 1; padding: 7px; border-radius: 8px; border: none; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .prop-accept { background: rgba(134,239,172,0.15); color: var(--sage); border: 1px solid rgba(134,239,172,0.4); }
+  .prop-dismiss { background: var(--bg3); color: var(--text2); border: 1px solid var(--border); }
+
+  /* ── INSIGHTS ── */
+  .time-range-row { display: flex; gap: 6px; margin-bottom: 14px; }
+  .trbtn { padding: 5px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--bg3); color: var(--text2); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .trbtn.active { background: rgba(167,139,250,0.2); border-color: var(--primary); color: var(--primary); }
+  .phase-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+  .phase-cell { background: var(--bg3); border-radius: 10px; padding: 10px; border: 1px solid var(--border); }
+  .phase-cell-name { font-size: 11px; color: var(--text2); margin-bottom: 4px; font-weight: 600; }
+  .phase-cell-score { font-size: 22px; font-weight: 700; }
+  .phase-cell-bar { height: 4px; border-radius: 2px; margin-top: 5px; }
+  .insight-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .insight-row:last-child { border-bottom: none; }
+  .insight-icon { font-size: 20px; flex-shrink: 0; }
+  .insight-body-title { font-size: 13px; color: var(--text); font-weight: 600; margin-bottom: 2px; }
+  .insight-body-sub { font-size: 12px; color: var(--text2); line-height: 1.4; }
+
+  .screen::-webkit-scrollbar { width: 3px; }
+  .screen::-webkit-scrollbar-track { background: transparent; }
+  .screen::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── WEEKLY ENERGY MAP ── */
+  .week-map { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
+  .week-map-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text2); margin-bottom: 12px; }
+  .week-map-days { display: flex; gap: 4px; }
+  .wday { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .wday-label { font-size: 9px; font-weight: 700; text-transform: uppercase; color: var(--text2); }
+  .wday-bar-wrap { width: 100%; height: 44px; background: var(--bg3); border-radius: 6px; overflow: hidden; display: flex; align-items: flex-end; }
+  .wday-bar { width: 100%; border-radius: 6px; transition: height 0.3s ease; }
+  .wday-score { font-size: 10px; font-weight: 700; }
+  .wday.today .wday-label { color: var(--primary); }
+  .wday.today .wday-bar-wrap { border: 1.5px solid var(--primary); }
+  .wday.future .wday-bar-wrap { opacity: 0.45; }
+  .wday.future .wday-score { color: var(--text2); font-style: italic; }
+  .week-map-legend { display: flex; gap: 12px; margin-top: 10px; font-size: 10px; color: var(--text2); }
+  .wleg { display: flex; align-items: center; gap: 4px; }
+  .wleg-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ── PROACTIVE COACH CARD ── */
+  .proactive-card { background: rgba(125,211,252,0.06); border: 1px solid rgba(125,211,252,0.2); border-radius: 14px; padding: 13px 15px; margin-bottom: 10px; }
+  .proactive-header { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
+  .proactive-chip { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--sky); background: rgba(125,211,252,0.1); padding: 2px 8px; border-radius: 10px; }
+  .proactive-text { font-size: 13px; color: var(--text); line-height: 1.5; }
+  .proactive-action { margin-top: 9px; font-size: 12px; color: var(--sky); font-weight: 600; cursor: pointer; }
+
+  /* ── SKIN TEMP FLAG ── */
+  .temp-flag { display: flex; align-items: center; gap: 8px; background: rgba(253,186,116,0.08); border: 1px solid rgba(253,186,116,0.25); border-radius: 12px; padding: 9px 12px; margin-bottom: 10px; font-size: 12px; color: var(--peach); }
+
+  /* ── EXPERIMENTS ── */
+  .exp-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; margin-bottom: 10px; }
+  .exp-name { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .exp-progress { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .exp-progress-dots { display: flex; gap: 4px; }
+  .exp-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .exp-label { font-size: 11px; color: var(--text2); }
+  .exp-delta-row { display: flex; gap: 10px; }
+  .exp-delta { flex: 1; background: var(--card); border-radius: 8px; padding: 7px 9px; }
+  .exp-delta-metric { font-size: 10px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
+  .exp-delta-val { font-size: 16px; font-weight: 800; }
+  .exp-delta-change { font-size: 11px; margin-top: 1px; }
+
+  .exp-completed { background: rgba(134,239,172,0.06); border: 1px solid rgba(134,239,172,0.2); border-radius: 14px; padding: 11px 14px; margin-bottom: 8px; }
+  .exp-comp-name { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+  .exp-comp-result { font-size: 12px; color: var(--sage); }
+  .exp-comp-detail { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  .new-exp-btn { width: 100%; padding: 11px; background: rgba(167,139,250,0.08); border: 1px dashed var(--primary-dim); border-radius: 10px; color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; margin-top: 4px; display: block; }
+
+  /* ── GOOD DAY RECIPE ── */
+  .recipe-card { background: rgba(253,230,138,0.05); border: 1px solid rgba(253,230,138,0.2); border-radius: 14px; padding: 14px 15px; margin-bottom: 10px; }
+  .recipe-title { font-size: 13px; font-weight: 700; color: var(--sunshine); margin-bottom: 3px; }
+  .recipe-sub { font-size: 11px; color: var(--text2); margin-bottom: 12px; }
+  .recipe-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .recipe-row:last-child { border-bottom: none; }
+  .recipe-factor { font-size: 13px; color: var(--text); }
+  .recipe-check { font-size: 13px; }
+  .recipe-today-score { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(253,230,138,0.15); display: flex; justify-content: space-between; align-items: center; }
+  .recipe-today-label { font-size: 12px; color: var(--text2); }
+  .recipe-today-val { font-size: 20px; font-weight: 800; color: var(--sunshine); }
+
+  /* ── WEEKLY DIGEST ── */
+  .digest-section { margin-bottom: 8px; }
+  .digest-section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text2); margin-bottom: 5px; }
+  .digest-text { font-size: 13px; color: var(--text); line-height: 1.55; }
+  .digest-highlight { color: var(--primary); font-weight: 600; }
+  .digest-stat-row { display: flex; gap: 8px; margin-top: 8px; }
+  .digest-stat { flex: 1; background: var(--bg3); border-radius: 10px; padding: 8px; text-align: center; }
+  .digest-stat-val { font-size: 18px; font-weight: 800; color: var(--text); }
+  .digest-stat-lbl { font-size: 10px; color: var(--text2); margin-top: 2px; }
+
+  /* ── FLOATING BUTTONS ── */
+  .fab-wrap {
+    position: absolute; right: 16px; z-index: 40;
+    display: flex; flex-direction: column; gap: 8px;
+    bottom: 80px; /* sits above the 72px nav */
+  }
+  .fab {
+    display: flex; align-items: center; gap: 7px;
+    padding: 0 14px; height: 36px; border-radius: 20px;
+    border: 1px solid var(--border); background: rgba(30,26,53,0.95);
+    backdrop-filter: blur(12px); cursor: pointer;
+    font-size: 12px; font-weight: 600; color: var(--text);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5); transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .fab-great:hover, .fab-great:active { background: rgba(253,230,138,0.12); border-color: rgba(253,230,138,0.4); color: var(--sunshine); }
+  .fab-toomuch:hover, .fab-toomuch:active { background: rgba(249,168,212,0.12); border-color: rgba(249,168,212,0.4); color: var(--bubblegum); }
+  .fab-icon { font-size: 15px; }
+
+  /* ── FREEZE MODE OVERLAY ── */
+  .freeze-overlay {
+    display: none; position: absolute; inset: 44px 0 72px 0;
+    background: rgba(10,7,20,0.97); z-index: 50;
+    padding: 24px 20px; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+  }
+  .freeze-overlay.active { display: flex; }
+  .freeze-emoji { font-size: 52px; margin-bottom: 16px; }
+  .freeze-title { font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 10px; }
+  .freeze-body { font-size: 14px; color: var(--text2); line-height: 1.6; margin-bottom: 24px; max-width: 280px; }
+  .freeze-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 280px; }
+  .freeze-btn-primary { padding: 13px; background: var(--primary-dim); border: none; border-radius: 12px; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .freeze-btn-secondary { padding: 13px; background: var(--bg3); border: 1px solid var(--border); border-radius: 12px; color: var(--text2); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .freeze-water { margin-top: 16px; font-size: 13px; color: var(--sky); cursor: pointer; }
+
+  /* ── HIGH ENERGY SHEET ── */
+  .he-sheet {
+    display: none; position: absolute; bottom: 72px; left: 0; right: 0;
+    background: var(--bg2); border-top: 1px solid var(--border);
+    border-radius: 20px 20px 0 0; z-index: 50; padding: 20px 20px 24px;
+  }
+  .he-sheet.active { display: block; }
+  .he-sheet-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 16px; }
+  .he-sheet-title { font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+  .he-sheet-sub { font-size: 13px; color: var(--text2); margin-bottom: 16px; line-height: 1.4; }
+  .he-intent-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  .he-intent-btn {
+    padding: 14px 10px; background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 12px; cursor: pointer; transition: all 0.2s; text-align: center;
+  }
+  .he-intent-btn:hover, .he-intent-btn.selected { background: rgba(253,230,138,0.1); border-color: rgba(253,230,138,0.4); }
+  .he-intent-emoji { font-size: 24px; display: block; margin-bottom: 4px; }
+  .he-intent-label { font-size: 12px; font-weight: 600; color: var(--text); }
+  .he-save-btn { width: 100%; padding: 13px; background: var(--primary-dim); border: none; border-radius: 12px; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .he-dismiss { width: 100%; padding: 10px; background: none; border: none; color: var(--text2); font-size: 13px; cursor: pointer; margin-top: 6px; }
+
+  /* Sheet backdrop */
+  .sheet-backdrop {
+    display: none; position: absolute; inset: 0; background: rgba(0,0,0,0.5); z-index: 45;
+  }
+  .sheet-backdrop.active { display: block; }
+
+  /* ── HEALTH REPORTS ── */
+  .report-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); }
+  .report-row:last-child { border-bottom:none; }
+  .rval { display:flex; align-items:center; gap:8px; }
+  .rbadge { font-size:11px; font-weight:700; padding:2px 8px; border-radius:8px; }
+  .rbadge-low  { background:rgba(248,113,113,0.12); color:var(--red); }
+  .rbadge-ok   { background:rgba(134,239,172,0.12); color:var(--sage); }
+  .rbadge-warn { background:rgba(253,230,138,0.12); color:var(--sunshine); }
+
+  /* ── MONTHLY INSIGHTS ── */
+  .mi-row { padding:10px 0; border-bottom:1px solid var(--border); }
+  .mi-row:last-child { border-bottom:none; }
+  .mi-head { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+  .mi-detail { font-size:12px; color:var(--text2); line-height:1.5; margin-bottom:4px; }
+  .mi-suggest { background:var(--bg3); border:1px solid var(--border); border-radius:9px; padding:9px 11px; margin-top:6px; font-size:12px; color:var(--text); line-height:1.7; }
+  .mi-suggest b { color:var(--primary); font-weight:700; }
+  .recheck-chip { background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:8px 11px; flex:1; }
+
+  /* ── COMPACT TODO ── */
+  .tc {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 0; border-bottom: 1px solid rgba(45,40,80,0.6); cursor: pointer;
+  }
+  .tc:last-child { border-bottom: none; }
+  .tc-check {
+    width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border);
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; transition: all 0.2s;
+  }
+  .tc-check.done { background: var(--sage); border-color: var(--sage); color: #0a2a0a; }
+  .tc-text { flex: 1; font-size: 14px; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tc-text.done { color: var(--muted); text-decoration: line-through; }
+  .tc-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .tc-time {
+    font-size: 11px; color: var(--text2); background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 6px; padding: 2px 8px; cursor: pointer; white-space: nowrap; transition: all 0.15s;
+  }
+  .tc-time:hover, .tc-time.editing { border-color: var(--primary); color: var(--primary); }
+  .tc-addtime { color: var(--primary-dim); border-color: var(--primary-dim); border-style: dashed; }
+  .tc-badge-sm { font-size: 10px; padding: 2px 6px; border-radius: 8px; font-weight: 600; background: rgba(125,211,252,0.15); color: var(--sky); }
+  .block-head {
+    font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--text2); padding: 8px 0 3px; display: flex; align-items: center; gap: 5px;
+    border-top: 1px solid rgba(45,40,80,0.5); margin-top: 4px;
+  }
+  .block-head:first-child { border-top: none; margin-top: 0; padding-top: 4px; }
+
+  /* ── FOCUS STRIP ── */
+  .focus-strip {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(196,181,253,0.07); border: 1px solid rgba(196,181,253,0.2);
+    border-radius: 12px; padding: 9px 12px; margin-bottom: 10px;
+  }
+
+  /* ── COACH INSIGHT (swipeable card) ── */
+  .coach-insight {
+    display: flex; align-items: flex-start; gap: 12px;
+    background: rgba(125,211,252,0.06); border: 1px solid rgba(125,211,252,0.2);
+    border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
+    will-change: transform; cursor: grab; user-select: none;
+  }
+
+  /* ── CAFFEINE WINDOW ── */
+  .caffeine-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 14px; margin-bottom: 10px;
+  }
+
+  /* ── INTENT MINI (top check-in) ── */
+  .intent-mini {
+    padding: 6px 0; border-radius: 10px; font-size: 12px; font-weight: 600;
+    background: var(--bg3); border: 1px solid var(--border); color: var(--text2);
+    cursor: pointer; transition: all 0.18s; text-align: center; flex: 1;
+  }
+  .intent-mini:hover, .intent-mini.selected {
+    background: rgba(196,181,253,0.2); border-color: var(--lavender); color: var(--lavender);
+  }
+  .mood-coach-link {
+    margin-top: 10px; padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    font-size: 11px; color: rgba(255,255,255,0.45); cursor: pointer;
+  }
+  .mood-coach-link:hover { opacity: 0.75; }
+
+  /* ── PAUSES CARD ── */
+  .pseg {
+    flex: 1; height: 8px; border-radius: 4px; background: var(--bg3);
+    border: 1px solid var(--border); cursor: pointer; transition: all 0.2s;
+  }
+  .pseg.done { background: var(--sage); border-color: rgba(134,239,172,0.5); }
+  .pause-log-btn {
+    font-size: 11px; background: rgba(134,239,172,0.1); border: 1px solid rgba(134,239,172,0.3);
+    border-radius: 8px; padding: 4px 10px; color: var(--sage); cursor: pointer; font-weight: 600;
+    transition: all 0.2s;
+  }
+  .pause-log-btn:hover { background: rgba(134,239,172,0.2); }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status-bar">
+    <span>9:41</span><span>●●●●●</span><span>⚡87%</span>
+  </div>
+
+  <!-- ══════════════════════════════ -->
+  <!-- SCREEN 1: TODAY               -->
+  <!-- ══════════════════════════════ -->
+  <div class="screen active" id="screen-today">
+
+    <!-- Header -->
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;padding-top:4px">
+      <div>
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.18em;color:var(--text2);font-weight:600">Sat 17 May · 9:41 am</div>
+        <div style="font-size:22px;font-weight:800;color:var(--text);margin-top:2px">Hello, <span style="color:var(--primary)">Kama</span></div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+        <button onclick="cycleWorkMode(this)" style="display:flex;align-items:center;gap:4px;background:var(--text);color:var(--bg);border:none;border-radius:20px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer" data-mode="office">💼 Office</button>
+        <button style="width:28px;height:28px;background:var(--bg3);border:1px solid var(--border);border-radius:50%;color:var(--text2);font-size:14px;cursor:pointer">🏠</button>
+        <button style="width:28px;height:28px;background:var(--bg3);border:1px solid var(--border);border-radius:50%;color:var(--text2);font-size:14px;cursor:pointer">📍</button>
+      </div>
+    </div>
+
+    <!-- INTENT CHECK-IN — top of screen, one question, disappears when answered -->
+    <div id="intent-card" style="background:rgba(196,181,253,0.08);border:1px solid rgba(196,181,253,0.2);border-radius:14px;padding:12px 14px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
+        <div style="font-size:13px;font-weight:600;color:var(--text)">What kind of day do you want?</div>
+        <button onclick="document.getElementById('intent-card').style.display='none'" style="background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer;padding:0;line-height:1">×</button>
+      </div>
+      <div style="display:flex;gap:7px">
+        <div class="intent-mini" onclick="pickMiniIntent(this,'rest')">Restful 🌿</div>
+        <div class="intent-mini" onclick="pickMiniIntent(this,'balance')">Balanced ⚖️</div>
+        <div class="intent-mini" onclick="pickMiniIntent(this,'active')">Active 💪</div>
+      </div>
+    </div>
+    <!-- PREFERENCE STRIP — persists after intent is set, adapts cards below -->
+    <div id="pref-strip" style="display:none;align-items:center;gap:9px;border-radius:12px;padding:9px 13px;margin-bottom:10px;font-size:12px;font-weight:600">
+      <span id="pref-icon" style="font-size:16px">🌿</span>
+      <span id="pref-text">Easy pace today · Skip intensity · Wind down early</span>
+    </div>
+
+    <!-- MOOD CARD — witty mentor, sets tone for day -->
+    <!-- State: high recovery (87). Changes based on ring data. -->
+    <div class="mood-card mood-card-high" id="mood-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div style="flex:1">
+          <span class="mood-emoji">⚡</span>
+          <div class="mood-headline">You're running on full today.</div>
+        </div>
+        <button id="mood-collapse-btn" onclick="toggleMoodCard(event)" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:18px;padding:0 0 0 8px;line-height:1;flex-shrink:0;transition:transform 0.2s" aria-label="Collapse card">⌃</button>
+      </div>
+      <div id="mood-expandable">
+        <div class="mood-body">Your body recovered well overnight — this is exactly the kind of morning you look back on wishing you'd used it better. Don't fill it with noise. Pick the hard thing and start there.</div>
+        <div class="mood-quote">"Do the hard thing while you have the energy. Easy days are for recovery."</div>
+      </div>
+      <div class="mood-meta">RECOVERY 87 · SLEEP 82 · HRV 58MS · tap to cycle states</div>
+    </div>
+
+    <!-- COACH INSIGHT — separate card, swipe right to dismiss when read -->
+    <div class="coach-insight" id="coach-insight-card">
+      <div style="flex:1">
+        <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:var(--sky);margin-bottom:5px">💡 Coach noticed</div>
+        <div style="font-size:12px;color:var(--text);line-height:1.5">Sleep drops ~11 pts every Tuesday — 4 weeks in a row. Early Wednesday meetings may be the cause. Monday nights worth protecting.</div>
+        <div onclick="switchTab('coach',document.querySelectorAll('.nav-btn')[3])" style="font-size:11px;color:var(--sky);margin-top:6px;cursor:pointer">Explore in Coach →</div>
+      </div>
+      <div style="font-size:10px;color:var(--muted);flex-shrink:0;padding-left:4px;letter-spacing:0.3px;align-self:center">→ swipe</div>
+    </div>
+
+    <!-- SKIN TEMP FLAG — only shown when elevated 2+ days -->
+    <div class="temp-flag">
+      🌡 Skin temp has been +0.6°C above baseline for 2 days — worth monitoring. Not training hard today may be wise.
+    </div>
+
+    <!-- CAFFEINE WINDOW — derived from ring wake time + HRV -->
+    <!-- Wake: 7:15 AM → window opens 8:45 AM (90min delay). Closes 4:00 PM (bedtime −6h). Shown noon–6pm only. -->
+    <div class="caffeine-card" id="caffeine-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--text2)">☕ Caffeine window</div>
+        <div style="font-size:12px;font-weight:700;color:var(--sage)">🟢 Open · 6h 19m left</div>
+      </div>
+      <div style="height:8px;background:var(--bg3);border-radius:4px;position:relative;margin-bottom:6px">
+        <div style="height:100%;border-radius:4px;background:linear-gradient(90deg,rgba(253,230,138,0.3),var(--sunshine))"></div>
+        <div style="position:absolute;top:-4px;left:13%;width:3px;height:16px;background:var(--text);border-radius:2px"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text2)">
+        <span>8:45 AM start</span>
+        <span style="color:var(--sunshine);font-weight:700">↑ now 9:41</span>
+        <span>4:00 PM close</span>
+      </div>
+      <div style="font-size:11px;color:var(--text2);margin-top:5px">From ring: woke 7:15 AM · 90min cortisol delay · HRV 58ms nominal</div>
+    </div>
+
+    <!-- Countdowns -->
+    <div class="countdown-row">
+      <div class="countdown-card">
+        <div class="countdown-num">6h 19m</div>
+        <div class="countdown-lbl">🌙 To bedtime</div>
+      </div>
+      <div class="countdown-card">
+        <div class="countdown-num">2h 45m</div>
+        <div class="countdown-lbl">💼 To logoff</div>
+      </div>
+    </div>
+
+    <!-- Scorecard — same 10 items as original. Movement auto-filled from ring. -->
+    <div class="sc-wrap">
+      <div class="sc-header">
+        <div class="sc-title">🏆 Today's Score</div>
+        <div class="sc-score">58</div>
+      </div>
+      <div class="sc-bar-track"><div class="sc-bar-fill" style="width:58%"></div></div>
+      <div class="sc-verdict">Good start — every point counts</div>
+      <div class="sc-grid">
+        <div>
+          <div class="sc-row" style="margin-bottom:8px">
+            <div class="sc-emoji">☀️</div>
+            <div class="sc-item">
+              <div class="sc-item-header"><div class="sc-item-name done">Check-in ✓</div></div>
+              <div class="sc-item-bar"><div class="sc-item-fill done" style="width:100%"></div></div>
+            </div>
+          </div>
+          <div class="sc-row" style="margin-bottom:8px">
+            <div class="sc-emoji">👓</div>
+            <div class="sc-item">
+              <div class="sc-item-header"><div class="sc-item-name">Glasses</div><div class="sc-item-pct">0%</div></div>
+              <div class="sc-item-bar"><div class="sc-item-fill" style="width:0%"></div></div>
+            </div>
+          </div>
+          <div class="sc-row" style="margin-bottom:8px">
+            <div class="sc-emoji">💼</div>
+            <div class="sc-item">
+              <div class="sc-item-header"><div class="sc-item-name">Work habits</div><div class="sc-item-pct">30%</div></div>
+              <div class="sc-item-bar"><div class="sc-item-fill" style="width:30%"></div></div>
+            </div>
+          </div>
+          <div class="sc-row" style="margin-bottom:8px">
+            <div class="sc-emoji">✅</div>
+            <div class="sc-item">
+              <div class="sc-item-header"><div class="sc-item-name">To-dos</div><div class="sc-item-pct">29%</div></div>
+              <div class="sc-item-bar"><div class="sc-item-fill" style="width:29%"></div></div>
+            </div>
+          </div>
+          <div class="sc-row">
+            <div class="sc-emoji">💧</div>
+            <div class="sc-item">
+              <div class="sc-item-header"><div class="sc-item-name">Water</div><div class="sc-item-pct">38%</div></div>
+              <div class="sc-item-bar"><div class="sc-item-fill" style="width:38%"></div></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="sc-row" style="margin-bottom:8px">
+            <div class="sc-emoji">🍽️</div>
+            <div class="sc-item">
+              <div class="sc-item-header"><div class="sc-item-name">Nutrition</div><div class="sc-item-pct">47%</div></div>
+              <div class="sc-item-bar"><div class="sc-item-fill" style="width:47%"></div></div>
+            </div>
+          </div>
+          <div class="sc-row" style="margin-bottom:8px">
+            <div class="sc-emoji">💊</div>
+            <div class="sc-item">
+              <div class="sc-item-header"><div class="sc-item-name">Supplements</div><div class="sc-item-pct">60%</div></div>
+              <div class="sc-item-bar"><div class="sc-item-fill" style="width:60%"></div></div>
+            </div>
+          </div>
+          <div class="sc-row" style="margin-bottom:8px">
+            <div class="sc-emoji">🧴</div>
+            <div class="sc-item">
+              <div class="sc-item-header"><div class="sc-item-name">Skincare</div><div class="sc-item-pct">60%</div></div>
+              <div class="sc-item-bar"><div class="sc-item-fill" style="width:60%"></div></div>
+            </div>
+          </div>
+          <div class="sc-row" style="margin-bottom:8px">
+            <div class="sc-emoji">🌿</div>
+            <div class="sc-item">
+              <div class="sc-item-header"><div class="sc-item-name">Pauses</div><div class="sc-item-pct">0%</div></div>
+              <div class="sc-item-bar"><div class="sc-item-fill" style="width:0%"></div></div>
+            </div>
+          </div>
+          <div class="sc-row">
+            <div class="sc-emoji">🏃</div>
+            <div class="sc-item">
+              <!-- Movement auto-filled from ring — shows 53% from 4.2k/8k steps -->
+              <div class="sc-item-header"><div class="sc-item-name">Movement</div><div class="sc-item-pct">53%</div></div>
+              <div class="sc-item-bar"><div class="sc-item-fill" style="width:53%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WEEKLY ENERGY MAP — after scorecard, this week at a glance -->
+    <div class="week-map">
+      <div class="week-map-title">This Week's Energy</div>
+      <div class="week-map-days">
+        <div class="wday past">
+          <div class="wday-bar-wrap"><div class="wday-bar" style="height:80%;background:var(--sage)"></div></div>
+          <div class="wday-score" style="color:var(--sage)">82</div>
+          <div class="wday-label">Mon</div>
+        </div>
+        <div class="wday past">
+          <div class="wday-bar-wrap"><div class="wday-bar" style="height:55%;background:var(--peach)"></div></div>
+          <div class="wday-score" style="color:var(--peach)">61</div>
+          <div class="wday-label">Tue</div>
+        </div>
+        <div class="wday past">
+          <div class="wday-bar-wrap"><div class="wday-bar" style="height:90%;background:var(--sage)"></div></div>
+          <div class="wday-score" style="color:var(--sage)">88</div>
+          <div class="wday-label">Wed</div>
+        </div>
+        <div class="wday past">
+          <div class="wday-bar-wrap"><div class="wday-bar" style="height:62%;background:var(--sky)"></div></div>
+          <div class="wday-score" style="color:var(--sky)">74</div>
+          <div class="wday-label">Thu</div>
+        </div>
+        <div class="wday past">
+          <div class="wday-bar-wrap"><div class="wday-bar" style="height:68%;background:var(--sky)"></div></div>
+          <div class="wday-score" style="color:var(--sky)">79</div>
+          <div class="wday-label">Fri</div>
+        </div>
+        <div class="wday today">
+          <div class="wday-bar-wrap"><div class="wday-bar" style="height:76%;background:var(--primary)"></div></div>
+          <div class="wday-score" style="color:var(--primary)">87</div>
+          <div class="wday-label">Sat</div>
+        </div>
+        <div class="wday future">
+          <div class="wday-bar-wrap"><div class="wday-bar" style="height:48%;background:var(--lavender)"></div></div>
+          <div class="wday-score" style="color:var(--lavender)">~64</div>
+          <div class="wday-label">Sun</div>
+        </div>
+      </div>
+      <div class="week-map-legend">
+        <div class="wleg"><div class="wleg-dot" style="background:var(--sage)"></div>High</div>
+        <div class="wleg"><div class="wleg-dot" style="background:var(--sky)"></div>Moderate</div>
+        <div class="wleg"><div class="wleg-dot" style="background:var(--peach)"></div>Low</div>
+        <div class="wleg"><div class="wleg-dot" style="background:var(--lavender);opacity:0.5"></div>Predicted</div>
+      </div>
+    </div>
+
+    <!-- Water + Mindfulness grid — same as original -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+      <div class="card" style="margin-bottom:0">
+        <div class="card-title">💧 Water</div>
+        <div class="water-dots" id="water-dots">
+          <div class="wd filled" onclick="toggleWater(0)"></div>
+          <div class="wd filled" onclick="toggleWater(1)"></div>
+          <div class="wd filled" onclick="toggleWater(2)"></div>
+          <div class="wd" onclick="toggleWater(3)"></div>
+          <div class="wd" onclick="toggleWater(4)"></div>
+          <div class="wd" onclick="toggleWater(5)"></div>
+          <div class="wd" onclick="toggleWater(6)"></div>
+          <div class="wd" onclick="toggleWater(7)"></div>
+        </div>
+        <div class="water-ctrl-row">
+          <span style="font-size:12px;color:var(--sky);font-weight:700">3 / 8</span>
+          <div style="display:flex;gap:6px">
+            <button class="wbtn" onclick="adjustWater(-1)">−</button>
+            <button class="wbtn" onclick="adjustWater(1)">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:0">
+        <div class="card-title">🌿 Pauses</div>
+        <!-- Three tappable segment bars — mirrors the water dot pattern -->
+        <div style="display:flex;gap:5px;margin-bottom:10px" id="pause-segs">
+          <div class="pseg done" onclick="togglePauseSeg(0)"></div>
+          <div class="pseg" onclick="togglePauseSeg(1)"></div>
+          <div class="pseg" onclick="togglePauseSeg(2)"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:13px;color:var(--sage);font-weight:700" id="pause-count-lbl">15 <span style="font-size:11px;color:var(--text2);font-weight:400">/ 45 min</span></span>
+          <button class="pause-log-btn" onclick="logPause()">+ Log</button>
+        </div>
+        <div style="font-size:11px;color:var(--text2);margin-top:5px">next in <span style="color:var(--text);font-weight:600">1h 20m</span></div>
+      </div>
+    </div>
+
+    <!-- Meals + Nutrition — report-aware nutrients, no calorie tracking -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div style="font-size:14px;font-weight:700;color:var(--text)">🍽️ Today's Nutrition</div>
+        <div style="font-size:11px;color:var(--text2)">2 meals logged</div>
+      </div>
+      <!-- Nutrients flagged by health report — Iron low, Vit D borderline -->
+      <div class="pr">
+        <div class="pr-lbl">Protein</div>
+        <div class="pr-track"><div class="pr-fill" style="width:47%;background:var(--sky)"></div></div>
+        <div class="pr-val" style="color:var(--sky)">42 / 90g</div>
+      </div>
+      <div class="pr">
+        <div class="pr-lbl" style="color:var(--red)">Iron ⚠</div>
+        <div class="pr-track"><div class="pr-fill" style="width:28%;background:var(--red);opacity:0.75"></div></div>
+        <div class="pr-val" style="color:var(--red)">5 / 18mg</div>
+      </div>
+      <div class="pr">
+        <div class="pr-lbl">Fiber</div>
+        <div class="pr-track"><div class="pr-fill" style="width:32%;background:var(--sage)"></div></div>
+        <div class="pr-val" style="color:var(--sage)">8 / 25g</div>
+      </div>
+      <div class="pr">
+        <div class="pr-lbl">Vit C</div>
+        <div class="pr-track"><div class="pr-fill" style="width:60%;background:var(--sunshine)"></div></div>
+        <div class="pr-val" style="color:var(--sunshine)">54 / 90mg</div>
+      </div>
+      <!-- Report-driven nudge -->
+      <div style="background:rgba(248,113,113,0.07);border:1px solid rgba(248,113,113,0.2);border-radius:9px;padding:9px 11px;margin-top:10px;font-size:12px;color:var(--red);line-height:1.5">
+        ⚠ Ferritin low (14 μg/L in Feb report). Add spinach dal or rajma at dinner — pair with lemon for 3× absorption.
+      </div>
+      <!-- Meals — no calorie numbers, nutrient tags instead -->
+      <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px">
+        <div class="meal-row">
+          <div>
+            <div class="meal-name">🌅 Oats + banana + almond butter</div>
+            <div class="meal-meta">Breakfast · 8:10 AM</div>
+          </div>
+          <span style="font-size:10px;background:rgba(125,211,252,0.12);color:var(--sky);padding:2px 7px;border-radius:8px;font-weight:700;flex-shrink:0">protein</span>
+        </div>
+        <div class="meal-row">
+          <div>
+            <div class="meal-name">☀️ Dal + rice + salad</div>
+            <div class="meal-meta">Lunch · 1:20 PM</div>
+          </div>
+          <span style="font-size:10px;background:rgba(248,113,113,0.12);color:var(--red);padding:2px 7px;border-radius:8px;font-weight:700;flex-shrink:0">🩸 iron</span>
+        </div>
+      </div>
+      <button class="add-btn">+ Add meal</button>
+    </div>
+
+    <!-- Supplements -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="card-title" style="margin-bottom:0">💊 Supplements</div>
+        <div style="font-size:10px;font-weight:600;color:var(--lavender);background:rgba(196,181,253,0.1);border:1px solid rgba(196,181,253,0.25);border-radius:6px;padding:2px 7px">Follicular · Day 9</div>
+      </div>
+
+      <div class="pill-row" style="margin-bottom:12px">
+        <div class="pill" onclick="togglePill(this,'green')">○ Magnesium</div>
+        <div class="pill checked-green" onclick="togglePill(this,'green')">✓ Iron</div>
+        <div class="pill checked-green" onclick="togglePill(this,'green')">✓ Vit D</div>
+        <div class="pill checked-green" onclick="togglePill(this,'green')">✓ B12</div>
+        <div class="pill" onclick="togglePill(this,'green')">○ Omega 3</div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:10px;margin-bottom:10px">
+        <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:var(--text2);margin-bottom:8px">🌱 Seed Cycling · Follicular phase</div>
+        <div style="display:flex;gap:8px">
+          <div style="flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:9px 11px">
+            <div style="font-size:13px;font-weight:700;color:var(--text)">Flax seeds</div>
+            <div style="font-size:11px;color:var(--text2);margin-bottom:6px">1 tbsp · balances estrogen</div>
+            <div onclick="toggleSeedLog(this)" style="font-size:11px;color:var(--sage);cursor:pointer;font-weight:600">○ Log today</div>
+          </div>
+          <div style="flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:9px 11px">
+            <div style="font-size:13px;font-weight:700;color:var(--text)">Pumpkin seeds</div>
+            <div style="font-size:11px;color:var(--text2);margin-bottom:6px">1 tbsp · zinc + iron</div>
+            <div onclick="toggleSeedLog(this)" style="font-size:11px;color:var(--sage);cursor:pointer;font-weight:600">○ Log today</div>
+          </div>
+        </div>
+        <div style="font-size:10px;color:var(--text2);margin-top:7px">Switches to sesame + sunflower at ovulation (day 14)</div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:10px">
+        <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:var(--text2);margin-bottom:8px">🥜 Nuts this phase</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:12px;color:var(--text)">Cashews <span style="color:var(--text2);font-size:11px">· zinc</span></div>
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:12px;color:var(--text)">Almonds <span style="color:var(--text2);font-size:11px">· vit E</span></div>
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:12px;color:var(--text)">Walnuts <span style="color:var(--text2);font-size:11px">· omega 3</span></div>
+        </div>
+        <div style="font-size:10px;color:var(--text2);margin-top:6px">Small handful daily · rotates each phase</div>
+      </div>
+    </div>
+
+    <!-- Skincare — AM (shown before 5pm, same as original logic) -->
+    <div class="card">
+      <div class="card-title">🧴 Skincare · AM</div>
+      <div class="pill-row">
+        <div class="pill checked-pink" onclick="togglePill(this,'pink')">✓ Cleanse</div>
+        <div class="pill checked-pink" onclick="togglePill(this,'pink')">✓ Vit C</div>
+        <div class="pill" onclick="togglePill(this,'pink')">○ Eye cream</div>
+        <div class="pill checked-pink" onclick="togglePill(this,'pink')">✓ Moisturiser</div>
+        <div class="pill" onclick="togglePill(this,'pink')">○ SPF</div>
+      </div>
+    </div>
+
+    <div style="height:24px"></div>
+  </div>
+
+  <!-- ══════════════════════════════ -->
+  <!-- SCREEN 2: TODO                -->
+  <!-- ══════════════════════════════ -->
+  <div class="screen" id="screen-todo">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-top:4px">
+      <div style="font-size:22px;font-weight:800;color:var(--text)">✅ Today</div>
+      <div style="font-size:12px;color:var(--text2)">SAT 17 MAY</div>
+    </div>
+
+    <!-- Date strip -->
+    <div class="date-strip">
+      <div class="date-chip"><div class="dow">Mon</div><div class="day" style="color:var(--text2)">12</div></div>
+      <div class="date-chip"><div class="dow">Tue</div><div class="day" style="color:var(--text2)">13</div></div>
+      <div class="date-chip"><div class="dow">Wed</div><div class="day" style="color:var(--text2)">14</div></div>
+      <div class="date-chip"><div class="dow">Thu</div><div class="day" style="color:var(--text2)">15</div></div>
+      <div class="date-chip"><div class="dow">Fri</div><div class="day" style="color:var(--text2)">16</div></div>
+      <div class="date-chip today"><div class="dow">Sat</div><div class="day">17</div></div>
+      <div class="date-chip"><div class="dow">Sun</div><div class="day" style="color:var(--text2)">18</div></div>
+    </div>
+
+    <!-- Focus strip — single-line, dismissable -->
+    <div class="focus-strip" id="focus-strip">
+      <span style="font-size:14px">💡</span>
+      <span style="font-size:12px;color:var(--lavender);font-weight:600;flex:1">Recovery strong — deep work + strength today</span>
+      <button onclick="document.getElementById('focus-strip').style.display='none'" style="background:none;border:none;color:var(--text2);font-size:16px;cursor:pointer;padding:0;line-height:1;flex-shrink:0">×</button>
+    </div>
+
+    <!-- All tasks in ONE card — time blocks as internal dividers -->
+    <div class="card" id="main-task-card" style="padding:4px 16px 10px">
+
+      <div class="block-head"><span style="color:var(--sky)">🌅</span> Morning</div>
+      <div class="tc" onclick="toggleTaskC(this)">
+        <div class="tc-check done">✓</div>
+        <div class="tc-text done">Take iron supplement</div>
+        <div class="tc-right"><span class="tc-time">8:00 AM</span></div>
+      </div>
+      <div class="tc" onclick="toggleTaskC(this)">
+        <div class="tc-check done">✓</div>
+        <div class="tc-text done">Morning check-in</div>
+        <div class="tc-right"><span class="tc-time">8:30 AM</span></div>
+      </div>
+
+      <div class="block-head"><span style="color:var(--sunshine)">☀️</span> Afternoon</div>
+      <div class="tc" onclick="toggleTaskC(this)">
+        <div class="tc-check"></div>
+        <div class="tc-text">Deep work block</div>
+        <div class="tc-right">
+          <span class="tc-badge-sm">work</span>
+          <span class="tc-time" onclick="openTimePicker(event,'10:00 AM')">10:00 AM</span>
+        </div>
+      </div>
+      <div class="tc" onclick="toggleTaskC(this)">
+        <div class="tc-check"></div>
+        <div class="tc-text">Strength session</div>
+        <div class="tc-right"><span class="tc-time" onclick="openTimePicker(event,'2:00 PM')">2:00 PM</span></div>
+      </div>
+      <div class="tc" onclick="toggleTaskC(this)">
+        <div class="tc-check"></div>
+        <div class="tc-text">Meal prep for tomorrow</div>
+        <div class="tc-right"><span class="tc-time" onclick="openTimePicker(event,'4:00 PM')">4:00 PM</span></div>
+      </div>
+
+      <div class="block-head"><span style="color:var(--lavender)">🌙</span> Evening</div>
+      <div class="tc" onclick="toggleTaskC(this)">
+        <div class="tc-check"></div>
+        <div class="tc-text">Wind down — no screens</div>
+        <div class="tc-right"><span class="tc-time" onclick="openTimePicker(event,'10:00 PM')">10:00 PM</span></div>
+      </div>
+
+      <div class="block-head"><span style="color:var(--text2)">···</span> Anytime</div>
+      <div class="tc" onclick="toggleTaskC(this)">
+        <div class="tc-check"></div>
+        <div class="tc-text">Reply to Priya re: weekend plan</div>
+        <div class="tc-right"><span class="tc-time tc-addtime" onclick="openTimePicker(event,null)">+ time</span></div>
+      </div>
+
+    </div>
+
+    <button class="add-btn" onclick="openAddTask()">+ Add task</button>
+
+    <!-- TIME PICKER SHEET (edit time on existing task) -->
+    <div class="sheet-backdrop" id="time-backdrop" onclick="closeTimePicker()" style="display:none"></div>
+    <div class="time-sheet" id="time-sheet">
+      <div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 14px"></div>
+      <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:12px">When?</div>
+      <div class="time-grid">
+        <div class="time-opt" onclick="selectTime(this)">7:00 AM</div>
+        <div class="time-opt" onclick="selectTime(this)">8:00 AM</div>
+        <div class="time-opt" onclick="selectTime(this)">9:00 AM</div>
+        <div class="time-opt" onclick="selectTime(this)">10:00 AM</div>
+        <div class="time-opt" onclick="selectTime(this)">12:00 PM</div>
+        <div class="time-opt" onclick="selectTime(this)">2:00 PM</div>
+        <div class="time-opt" onclick="selectTime(this)">4:00 PM</div>
+        <div class="time-opt" onclick="selectTime(this)">6:00 PM</div>
+        <div class="time-opt" onclick="selectTime(this)">8:00 PM</div>
+        <div class="time-opt" onclick="selectTime(this)">9:00 PM</div>
+        <div class="time-opt" onclick="selectTime(this)">10:00 PM</div>
+        <div class="time-opt" onclick="selectTime(this)">10:30 PM</div>
+      </div>
+      <div class="time-custom-row">
+        <input class="time-custom-input" type="time" id="time-custom-val">
+        <button style="padding:10px 16px;background:var(--primary-dim);border:none;border-radius:10px;color:#fff;font-size:13px;font-weight:700;cursor:pointer" onclick="setCustomTime()">Set</button>
+      </div>
+      <button style="width:100%;padding:10px;background:none;border:none;color:var(--text2);font-size:13px;cursor:pointer;margin-top:6px" onclick="clearTime()">Remove time</button>
+    </div>
+
+    <!-- ADD TASK SHEET (name + time together) -->
+    <div class="sheet-backdrop" id="add-task-backdrop" onclick="closeAddTask()" style="display:none"></div>
+    <div id="add-task-sheet" style="display:none;position:absolute;bottom:72px;left:0;right:0;background:var(--bg2);border-top:1px solid var(--border);border-radius:20px 20px 0 0;z-index:50;padding:20px 20px 24px">
+      <div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px"></div>
+      <input id="add-task-input" type="text" placeholder="What needs doing?" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:12px 14px;color:var(--text);font-size:15px;font-family:inherit;outline:none;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:800;color:var(--text2);text-transform:uppercase;letter-spacing:0.9px;margin-bottom:8px">When?</div>
+      <div class="time-grid" id="add-time-grid">
+        <div class="time-opt" onclick="selectAddTime(this)">7:00 AM</div>
+        <div class="time-opt" onclick="selectAddTime(this)">8:00 AM</div>
+        <div class="time-opt" onclick="selectAddTime(this)">9:00 AM</div>
+        <div class="time-opt" onclick="selectAddTime(this)">10:00 AM</div>
+        <div class="time-opt" onclick="selectAddTime(this)">12:00 PM</div>
+        <div class="time-opt" onclick="selectAddTime(this)">2:00 PM</div>
+        <div class="time-opt" onclick="selectAddTime(this)">4:00 PM</div>
+        <div class="time-opt" onclick="selectAddTime(this)">6:00 PM</div>
+        <div class="time-opt" onclick="selectAddTime(this)">8:00 PM</div>
+        <div class="time-opt" onclick="selectAddTime(this)">9:00 PM</div>
+        <div class="time-opt" onclick="selectAddTime(this)">10:00 PM</div>
+        <div class="time-opt" onclick="selectAddTime(this)">Anytime</div>
+      </div>
+      <button onclick="saveAddTask()" style="width:100%;padding:13px;background:var(--primary-dim);border:none;border-radius:12px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px">Add task</button>
+    </div>
+
+    <!-- Tomorrow -->
+    <div class="section-label" style="margin-top:14px">Tomorrow</div>
+    <div class="card" style="padding:4px 16px 10px">
+      <div class="tc" style="opacity:0.6">
+        <div class="tc-check" style="opacity:0.4"></div>
+        <div class="tc-text">Morning check-in</div>
+        <div class="tc-right"><span class="tc-time" style="cursor:default">8:30 AM</span></div>
+      </div>
+      <div class="tc" style="opacity:0.6">
+        <div class="tc-check" style="opacity:0.4"></div>
+        <div class="tc-text">Finish project brief</div>
+        <div class="tc-right"><span class="tc-badge-sm">work</span><span class="tc-time" style="cursor:default">10:00 AM</span></div>
+      </div>
+      <div class="tc" style="opacity:0.6">
+        <div class="tc-check" style="opacity:0.4"></div>
+        <div class="tc-text">Grocery run</div>
+        <div class="tc-right"><span class="tc-time" style="cursor:default">Anytime</span></div>
+      </div>
+    </div>
+    <button class="add-btn">+ Add for tomorrow</button>
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- ══════════════════════════════ -->
+  <!-- SCREEN 3: RHYTHM              -->
+  <!-- ══════════════════════════════ -->
+  <div class="screen" id="screen-rhythm">
+    <div style="font-size:22px;font-weight:800;color:var(--text);margin-bottom:12px;padding-top:4px">🌿 Rhythm</div>
+
+    <!-- Cycle — small strip, not dominant -->
+    <div style="background:rgba(196,181,253,0.06);border:1px solid rgba(196,181,253,0.18);border-radius:12px;padding:10px 14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between">
+      <div style="font-size:13px;color:var(--lavender);font-weight:600">🌙 Day 18 · Steady energy · Next: ~10 days</div>
+      <div style="font-size:11px;color:var(--primary);cursor:pointer">+ Log</div>
+    </div>
+
+    <!-- WEEKLY DIGEST — auto-generated, collapsible -->
+    <div class="card" style="padding:0 16px;margin-bottom:10px">
+      <div class="collapsible-hdr" onclick="toggleCollapsible('digest')">
+        <div class="collapsible-title">📋 Week in Review · May 12–17</div>
+        <div class="collapsible-arrow" id="digest-arrow">▼</div>
+      </div>
+      <div class="collapsible-body open" id="digest-body">
+        <div class="digest-stat-row" style="margin-bottom:12px">
+          <div class="digest-stat"><div class="digest-stat-val" style="color:var(--primary)">74</div><div class="digest-stat-lbl">Avg recovery</div></div>
+          <div class="digest-stat"><div class="digest-stat-val" style="color:var(--lavender)">79</div><div class="digest-stat-lbl">Avg sleep</div></div>
+          <div class="digest-stat"><div class="digest-stat-val" style="color:var(--sage)">6.7k</div><div class="digest-stat-lbl">Avg steps</div></div>
+          <div class="digest-stat"><div class="digest-stat-val" style="color:var(--sky)">54ms</div><div class="digest-stat-lbl">Avg HRV</div></div>
+        </div>
+        <div class="digest-section">
+          <div class="digest-section-label">Your body</div>
+          <div class="digest-text">Recovery trended <span class="digest-highlight">up all week</span> — best on Wednesday (88). HRV climbed 4ms. Tuesday sleep was your weakest at 67, consistent with recent weeks.</div>
+        </div>
+        <div class="digest-section" style="margin-top:10px">
+          <div class="digest-section-label">One pattern</div>
+          <div class="digest-text">Office days averaged <span class="digest-highlight">8% more steps</span> than WFH days. Your recovery on Thursday (after high-movement Wednesday) was notably lower — worth spacing out hard days.</div>
+        </div>
+        <div class="digest-section" style="margin-top:10px">
+          <div class="digest-section-label">Experiment update</div>
+          <div class="digest-text">Magnesium before bed: Day 3 of 5. Sleep is up <span class="digest-highlight">+8pts</span> so far. Looking good — final result Sunday.</div>
+        </div>
+        <div style="height:8px"></div>
+      </div>
+    </div>
+
+    <!-- Body signals from ring — compact -->
+    <div class="bsig-row">
+      <div class="bsig"><div class="bsig-arrow" style="color:var(--sage)">↑</div><div class="bsig-lbl">HRV</div><div class="bsig-val">54ms</div></div>
+      <div class="bsig"><div class="bsig-arrow" style="color:var(--sky)">═</div><div class="bsig-lbl">Rest HR</div><div class="bsig-val">52bpm</div></div>
+      <div class="bsig"><div class="bsig-arrow" style="color:var(--sage)">↑</div><div class="bsig-lbl">Sleep</div><div class="bsig-val">79 avg</div></div>
+      <div class="bsig"><div class="bsig-arrow" style="color:var(--peach)">↓</div><div class="bsig-lbl">Recovery</div><div class="bsig-val">74 avg</div></div>
+    </div>
+
+    <!-- Daily reflection — general question -->
+    <div class="section-label">Daily Reflection</div>
+    <div class="card">
+      <div style="font-size:14px;color:var(--text);line-height:1.5">"What did you execute well today — and what's still open?"</div>
+      <textarea class="reflect-area" placeholder="Write your reflection..." rows="3"></textarea>
+      <button class="save-btn">Save</button>
+    </div>
+
+    <!-- 7-day collapsible -->
+    <div class="card" style="padding:0 16px">
+      <div class="collapsible-hdr" onclick="toggleCollapsible('energy7d')">
+        <div class="collapsible-title">7-Day Energy + Recovery</div>
+        <div class="collapsible-arrow" id="energy7d-arrow">▼</div>
+      </div>
+      <div class="collapsible-body" id="energy7d-body">
+        <div style="display:flex;align-items:flex-end;gap:3px;height:52px;margin-bottom:6px">
+          <div style="display:flex;flex-direction:column;align-items:center;flex:1"><div style="background:var(--primary);width:100%;border-radius:3px 3px 0 0;height:42px"></div><div style="font-size:9px;color:var(--text2);margin-top:3px">Su</div></div>
+          <div style="display:flex;flex-direction:column;align-items:center;flex:1"><div style="background:var(--primary);width:100%;border-radius:3px 3px 0 0;height:32px"></div><div style="font-size:9px;color:var(--text2);margin-top:3px">Mo</div></div>
+          <div style="display:flex;flex-direction:column;align-items:center;flex:1"><div style="background:var(--primary);width:100%;border-radius:3px 3px 0 0;height:42px"></div><div style="font-size:9px;color:var(--text2);margin-top:3px">Tu</div></div>
+          <div style="display:flex;flex-direction:column;align-items:center;flex:1"><div style="background:var(--primary);width:100%;border-radius:3px 3px 0 0;height:42px"></div><div style="font-size:9px;color:var(--text2);margin-top:3px">We</div></div>
+          <div style="display:flex;flex-direction:column;align-items:center;flex:1"><div style="background:var(--primary);width:100%;border-radius:3px 3px 0 0;height:32px"></div><div style="font-size:9px;color:var(--text2);margin-top:3px">Th</div></div>
+          <div style="display:flex;flex-direction:column;align-items:center;flex:1"><div style="background:var(--primary);width:100%;border-radius:3px 3px 0 0;height:42px"></div><div style="font-size:9px;color:var(--text2);margin-top:3px">Fr</div></div>
+          <div style="display:flex;flex-direction:column;align-items:center;flex:1"><div style="background:var(--primary-dim);width:100%;border-radius:3px 3px 0 0;height:42px;border:2px solid var(--primary)"></div><div style="font-size:9px;color:var(--primary);margin-top:3px;font-weight:700">Sa</div></div>
+        </div>
+        <div style="font-size:11px;color:var(--text2);margin-bottom:10px">Ring recovery as context line — no manual entry needed</div>
+      </div>
+    </div>
+
+    <!-- Weekly update -->
+    <div class="section-label">Weekly Update</div>
+    <div class="card">
+      <div style="background:rgba(125,211,252,0.07);border:1px solid rgba(125,211,252,0.18);border-radius:8px;padding:8px 10px;margin-bottom:12px;font-size:12px;color:var(--sky)">
+        This week · 6,680 steps/day · Recovery avg 74 · Sleep avg 79
+      </div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:4px;font-weight:600">Produced</div>
+      <textarea class="reflect-area" placeholder="What did you accomplish this week?" rows="2"></textarea>
+      <div style="font-size:12px;color:var(--text2);margin:10px 0 4px;font-weight:600">Blockers</div>
+      <textarea class="reflect-area" placeholder="What got in the way?" rows="2"></textarea>
+      <div style="font-size:12px;color:var(--text2);margin:10px 0 4px;font-weight:600">Next week</div>
+      <textarea class="reflect-area" placeholder="What's the priority next week?" rows="2"></textarea>
+    </div>
+
+    <div class="card" style="padding:0 16px">
+      <div class="collapsible-hdr" onclick="toggleCollapsible('monthly')">
+        <div class="collapsible-title">📅 Monthly · May 2026</div>
+        <div class="collapsible-arrow" id="monthly-arrow">▼</div>
+      </div>
+      <div class="collapsible-body" id="monthly-body">
+        <textarea class="reflect-area" placeholder="Monthly themes, patterns, intentions..." rows="4"></textarea>
+        <div style="height:8px"></div>
+      </div>
+    </div>
+    <div class="card" style="padding:0 16px;margin-top:8px">
+      <div class="collapsible-hdr" onclick="toggleCollapsible('quarterly')">
+        <div class="collapsible-title">🗓️ Quarterly · Q2 2026</div>
+        <div class="collapsible-arrow" id="quarterly-arrow">▼</div>
+      </div>
+      <div class="collapsible-body" id="quarterly-body">
+        <textarea class="reflect-area" placeholder="Quarterly review..." rows="4"></textarea>
+        <div style="height:8px"></div>
+      </div>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- ══════════════════════════════ -->
+  <!-- SCREEN 4: COACH               -->
+  <!-- ══════════════════════════════ -->
+  <div class="screen" id="screen-coach">
+    <div style="font-size:22px;font-weight:800;color:var(--text);margin-bottom:12px;padding-top:4px">✨ Coach</div>
+    <div class="ctx-strip">
+      <div class="ctx-chip"><span class="ctx-dot"></span>Recovery 87</div>
+      <div class="ctx-chip"><span class="ctx-dot"></span>Sleep 82 · 7h 24m</div>
+      <div class="ctx-chip"><span class="ctx-dot"></span>HRV 58ms ↑</div>
+      <div class="ctx-chip"><span class="ctx-dot"></span>Steps 4.2k</div>
+      <div class="ctx-chip"><span class="ctx-dot" style="background:var(--lavender)"></span>Day 18</div>
+    </div>
+    <div class="chat-area">
+      <!-- Proactive opening — coach leads with an observation, not a greeting -->
+      <div class="bubble bubble-ai">
+        Before you ask anything — I noticed something. Your sleep score has dropped 10–12 points every Tuesday for the past 4 weeks (avg 67 vs your 79 baseline). You also have early Wednesday meetings. That's not a coincidence.<br><br>
+        Monday nights might need protecting. Want me to suggest a plan for next week?
+      </div>
+      <div class="bubble bubble-user">Yes — and also, how hard should I push at the gym today?</div>
+      <div class="bubble bubble-ai">
+        For Mondays: I'd suggest capping your gym session before 7pm, no screens after 9:30pm, and logging it as a protected night in the todo. We can make it a 4-week experiment and track whether Tuesday sleep improves.<br><br>
+        For today — go for it. Recovery 87, HRV up 7 days straight. <strong>Weights over HIIT</strong>: endurance feels slightly harder mid-cycle, but strength will feel solid. Push 75–80%.
+        <div class="proposal-card">
+          <div class="proposal-text">🧪 Run 4-week experiment: "Protect Monday nights → track Tuesday sleep"?</div>
+          <div class="proposal-btns">
+            <button class="prop-btn prop-accept">Start experiment</button>
+            <button class="prop-btn prop-dismiss">Not now</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="quick-chips">
+      <div class="qchip">🍽️ What should I eat?</div>
+      <div class="qchip">💤 Sleep tips</div>
+      <div class="qchip">📅 Plan my day</div>
+      <div class="qchip">🧘 Wind down</div>
+    </div>
+    <div class="chat-input-row">
+      <input class="chat-input" type="text" placeholder="Ask anything...">
+      <button class="chat-send">↑</button>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- ══════════════════════════════ -->
+  <!-- SCREEN 5: INSIGHTS            -->
+  <!-- ══════════════════════════════ -->
+  <div class="screen" id="screen-insights">
+    <div style="font-size:22px;font-weight:800;color:var(--text);margin-bottom:12px;padding-top:4px">📊 Insights</div>
+
+    <!-- ── HEALTH REPORTS ── -->
+    <div class="card" style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div style="font-size:14px;font-weight:700;color:var(--text)">🩺 Health Reports</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:11px;color:var(--text2)">Feb 15, 2026</span>
+          <button onclick="openAddReport()" style="background:var(--primary-dim);border:none;border-radius:8px;padding:4px 12px;color:#fff;font-size:11px;font-weight:700;cursor:pointer">+ Upload</button>
+        </div>
+      </div>
+      <div class="report-row">
+        <span style="font-size:13px;color:var(--text)">Hemoglobin</span>
+        <div class="rval"><span style="font-size:13px;color:var(--text)">11.2 g/dL</span><span class="rbadge rbadge-low">↓ Low</span></div>
+      </div>
+      <div class="report-row">
+        <span style="font-size:13px;color:var(--text)">Ferritin</span>
+        <div class="rval"><span style="font-size:13px;color:var(--text)">14 μg/L</span><span class="rbadge rbadge-low">↓ Low</span></div>
+      </div>
+      <div class="report-row">
+        <span style="font-size:13px;color:var(--text)">Vitamin D</span>
+        <div class="rval"><span style="font-size:13px;color:var(--text)">28 ng/mL</span><span class="rbadge rbadge-warn">~ Borderline</span></div>
+      </div>
+      <div class="report-row">
+        <span style="font-size:13px;color:var(--text)">B12</span>
+        <div class="rval"><span style="font-size:13px;color:var(--text)">520 pg/mL</span><span class="rbadge rbadge-ok">✓ OK</span></div>
+      </div>
+      <div class="report-row">
+        <span style="font-size:13px;color:var(--text)">TSH</span>
+        <div class="rval"><span style="font-size:13px;color:var(--text)">2.1 mIU/L</span><span class="rbadge rbadge-ok">✓ OK</span></div>
+      </div>
+    </div>
+
+    <div class="time-range-row">
+      <button class="trbtn">7d</button>
+      <button class="trbtn active">14d</button>
+      <button class="trbtn">30d</button>
+      <button class="trbtn">90d</button>
+    </div>
+    <div class="card">
+      <div class="card-title">HRV Trend (14 days)</div>
+      <svg width="100%" height="72" viewBox="0 0 320 72" style="display:block">
+        <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a78bfa" stop-opacity="0.3"/><stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/></linearGradient></defs>
+        <path d="M0,60 L23,54 L46,48 L69,44 L92,40 L115,34 L138,26 L161,32 L184,38 L207,34 L230,28 L253,24 L276,20 L300,18" stroke="#a78bfa" stroke-width="2" fill="none"/>
+        <path d="M0,60 L23,54 L46,48 L69,44 L92,40 L115,34 L138,26 L161,32 L184,38 L207,34 L230,28 L253,24 L276,20 L300,18 L300,72 L0,72 Z" fill="url(#g1)"/>
+        <circle cx="300" cy="18" r="4" fill="#a78bfa"/>
+        <text x="268" y="14" font-size="10" fill="#a78bfa" font-family="-apple-system,sans-serif" font-weight="700">58ms</text>
+      </svg>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text2);margin-top:2px"><span>May 4</span><span>May 17</span></div>
+      <div style="margin-top:8px;font-size:12px;color:var(--text2)">7-day avg: <span style="color:var(--text);font-weight:600">58ms</span> · <span style="color:var(--sage);font-weight:600">↑ +4ms trend</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Sleep Quality by Week of Cycle</div>
+      <div class="phase-grid">
+        <div class="phase-cell"><div class="phase-cell-name">Week 1</div><div class="phase-cell-score" style="color:var(--peach)">73</div><div class="phase-cell-bar" style="background:var(--peach);width:73%"></div></div>
+        <div class="phase-cell"><div class="phase-cell-name">Week 2</div><div class="phase-cell-score" style="color:var(--sky)">84</div><div class="phase-cell-bar" style="background:var(--sky);width:84%"></div></div>
+        <div class="phase-cell"><div class="phase-cell-name">Week 3</div><div class="phase-cell-score" style="color:var(--sage)">88</div><div class="phase-cell-bar" style="background:var(--sage);width:88%"></div></div>
+        <div class="phase-cell"><div class="phase-cell-name">Week 4</div><div class="phase-cell-score" style="color:var(--lavender)">62</div><div class="phase-cell-bar" style="background:var(--lavender);width:62%"></div></div>
+      </div>
+      <div style="font-size:12px;color:var(--text2);margin-top:6px">Week 4 sleep most disrupted · Magnesium before bed may help</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Recovery vs Activity</div>
+      <svg width="100%" height="72" viewBox="0 0 320 72" style="display:block">
+        <path d="M0,18 L23,20 L46,16 L69,22 L92,18 L115,32 L138,38 L161,35 L184,28 L207,32 L230,26 L253,20 L276,16 L300,14" stroke="#a78bfa" stroke-width="2" fill="none"/>
+        <path d="M0,50 L23,44 L46,48 L69,35 L92,40 L115,25 L138,20 L161,30 L184,44 L207,28 L230,40 L253,35 L276,42 L300,46" stroke="#86efac" stroke-width="2" fill="none" stroke-dasharray="4,3"/>
+      </svg>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text2);margin-top:2px"><span>May 4</span><span>May 17</span></div>
+      <div style="display:flex;gap:14px;margin-top:6px;font-size:11px"><span style="color:var(--primary)">── Recovery</span><span style="color:var(--sage)">- - - Steps</span></div>
+      <div style="margin-top:6px;font-size:12px;color:var(--peach)">⚠ Low recovery follows high-activity days 3× this week</div>
+    </div>
+    <!-- EXPERIMENTS -->
+    <div class="section-label" style="margin-top:4px">Experiments</div>
+
+    <!-- Active experiment -->
+    <div class="exp-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+        <div class="exp-name">💊 Magnesium before bed</div>
+        <div style="font-size:10px;color:var(--text2)">Day 3 / 5</div>
+      </div>
+      <div class="exp-progress">
+        <div class="exp-progress-dots">
+          <div class="exp-dot" style="background:var(--sage)"></div>
+          <div class="exp-dot" style="background:var(--sage)"></div>
+          <div class="exp-dot" style="background:var(--sage)"></div>
+          <div class="exp-dot" style="background:var(--border)"></div>
+          <div class="exp-dot" style="background:var(--border)"></div>
+        </div>
+        <div class="exp-label">2 days remaining</div>
+      </div>
+      <div class="exp-delta-row">
+        <div class="exp-delta">
+          <div class="exp-delta-metric">Sleep score</div>
+          <div class="exp-delta-val" style="color:var(--text)">79</div>
+          <div class="exp-delta-change" style="color:var(--sage)">↑ +8 vs baseline 71</div>
+        </div>
+        <div class="exp-delta">
+          <div class="exp-delta-metric">Deep sleep</div>
+          <div class="exp-delta-val" style="color:var(--text)">1h 18m</div>
+          <div class="exp-delta-change" style="color:var(--sage)">↑ +14min vs baseline</div>
+        </div>
+        <div class="exp-delta">
+          <div class="exp-delta-metric">HRV</div>
+          <div class="exp-delta-val" style="color:var(--text)">58ms</div>
+          <div class="exp-delta-change" style="color:var(--text2)">= no change yet</div>
+        </div>
+      </div>
+      <div style="margin-top:10px;font-size:12px;color:var(--lavender)">Looking promising — 2 more days for a confident result.</div>
+    </div>
+
+    <!-- Completed experiments -->
+    <div class="section-label">Completed</div>
+    <div class="exp-completed">
+      <div class="exp-comp-name">🌙 Earlier bedtime (10:15 PM)</div>
+      <div class="exp-comp-result">✓ Sleep improved +6pts average</div>
+      <div class="exp-comp-detail">Ran 7 days · Bedtime 10:15 vs 10:45 baseline · Sleep 85 vs 79</div>
+    </div>
+    <div class="exp-completed">
+      <div class="exp-comp-name">🏃 Walk before lunch on office days</div>
+      <div class="exp-comp-result">✓ Afternoon recovery score +9pts</div>
+      <div class="exp-comp-detail">Ran 10 days · Recovery 83 vs 74 on non-walk days</div>
+    </div>
+    <div class="exp-completed" style="background:rgba(248,113,113,0.05);border-color:rgba(248,113,113,0.2)">
+      <div class="exp-comp-name">☕ No caffeine after 2pm</div>
+      <div class="exp-comp-result" style="color:var(--text2)">— No measurable effect on sleep</div>
+      <div class="exp-comp-detail">Ran 7 days · Sleep avg unchanged (80 vs 79)</div>
+    </div>
+
+    <button class="new-exp-btn" onclick="openNewExp()">+ New experiment</button>
+
+    <!-- NEW EXPERIMENT BOTTOM SHEET -->
+    <div class="sheet-backdrop" id="exp-backdrop" onclick="closeNewExp()" style="display:none"></div>
+    <div id="exp-sheet" style="display:none;position:absolute;bottom:72px;left:0;right:0;background:var(--bg2);border-top:1px solid var(--border);border-radius:20px 20px 0 0;z-index:50;padding:20px 20px 24px">
+      <div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px"></div>
+      <div style="font-size:17px;font-weight:800;color:var(--text);margin-bottom:4px">New Experiment</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:16px">Track whether a change moves a metric you care about.</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:6px;font-weight:600">I want to try</div>
+      <input type="text" placeholder="e.g. protein shake after gym..." style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);font-size:13px;margin-bottom:12px;font-family:inherit;outline:none">
+      <div style="font-size:12px;color:var(--text2);margin-bottom:8px;font-weight:600">Track its effect on</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+        <div class="pill" onclick="togglePill(this,'green')" style="cursor:pointer">Sleep score</div>
+        <div class="pill" onclick="togglePill(this,'green')" style="cursor:pointer">HRV</div>
+        <div class="pill" onclick="togglePill(this,'green')" style="cursor:pointer">Recovery</div>
+        <div class="pill" onclick="togglePill(this,'green')" style="cursor:pointer">Energy</div>
+        <div class="pill" onclick="togglePill(this,'green')" style="cursor:pointer">Steps</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px">
+        <div style="font-size:12px;color:var(--text2);font-weight:600;flex-shrink:0">Run for</div>
+        <div style="display:flex;gap:6px">
+          <div class="pill" onclick="selectDuration(this)" style="cursor:pointer">5 days</div>
+          <div class="pill checked-green" onclick="selectDuration(this)" style="cursor:pointer">7 days</div>
+          <div class="pill" onclick="selectDuration(this)" style="cursor:pointer">14 days</div>
+        </div>
+      </div>
+      <button style="width:100%;padding:13px;background:var(--primary-dim);border:none;border-radius:12px;color:#fff;font-size:14px;font-weight:700;cursor:pointer" onclick="closeNewExp()">Start experiment</button>
+    </div>
+
+    <!-- FROM YOUR REPORTS — MONTHLY INSIGHTS -->
+    <div class="section-label">From Your Reports</div>
+    <div class="card" style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div style="font-size:14px;font-weight:700;color:var(--text)">📊 Monthly Health Insights</div>
+        <div style="font-size:11px;color:var(--text2)">Feb 15 report + May tracking</div>
+      </div>
+
+      <!-- Iron -->
+      <div class="mi-row">
+        <div class="mi-head">
+          <span style="font-size:16px">🩸</span>
+          <div style="font-size:13px;font-weight:700;color:var(--text)">Iron — still low</div>
+          <span class="rbadge rbadge-low">↓ Ferritin 14 μg/L</span>
+        </div>
+        <div class="mi-detail">Iron-rich meals logged this month: <b style="color:var(--text)">8 / 28 days (29%)</b>. Deficiency confirmed in Feb — consistent food intake matters more than supplements alone.</div>
+        <div class="mi-suggest">
+          <b>Try these this week:</b><br>
+          · Spinach dal + squeeze of lemon (Vit C triples iron absorption)<br>
+          · Rajma chawal — kidney beans are high-iron, easy to batch cook<br>
+          · Sesame chutney or til ladoo — hidden iron in everyday snacks<br>
+          · Pair any iron meal with amla, guava, or orange wedge
+        </div>
+      </div>
+
+      <!-- Vitamin D -->
+      <div class="mi-row">
+        <div class="mi-head">
+          <span style="font-size:16px">☀️</span>
+          <div style="font-size:13px;font-weight:700;color:var(--text)">Vitamin D — improving</div>
+          <span class="rbadge rbadge-warn">~ 28 ng/mL</span>
+        </div>
+        <div class="mi-detail">Supplement logged <b style="color:var(--text)">76% of days</b> this month. Aim for 90%+ to see the level move upward. Pair with a fatty meal for better absorption.</div>
+        <div class="mi-suggest">
+          <b>Absorption tip:</b> Take Vit D with lunch or dinner — not on an empty stomach. Eggs, avocado, or ghee alongside it boost uptake significantly.
+        </div>
+      </div>
+
+      <!-- Recheck timing -->
+      <div class="mi-row" style="border-bottom:none">
+        <div class="mi-head">
+          <span style="font-size:16px">📅</span>
+          <div style="font-size:13px;font-weight:700;color:var(--text)">When to recheck</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <div class="recheck-chip">
+            <div style="font-size:10px;font-weight:800;color:var(--red);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px">Iron panel</div>
+            <div style="font-size:12px;color:var(--text);font-weight:600">~2 months</div>
+            <div style="font-size:11px;color:var(--text2)">Jul 2026</div>
+          </div>
+          <div class="recheck-chip">
+            <div style="font-size:10px;font-weight:800;color:var(--sunshine);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px">Full panel</div>
+            <div style="font-size:12px;color:var(--text);font-weight:600">~6 months</div>
+            <div style="font-size:11px;color:var(--text2)">Nov 2026</div>
+          </div>
+          <div class="recheck-chip">
+            <div style="font-size:10px;font-weight:800;color:var(--lavender);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px">Vit D</div>
+            <div style="font-size:12px;color:var(--text);font-weight:600">~3 months</div>
+            <div style="font-size:11px;color:var(--text2)">Aug 2026</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GOOD DAY RECIPE -->
+    <div class="section-label">Your Formula</div>
+    <div class="recipe-card">
+      <div class="recipe-title">🏆 What your best days have in common</div>
+      <div class="recipe-sub">Based on your 9 highest-scoring days over 60 days</div>
+      <div class="recipe-row">
+        <div class="recipe-factor">😴 Sleep 7h 20m or more</div>
+        <div class="recipe-check">✅</div>
+      </div>
+      <div class="recipe-row">
+        <div class="recipe-factor">🥩 Protein &gt; 80g</div>
+        <div class="recipe-check" style="color:var(--red)">✗</div>
+      </div>
+      <div class="recipe-row">
+        <div class="recipe-factor">🏃 Steps &gt; 7,200</div>
+        <div class="recipe-check" style="color:var(--red)">✗</div>
+      </div>
+      <div class="recipe-row">
+        <div class="recipe-factor">🌙 Bedtime before 10:45 PM</div>
+        <div class="recipe-check">✅</div>
+      </div>
+      <div class="recipe-row">
+        <div class="recipe-factor">💜 Recovery ≥ 76</div>
+        <div class="recipe-check">✅</div>
+      </div>
+      <div class="recipe-today-score">
+        <div class="recipe-today-label">Today's formula score</div>
+        <div style="display:flex;align-items:baseline;gap:4px">
+          <div class="recipe-today-val">3</div>
+          <div style="font-size:13px;color:var(--text2)">/ 5</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Key Patterns</div>
+      <div class="insight-row">
+        <div class="insight-icon">💤</div>
+        <div><div class="insight-body-title">Sleep swings 26 points across the month</div><div class="insight-body-sub">Best in week 3 (88), drops to 62 in week 4 — worth protecting that window</div></div>
+      </div>
+      <div class="insight-row">
+        <div class="insight-icon">⚡</div>
+        <div><div class="insight-body-title">HRV has been climbing for 7 days</div><div class="insight-body-sub">+4ms trend — your body is adapting well to current load</div></div>
+      </div>
+      <div class="insight-row" style="border-bottom:none">
+        <div class="insight-icon">🏃</div>
+        <div><div class="insight-body-title">Wednesday is consistently your most active day</div><div class="insight-body-sub">40%+ above your daily average — lighter Thursday may improve recovery</div></div>
+      </div>
+    </div>
+    <div style="height:16px"></div>
+
+    <!-- ADD REPORT SHEET -->
+    <div class="sheet-backdrop" id="report-backdrop" onclick="closeAddReport()" style="display:none"></div>
+    <div id="report-sheet" style="display:none;position:absolute;bottom:72px;left:0;right:0;background:var(--bg2);border-top:1px solid var(--border);border-radius:20px 20px 0 0;z-index:50;padding:20px 20px 28px;max-height:78vh;overflow-y:auto">
+      <div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px"></div>
+      <div style="font-size:17px;font-weight:800;color:var(--text);margin-bottom:4px">Upload Health Report</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:16px">AI reads the values automatically, or enter manually.</div>
+
+      <div onclick="this.style.borderColor='var(--primary)'" style="border:2px dashed var(--border);border-radius:14px;padding:20px;text-align:center;margin-bottom:16px;cursor:pointer;background:var(--bg3)">
+        <div style="font-size:28px;margin-bottom:6px">📄</div>
+        <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px">Tap to upload PDF or image</div>
+        <div style="font-size:11px;color:var(--text2)">AI reads the values · Supports most lab formats</div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+        <div style="flex:1;height:1px;background:var(--border)"></div>
+        <div style="font-size:11px;color:var(--text2)">or enter manually</div>
+        <div style="flex:1;height:1px;background:var(--border)"></div>
+      </div>
+
+      <div style="margin-bottom:12px">
+        <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px">Report date</div>
+        <input type="date" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box">
+      </div>
+
+      <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px">Lab markers</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px">
+        <div>
+          <div style="font-size:11px;color:var(--text2);margin-bottom:4px">Hemoglobin (g/dL)</div>
+          <input type="number" placeholder="e.g. 12.5" step="0.1" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:9px 11px;color:var(--text);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box">
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text2);margin-bottom:4px">Ferritin (μg/L)</div>
+          <input type="number" placeholder="e.g. 25" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:9px 11px;color:var(--text);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box">
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text2);margin-bottom:4px">Vitamin D (ng/mL)</div>
+          <input type="number" placeholder="e.g. 32" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:9px 11px;color:var(--text);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box">
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text2);margin-bottom:4px">B12 (pg/mL)</div>
+          <input type="number" placeholder="e.g. 450" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:9px 11px;color:var(--text);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box">
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text2);margin-bottom:4px">TSH (mIU/L)</div>
+          <input type="number" placeholder="e.g. 2.1" step="0.1" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:9px 11px;color:var(--text);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box">
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text2);margin-bottom:4px">HbA1c (%)</div>
+          <input type="number" placeholder="e.g. 5.4" step="0.1" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:9px 11px;color:var(--text);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box">
+        </div>
+      </div>
+
+      <button onclick="closeAddReport()" style="width:100%;padding:13px;background:var(--primary-dim);border:none;border-radius:12px;color:#fff;font-size:14px;font-weight:700;cursor:pointer">Save Report</button>
+    </div>
+  </div>
+
+  <!-- ── FLOATING BUTTONS (Today screen only) ── -->
+  <div class="fab-wrap" id="fab-wrap">
+    <button class="fab fab-great" onclick="openHighEnergy()">
+      <span class="fab-icon">✨</span> Feeling great
+    </button>
+    <button class="fab fab-toomuch" onclick="openFreeze()">
+      <span class="fab-icon">🆘</span> Too much
+    </button>
+  </div>
+
+  <!-- ── FREEZE MODE OVERLAY ── -->
+  <div class="freeze-overlay" id="freeze-overlay">
+    <div class="freeze-emoji">🌊</div>
+    <div class="freeze-title">It's okay to pause.</div>
+    <div class="freeze-body">You've hit your limit and that's valid. Let's slow everything down. Nothing needs your attention right now except you.</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:24px">Activated · recheck in 2h</div>
+    <div class="freeze-actions">
+      <button class="freeze-btn-primary" onclick="closeFreeze()">I'm feeling better now</button>
+      <button class="freeze-btn-secondary">🧘 Start a breathing exercise</button>
+      <button class="freeze-btn-secondary">💧 Log water</button>
+    </div>
+    <div class="freeze-water" onclick="closeFreeze()">Dismiss</div>
+  </div>
+
+  <!-- ── HIGH ENERGY SHEET ── -->
+  <div class="sheet-backdrop" id="he-backdrop" onclick="closeHighEnergy()"></div>
+  <div class="he-sheet" id="he-sheet">
+    <div class="he-sheet-handle"></div>
+    <div class="he-sheet-title">✨ You're feeling great!</div>
+    <div class="he-sheet-sub">Channel this energy intentionally. What do you want to do with it?</div>
+    <div class="he-intent-grid">
+      <div class="he-intent-btn" onclick="selectHeIntent(this)">
+        <span class="he-intent-emoji">🏋️</span>
+        <div class="he-intent-label">Push the workout</div>
+      </div>
+      <div class="he-intent-btn" onclick="selectHeIntent(this)">
+        <span class="he-intent-emoji">🧠</span>
+        <div class="he-intent-label">Deep focus work</div>
+      </div>
+      <div class="he-intent-btn" onclick="selectHeIntent(this)">
+        <span class="he-intent-emoji">🌿</span>
+        <div class="he-intent-label">Savour it slowly</div>
+      </div>
+      <div class="he-intent-btn" onclick="selectHeIntent(this)">
+        <span class="he-intent-emoji">🎉</span>
+        <div class="he-intent-label">Be social</div>
+      </div>
+    </div>
+    <button class="he-save-btn" onclick="closeHighEnergy()">Save & go</button>
+    <button class="he-dismiss" onclick="closeHighEnergy()">Dismiss</button>
+  </div>
+
+  <!-- Bottom Nav -->
+  <div class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('today',this)"><span class="icon">🏠</span><span class="label">Today</span></button>
+    <button class="nav-btn" onclick="switchTab('todo',this)"><span class="icon">✅</span><span class="label">Todo</span></button>
+    <button class="nav-btn" onclick="switchTab('rhythm',this)"><span class="icon">🌿</span><span class="label">Rhythm</span></button>
+    <button class="nav-btn" onclick="switchTab('coach',this)"><span class="icon">✨</span><span class="label">Coach</span></button>
+    <button class="nav-btn" onclick="switchTab('insights',this)"><span class="icon">📊</span><span class="label">Insights</span></button>
+  </div>
+</div>
+
+<script>
+  // Tab switching — FABs only on Today
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('screen-' + tab).classList.add('active');
+    btn.classList.add('active');
+    document.getElementById('fab-wrap').style.display = tab === 'today' ? 'flex' : 'none';
+    // close any open overlays when switching tabs
+    closeFreeze(); closeHighEnergy();
+  }
+
+  // Freeze mode
+  function openFreeze() {
+    document.getElementById('freeze-overlay').classList.add('active');
+    document.getElementById('fab-wrap').style.display = 'none';
+  }
+  function closeFreeze() {
+    document.getElementById('freeze-overlay').classList.remove('active');
+    document.getElementById('fab-wrap').style.display = 'flex';
+  }
+
+  // High energy sheet
+  function openHighEnergy() {
+    document.getElementById('he-sheet').classList.add('active');
+    document.getElementById('he-backdrop').classList.add('active');
+  }
+  function closeHighEnergy() {
+    document.getElementById('he-sheet').classList.remove('active');
+    document.getElementById('he-backdrop').classList.remove('active');
+    document.querySelectorAll('.he-intent-btn').forEach(b => b.classList.remove('selected'));
+  }
+  function selectHeIntent(el) {
+    document.querySelectorAll('.he-intent-btn').forEach(b => b.classList.remove('selected'));
+    el.classList.add('selected');
+  }
+
+  // Intent check-in — disappears after answering, shows preference strip
+  const INTENT_PREFS = {
+    rest:    { bg:'rgba(134,239,172,0.07)', border:'rgba(134,239,172,0.2)',  color:'var(--sage)',     icon:'🌿', text:'Easy pace today · Light movement · Wind down early'      },
+    balance: { bg:'rgba(196,181,253,0.07)', border:'rgba(196,181,253,0.2)',  color:'var(--lavender)', icon:'⚖️', text:'Moderate work blocks · Stay hydrated · On track'           },
+    active:  { bg:'rgba(253,230,138,0.07)', border:'rgba(253,230,138,0.2)',  color:'var(--sunshine)', icon:'💪', text:'Push the workout · 90g protein target · High output mode'  },
+  };
+  function pickMiniIntent(el, intent) {
+    document.querySelectorAll('.intent-mini').forEach(b => b.classList.remove('selected'));
+    el.classList.add('selected');
+    setTimeout(() => {
+      document.getElementById('intent-card').style.display = 'none';
+      const p = INTENT_PREFS[intent];
+      const strip = document.getElementById('pref-strip');
+      strip.style.cssText = `display:flex;align-items:center;gap:9px;border-radius:12px;padding:9px 13px;margin-bottom:10px;font-size:12px;font-weight:600;background:${p.bg};border:1px solid ${p.border};color:${p.color}`;
+      document.getElementById('pref-icon').textContent = p.icon;
+      document.getElementById('pref-text').textContent = p.text;
+    }, 350);
+  }
+
+  // Swipe right to dismiss a card
+  function initSwipeDismiss(el) {
+    let startX = 0, dragging = false;
+    const onStart = x => { startX = x; dragging = true; el.style.transition = 'none'; };
+    const onMove  = x => {
+      if (!dragging) return;
+      const dx = Math.max(0, x - startX);
+      el.style.transform = `translateX(${dx}px)`;
+      el.style.opacity = String(Math.max(0, 1 - dx / 150));
+    };
+    const onEnd   = x => {
+      if (!dragging) return; dragging = false;
+      el.style.transition = 'transform 0.28s ease, opacity 0.28s ease';
+      if (x - startX > 80) {
+        el.style.transform = 'translateX(110%)'; el.style.opacity = '0';
+        setTimeout(() => { el.style.display = 'none'; }, 280);
+      } else {
+        el.style.transform = ''; el.style.opacity = '';
+      }
+    };
+    el.addEventListener('touchstart', e => onStart(e.touches[0].clientX), { passive: true });
+    el.addEventListener('touchmove',  e => onMove(e.touches[0].clientX),  { passive: true });
+    el.addEventListener('touchend',   e => onEnd(e.changedTouches[0].clientX));
+    // Mouse support for desktop testing
+    el.addEventListener('mousedown', e => { onStart(e.clientX); e.preventDefault(); });
+    document.addEventListener('mousemove', e => { if (dragging) onMove(e.clientX); });
+    document.addEventListener('mouseup',   e => { if (dragging) onEnd(e.clientX); });
+  }
+
+  // Task toggle
+  function toggleTask(el) {
+    const check = el.querySelector('.task-check');
+    const text = el.querySelector('.task-text');
+    const done = check.classList.toggle('done');
+    text.classList.toggle('done');
+    check.textContent = done ? '✓' : '';
+  }
+
+  // Pill toggle (supplements + skincare)
+  function togglePill(el, color) {
+    const cls = 'checked-' + color;
+    const isChecked = el.classList.toggle(cls);
+    el.textContent = (isChecked ? '✓ ' : '○ ') + el.textContent.replace(/^[✓○] ?/, '');
+  }
+
+  // Pauses
+  const PAUSE_MINS = 15; // minutes per pause
+  function togglePauseSeg(i) {
+    const segs = document.querySelectorAll('#pause-segs .pseg');
+    const wasDone = segs[i].classList.contains('done');
+    // clicking a filled seg clears it and everything after; clicking empty fills up to that seg
+    segs.forEach((s, j) => s.classList.toggle('done', wasDone ? j < i : j <= i));
+    updatePauseLabel();
+  }
+  function logPause() {
+    const segs = document.querySelectorAll('#pause-segs .pseg');
+    const done = document.querySelectorAll('#pause-segs .pseg.done').length;
+    if (done < segs.length) segs[done].classList.add('done');
+    updatePauseLabel();
+  }
+  function updatePauseLabel() {
+    const done = document.querySelectorAll('#pause-segs .pseg.done').length;
+    const total = document.querySelectorAll('#pause-segs .pseg').length;
+    document.getElementById('pause-count-lbl').innerHTML =
+      `${done * PAUSE_MINS} <span style="font-size:11px;color:var(--text2);font-weight:400">/ ${total * PAUSE_MINS} min</span>`;
+  }
+
+  // Water
+  function toggleWater(i) {
+    const dots = document.querySelectorAll('#water-dots .wd');
+    const cur = document.querySelectorAll('#water-dots .wd.filled').length;
+    if (i < cur) { for(let j=i;j<cur;j++) dots[j].classList.remove('filled'); }
+    else { for(let j=0;j<=i;j++) dots[j].classList.add('filled'); }
+  }
+  function adjustWater(delta) {
+    const dots = document.querySelectorAll('#water-dots .wd');
+    const cur = document.querySelectorAll('#water-dots .wd.filled').length;
+    const next = Math.max(0, Math.min(8, cur + delta));
+    dots.forEach((d,i) => d.classList.toggle('filled', i < next));
+  }
+
+  // Collapsibles
+  function toggleCollapsible(id) {
+    document.getElementById(id+'-body').classList.toggle('open');
+    document.getElementById(id+'-arrow').classList.toggle('open');
+  }
+
+  // Time range buttons
+  document.querySelectorAll('.trbtn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      this.closest('.time-range-row').querySelectorAll('.trbtn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+    });
+  });
+
+  // Work mode cycling (Office → WFH → Day off → Office)
+  function cycleWorkMode(btn) {
+    const modes = [
+      { mode: 'office', icon: '💼', label: 'Office' },
+      { mode: 'home',   icon: '🏠', label: 'WFH' },
+      { mode: 'out',    icon: '🌳', label: 'Day off' },
+    ];
+    const cur = btn.dataset.mode;
+    const idx = modes.findIndex(m => m.mode === cur);
+    const next = modes[(idx + 1) % modes.length];
+    btn.dataset.mode = next.mode;
+    btn.textContent = next.icon + ' ' + next.label;
+  }
+
+  // Compact task toggle
+  function toggleTaskC(el) {
+    const check = el.querySelector('.tc-check');
+    const text = el.querySelector('.tc-text');
+    const done = check.classList.toggle('done');
+    text.classList.toggle('done');
+    check.textContent = done ? '✓' : '';
+  }
+
+  // Time picker sheet (edit time on existing task)
+  let _activeTimeLabel = null;
+  function openTimePicker(e, currentTime) {
+    e.stopPropagation();
+    const t = e.target;
+    _activeTimeLabel = (t.classList.contains('task-time') || t.classList.contains('tc-time')) ? t : null;
+    document.querySelectorAll('#time-sheet .time-opt').forEach(opt => {
+      opt.classList.toggle('selected', !!(currentTime && opt.textContent.trim() === currentTime));
+    });
+    document.getElementById('time-sheet').classList.add('active');
+    document.getElementById('time-backdrop').style.display = 'block';
+  }
+  function closeTimePicker() {
+    document.getElementById('time-sheet').classList.remove('active');
+    document.getElementById('time-backdrop').style.display = 'none';
+    _activeTimeLabel = null;
+  }
+  function selectTime(el) {
+    document.querySelectorAll('#time-sheet .time-opt').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    if (_activeTimeLabel) {
+      _activeTimeLabel.textContent = el.textContent.trim();
+      _activeTimeLabel.classList.remove('tc-addtime');
+    }
+    setTimeout(closeTimePicker, 220);
+  }
+  function setCustomTime() {
+    const val = document.getElementById('time-custom-val').value;
+    if (val && _activeTimeLabel) {
+      const [h, m] = val.split(':').map(Number);
+      const suffix = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      _activeTimeLabel.textContent = `${h12}:${m.toString().padStart(2,'0')} ${suffix}`;
+      _activeTimeLabel.classList.remove('tc-addtime');
+    }
+    closeTimePicker();
+  }
+  function clearTime() {
+    if (_activeTimeLabel) {
+      _activeTimeLabel.textContent = '+ time';
+      _activeTimeLabel.classList.add('tc-addtime');
+    }
+    closeTimePicker();
+  }
+
+  // Add task sheet
+  function openAddTask() {
+    document.getElementById('add-task-sheet').style.display = 'block';
+    document.getElementById('add-task-backdrop').style.display = 'block';
+    setTimeout(() => document.getElementById('add-task-input').focus(), 80);
+  }
+  function closeAddTask() {
+    document.getElementById('add-task-sheet').style.display = 'none';
+    document.getElementById('add-task-backdrop').style.display = 'none';
+    document.getElementById('add-task-input').value = '';
+    document.querySelectorAll('#add-time-grid .time-opt').forEach(o => o.classList.remove('selected'));
+  }
+  function selectAddTime(el) {
+    document.querySelectorAll('#add-time-grid .time-opt').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+  }
+  function saveAddTask() {
+    const name = document.getElementById('add-task-input').value.trim();
+    if (!name) { closeAddTask(); return; }
+    const sel = document.querySelector('#add-time-grid .time-opt.selected');
+    const time = sel ? sel.textContent.trim() : 'Anytime';
+    const isAnytime = time === 'Anytime';
+
+    const card = document.getElementById('main-task-card');
+
+    // Collect all existing tasks from DOM
+    const tasks = [];
+    card.querySelectorAll('.tc').forEach(tc => {
+      const text = tc.querySelector('.tc-text')?.textContent?.trim() || '';
+      const t = tc.querySelector('.tc-time')?.textContent?.trim() || '+ time';
+      const done = tc.querySelector('.tc-check')?.classList.contains('done') || false;
+      const badge = tc.querySelector('.tc-badge-sm')?.textContent?.trim() || '';
+      tasks.push({ text, time: t, done, badge });
+    });
+
+    // Add new task and sort all by time
+    tasks.push({ text: name, time: isAnytime ? '+ time' : time, done: false, badge: '' });
+    tasks.sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time));
+
+    // Group into sections
+    const sections = { morning: [], afternoon: [], evening: [], anytime: [] };
+    tasks.forEach(t => sections[getTaskSection(t.time)].push(t));
+
+    // Rebuild card
+    card.innerHTML = '';
+    const defs = [
+      { key: 'morning',   html: '<span style="color:var(--sky)">🌅</span> Morning' },
+      { key: 'afternoon', html: '<span style="color:var(--sunshine)">☀️</span> Afternoon' },
+      { key: 'evening',   html: '<span style="color:var(--lavender)">🌙</span> Evening' },
+      { key: 'anytime',   html: '<span style="color:var(--text2)">···</span> Anytime' },
+    ];
+    defs.forEach(({ key, html: hHtml }) => {
+      if (!sections[key].length) return;
+      const head = document.createElement('div');
+      head.className = 'block-head';
+      head.innerHTML = hHtml;
+      card.appendChild(head);
+      sections[key].forEach(t => {
+        const isAt = t.time === '+ time';
+        const row = document.createElement('div');
+        row.className = 'tc';
+        row.setAttribute('onclick', 'toggleTaskC(this)');
+        row.innerHTML = `<div class="tc-check${t.done ? ' done' : ''}">${t.done ? '✓' : ''}</div>
+          <div class="tc-text${t.done ? ' done' : ''}">${t.text}</div>
+          <div class="tc-right">
+            ${t.badge ? `<span class="tc-badge-sm">${t.badge}</span>` : ''}
+            <span class="tc-time${isAt ? ' tc-addtime' : ''}" onclick="openTimePicker(event,${isAt ? 'null' : `'${t.time}'`})">${isAt ? '+ time' : t.time}</span>
+          </div>`;
+        card.appendChild(row);
+      });
+    });
+
+    closeAddTask();
+  }
+
+  // Mood card collapse
+  let _moodCollapsed = false;
+  function toggleMoodCard(e) {
+    e.stopPropagation();
+    _moodCollapsed = !_moodCollapsed;
+    const exp = document.getElementById('mood-expandable');
+    const btn = document.getElementById('mood-collapse-btn');
+    exp.style.display = _moodCollapsed ? 'none' : '';
+    btn.style.transform = _moodCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+  }
+
+  // Caffeine window: show only between noon and 6pm
+  (function() {
+    const h = new Date().getHours();
+    const card = document.getElementById('caffeine-card');
+    if (card && (h < 12 || h >= 18)) card.style.display = 'none';
+  })();
+
+  // Time → minutes helper (used for task sorting)
+  function timeToMinutes(t) {
+    if (!t || t === '+ time' || t === 'Anytime') return Infinity;
+    const m = t.match(/(\d+):(\d+)\s*(AM|PM)/i);
+    if (!m) return Infinity;
+    let h = parseInt(m[1]), min = parseInt(m[2]);
+    if (m[3].toUpperCase() === 'PM' && h !== 12) h += 12;
+    if (m[3].toUpperCase() === 'AM' && h === 12) h = 0;
+    return h * 60 + min;
+  }
+  function getTaskSection(t) {
+    const m = timeToMinutes(t);
+    if (m === Infinity) return 'anytime';
+    if (m < 720) return 'morning';
+    if (m < 1080) return 'afternoon';
+    return 'evening';
+  }
+
+  // Seed cycling log toggle
+  function toggleSeedLog(el) {
+    const logged = el.textContent.includes('✓');
+    el.textContent = logged ? '○ Log today' : '✓ Logged';
+    el.style.color = logged ? 'var(--sage)' : 'var(--text2)';
+  }
+
+  // New experiment sheet
+  function openNewExp() {
+    document.getElementById('exp-sheet').style.display = 'block';
+    document.getElementById('exp-backdrop').style.display = 'block';
+  }
+  function closeNewExp() {
+    document.getElementById('exp-sheet').style.display = 'none';
+    document.getElementById('exp-backdrop').style.display = 'none';
+  }
+  function selectDuration(el) {
+    el.parentElement.querySelectorAll('.pill').forEach(p => p.classList.remove('checked-green'));
+    el.classList.add('checked-green');
+  }
+
+  // Demo: show different mood card states
+  // Swap mood states to demo: click the mood card to cycle
+  const moods = [
+    { cls: 'mood-card-high', emoji: '⚡', headline: 'You\'re running on full today.', body: 'Your body recovered well overnight — this is exactly the kind of morning you look back on wishing you\'d used it better. Don\'t fill it with noise. Pick the hard thing and start there.', quote: '"Do the hard thing while you have the energy. Easy days are for recovery."', meta: 'RECOVERY 87 · SLEEP 82 · HRV 58MS' },
+    { cls: 'mood-card-mid', emoji: '🌤', headline: 'Solid foundation. Work with it.', body: 'Not your sharpest day, but sharp enough. Recovery is in the middle of your range — you\'re not depleted, just not at peak. Pick one thing and own it fully.', quote: '"You don\'t need to be exceptional every day. You just need to show up."', meta: 'RECOVERY 68 · SLEEP 71 · HRV 46MS' },
+    { cls: 'mood-card-low', emoji: '🌧', headline: 'Your body filed a complaint today.', body: 'Low recovery isn\'t weakness — it\'s data. Your nervous system is asking for less, not more. Protect your energy, move gently, and don\'t schedule the hard thing for today.', quote: '"Rest is not giving up. It\'s the part of the plan nobody talks about."', meta: 'RECOVERY 44 · SLEEP 58 · HRV 36MS' },
+  ];
+  let moodIdx = 0;
+  document.getElementById('mood-card').addEventListener('click', function(e) {
+    if (e.target.closest('#mood-collapse-btn')) return;
+    moodIdx = (moodIdx + 1) % moods.length;
+    const m = moods[moodIdx];
+    this.className = 'mood-card ' + m.cls;
+    this.querySelector('.mood-emoji').textContent = m.emoji;
+    this.querySelector('.mood-headline').textContent = m.headline;
+    this.querySelector('.mood-body').textContent = m.body;
+    this.querySelector('.mood-quote').textContent = m.quote;
+    this.querySelector('.mood-meta').textContent = m.meta + ' · tap to cycle states';
+    // Expand on cycle so content is visible
+    if (_moodCollapsed) toggleMoodCard(e);
+  });
+
+  // Wire up swipe-to-dismiss for the coach insight card
+  initSwipeDismiss(document.getElementById('coach-insight-card'));
+
+  // Health report sheet
+  function openAddReport() {
+    document.getElementById('report-sheet').style.display = 'block';
+    document.getElementById('report-backdrop').style.display = 'block';
+  }
+  function closeAddReport() {
+    document.getElementById('report-sheet').style.display = 'none';
+    document.getElementById('report-backdrop').style.display = 'none';
+  }
+</script>
+</body>
+</html>

@@ -23,12 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# Environment — credentials stay local
-.env
-.env.local
-.env.*.local
+# Local data & secrets
+.pgdata/
 .env.server
-
-# Claude session files
-.claude/
-
+.env.local

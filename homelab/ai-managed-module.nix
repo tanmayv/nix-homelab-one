@@ -2,33 +2,16 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }: let
   isDawnstar = config.networking.hostName == "dawnstar";
-  wellnessCompass = pkgs.buildNpmPackage {
-    pname = "my-wellness-compass";
-    version = "local";
-    src = ../source-code/my-wellness-compass;
-    npmDepsHash = "sha256-bdL+PBibRLeA+Kp8oS0In1H6xKQjZjlJJRn/U08FUaE=";
-    npmBuildScript = "build";
-    npmDepsFetcherVersion = 2;
-    npmFlags = ["--legacy-peer-deps"];
-    makeCacheWritable = true;
-    nativeBuildInputs = [pkgs.makeWrapper];
-    installPhase = ''
-      runHook preInstall
-      mkdir -p $out/lib/my-wellness-compass $out/bin
-      cp -r dist server node_modules package.json package-lock.json $out/lib/my-wellness-compass/
-      makeWrapper ${pkgs.nodejs}/bin/node $out/bin/wellness-api \
-        --add-flags $out/lib/my-wellness-compass/node_modules/tsx/dist/cli.mjs \
-        --add-flags $out/lib/my-wellness-compass/server/index.ts \
-        --chdir $out/lib/my-wellness-compass
-      runHook postInstall
-    '';
-  };
+  wellnessPackages = inputs.wellness-compass.packages.${pkgs.system};
+  wellnessServer = wellnessPackages.server;
+  wellnessFrontend = wellnessPackages.frontend;
   wellnessCaddyfile = pkgs.writeText "wellness-caddyfile" ''
     :8081 {
-      root * ${wellnessCompass}/lib/my-wellness-compass/dist
+      root * ${wellnessFrontend}
       encode zstd gzip
 
       route {
@@ -651,22 +634,22 @@ in {
 
       systemd.services.radarr = {
         serviceConfig = {
+          ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
           SupplementaryGroups = ["media_users"];
           UMask = lib.mkForce "0002";
         };
         unitConfig.RequiresMountsFor = [
-          "/mnt/nas/media/Movies"
           "/var/lib/nzbget/downloads/completed"
         ];
       };
 
       systemd.services.lidarr = {
         serviceConfig = {
+          ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
           SupplementaryGroups = ["media_users"];
           UMask = lib.mkForce "0002";
         };
         unitConfig.RequiresMountsFor = [
-          "/mnt/nas/media/Music"
           "/var/lib/nzbget/downloads/completed"
         ];
       };
@@ -674,8 +657,8 @@ in {
       systemd.services.prowlarr.serviceConfig.SupplementaryGroups = ["media_users"];
 
       systemd.services.slskd = {
-        unitConfig.RequiresMountsFor = ["/mnt/nas/media/Music"];
         serviceConfig = {
+          ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
           # 0770 keeps the state dir off-limits to other users while
           # still letting media_users (slskd-import runs as tanmay)
           # walk and remove finished download dirs. UMask=0002 makes
@@ -707,9 +690,9 @@ in {
 
       systemd.services.slskd-import = {
         description = "Tag slskd downloads and move them into the NAS music library";
-        unitConfig.RequiresMountsFor = ["/mnt/nas/media/Music"];
         after = ["slskd.service"];
         serviceConfig = {
+          ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
           Type = "oneshot";
           User = "tanmay";
           Group = "media_users";
@@ -730,8 +713,8 @@ in {
           "home-assistant.service"
           "minidlna.service"
         ];
-        unitConfig.RequiresMountsFor = ["/mnt/nas/media/Music"];
         serviceConfig = {
+          ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
           NetworkNamespacePath = "/run/netns/homelab";
           SupplementaryGroups = ["media_users"];
           # Override the host's /etc/resolv.conf (which points at 127.0.0.53,
@@ -763,7 +746,7 @@ in {
           Type = "oneshot";
           User = "wellness";
           Group = "wellness";
-          ExecStart = ''${config.services.postgresql.package}/bin/psql postgresql:///wellness?host=/run/postgresql -f ${wellnessCompass}/lib/my-wellness-compass/server/schema.sql'';
+          ExecStart = ''${config.services.postgresql.package}/bin/psql postgresql:///wellness?host=/run/postgresql -f ${wellnessServer}/share/wellness-compass/schema.sql'';
         };
       };
 
@@ -780,7 +763,7 @@ in {
         ];
         wantedBy = ["multi-user.target"];
         serviceConfig = {
-          ExecStart = "${wellnessCompass}/bin/wellness-api";
+          ExecStart = "${wellnessServer}/bin/wellness-server";
           User = "wellness";
           Group = "wellness";
           Environment = [
@@ -1005,7 +988,7 @@ in {
 
       environment.systemPackages = with pkgs; [
         piRemoteWebUi
-        wellnessCompass
+        wellnessServer
         beetNasScript
         slskdImportScript
         (writeShellScriptBin "sync-ma-playlists" ''

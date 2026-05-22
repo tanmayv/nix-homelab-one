@@ -20,50 +20,99 @@ A personal wellness dashboard for a single user (no auth, demo-user mode). It tr
 
 ---
 
-## Running locally
+## Development environment (Nix)
+
+**Always use the Nix dev shell** — do not rely on system-installed Node or PostgreSQL, as versions will differ.
 
 ```bash
-cd "My Wellness Compass"
-npm install --legacy-peer-deps
-npm run dev          # http://localhost:8080
+nix develop          # enter shell with Node 22 + PostgreSQL 15 in PATH
+nix run              # start DB + Express API + Vite in one command
+nix run .#db         # start only PostgreSQL (port 5432, cluster in .pgdata/)
+nix run .#server     # start only the Express API (needs DB already running)
 ```
 
-`.env` already contains `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_SUPABASE_PROJECT_ID`. No extra setup needed for the frontend.
+Vite frontend runs on **http://localhost:8081** (see `vite.config.ts`).
+Express API runs on **http://localhost:3001**.
 
-Edge functions run on Supabase and require `LOVABLE_API_KEY` set in the Supabase project dashboard.
+You can still run `npm run dev` or `npm run build` once inside `nix develop`, but never outside it.
+
+### flake.nix conventions
+
+- `flake.nix` is the single source of truth for tool versions. If you change the Node or PostgreSQL version anywhere, update `flake.nix` first.
+- `devShells.default` — Node 22 + PostgreSQL 15 for interactive development.
+- `packages.frontend` / `packages.server` — reproducible Nix builds for deployment (see Deployment section below).
+- `homeManagerModules.default` — home-manager module for running the API server as a user service.
+- Do **not** add NixOS system-level options or `nixosModules` to this flake; use `homeManagerModules` instead.
+- After editing `flake.nix`, verify with `nix flake check --no-build` before committing.
 
 ---
 
 ## Deployment
 
-### Infrastructure
+### Repository
 
-| Service | URL / ID |
+| Service | URL |
 |---|---|
-| **GitHub repo** | https://github.com/Kamayani16/my-wellness-compass (private) |
-| **Supabase project** | `mbaclsymrauogqnljfiu` — https://supabase.com/dashboard/project/mbaclsymrauogqnljfiu |
+| **Forgejo repo** | `git@git.mundus.in:tanmay/my-wellness-compass.git` |
 
-### Run locally
+### Building with Nix
 
 ```bash
-npm run dev          # dev server at http://localhost:8080
+# Static frontend (HTML/JS/CSS) — serve with nginx or caddy
+nix build .#frontend          # result -> ./result/
+
+# API server binary
+nix build .#server            # result -> ./result/bin/wellness-server
 ```
 
-### Production build (local preview)
+**First build only:** the `npmDepsHash` values in `flake.nix` are placeholders.
+Run each build, copy the `got: sha256-XXX=` value from the error, and paste it
+into the matching `npmDepsHash` field in `flake.nix`.
+
+### Local preview (without Nix)
 
 ```bash
+# inside `nix develop`
 npm run build        # outputs to dist/
 npm run preview      # serves dist/ at http://localhost:4173
 ```
 
+### Deploying to a machine with home-manager
+
+Add this flake as an input and import the module:
+
+```nix
+# flake.nix of your system config
+inputs.wellness.url = "git+ssh://forgejo@git.mundus.in/tanmay/my-wellness-compass";
+
+home-manager.users.yourname = { imports = [ inputs.wellness.homeManagerModules.default ]; }
+```
+
+```nix
+# home.nix
+services.wellness-compass = {
+  enable      = true;
+  databaseUrl = "postgres://localhost:5432/wellness";
+  allowedOrigins = [ "https://wellness.mundus.in" ];
+};
+```
+
+The module starts `wellness-server` as:
+- a **systemd user service** on Linux (`systemctl --user start wellness-server`)
+- a **launchd agent** on macOS
+
+PostgreSQL and nginx must be configured separately at the system level.
+
 ### Database migrations
 
-New SQL migrations go in `supabase/migrations/` with filename format `YYYYMMDDHHMMSS_description.sql`.
+Schema lives in `server/schema.sql`. All `CREATE TABLE` statements use
+`IF NOT EXISTS` and the seed `INSERT` uses `ON CONFLICT DO NOTHING`, so
+the file is safe to re-run.
 
-To apply them, paste the SQL into the Supabase SQL editor:
-> https://supabase.com/dashboard/project/mbaclsymrauogqnljfiu/sql/new
-
-There is no `supabase db push` wired up — all migrations are applied manually via the dashboard.
+To apply schema changes manually:
+```bash
+psql -h localhost -p 5432 -d wellness -f server/schema.sql
+```
 
 ### Add the app to iPhone (PWA)
 

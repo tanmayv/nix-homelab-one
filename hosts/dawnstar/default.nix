@@ -432,6 +432,9 @@ in {
 
   services.openssh = {
     enable = true;
+    # Keep port 22 for LAN/upstream access, and expose a non-default SSH port
+    # to WireGuard/VPN clients via homelab.firewall.extraVpnTcpPorts below.
+    ports = [22 2222];
     settings = {
       PasswordAuthentication = true;
       KbdInteractiveAuthentication = true;
@@ -520,6 +523,12 @@ in {
     }
   ];
   homelab.router.dns.enable = true;
+  homelab.router.dns.aRecords = [
+    {
+      name = "vps.mundus.in";
+      address = "66.116.207.238";
+    }
+  ];
 
   homelab.firewall.enable = true;
   # LocalSend defaults:
@@ -547,6 +556,8 @@ in {
   homelab.firewall.extraVpnTcpPorts = [
     80
     443
+    # Non-default SSH for WireGuard/VPN clients.
+    2222
     8200
   ];
 
@@ -675,13 +686,13 @@ in {
   };
 
   systemd.services.minidlna = lib.mkIf config.services.minidlna.enable {
-    wants = ["mnt-nas-media.mount"];
-    after = ["mnt-nas-media.mount"];
-    bindsTo = ["mnt-nas-media.mount"];
-    partOf = ["mnt-nas-media.mount"];
-    wantedBy = ["mnt-nas-media.mount"];
-    unitConfig.RequiresMountsFor = "/mnt/nas/media";
-    serviceConfig.SupplementaryGroups = ["media_users"];
+    # Do not force the optional NAS mount during activation. When the NAS is
+    # offline, starting MiniDLNA would otherwise trigger mnt-nas-media.mount and
+    # make nixos-rebuild/deployd fail even though the mount is marked nofail.
+    serviceConfig = {
+      ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
+      SupplementaryGroups = ["media_users"];
+    };
   };
 
   # Decrypt sops secrets using the host SSH key.

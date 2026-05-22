@@ -110,11 +110,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1779093871,
-        "narHash": "sha256-l3hdy9NTkfrSiOsADdncQ+eN0K+W+xc3goJu/IElgX8=",
+        "lastModified": 1779447420,
+        "narHash": "sha256-vTNC9pMkTXcOhye+2dt+wYky1VRwj3fzRGv6pjauax4=",
         "owner": "tanmayv",
         "repo": "home-manager-core",
-        "rev": "bb2859ce9daef15e9a8430e33b1118fbbed97ed3",
+        "rev": "d6c4b2a0d547f785d9e1c09709274cf1cce679b0",
         "type": "github"
       },
       "original": {
@@ -356,7 +356,8 @@
         "niri-flake": "niri-flake",
         "nixPiAgent": "nixPiAgent",
         "nixpkgs": "nixpkgs_2",
-        "sops-nix": "sops-nix"
+        "sops-nix": "sops-nix",
+        "wellness-compass": "wellness-compass"
       }
     },
     "sops-nix": {
@@ -446,6 +447,25 @@
         "repo": "tasks.nvim",
         "type": "github"
       }
+    },
+    "wellness-compass": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "./source-code/my-wellness-compass",
+        "type": "path"
+      },
+      "original": {
+        "path": "./source-code/my-wellness-compass",
+        "type": "path"
+      },
+      "parent": []
     },
     "xwayland-satellite-stable": {
       "flake": false,
