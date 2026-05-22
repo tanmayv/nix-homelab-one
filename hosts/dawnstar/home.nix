@@ -87,7 +87,7 @@ in {
       name = "agent-communicator";
       runtimeInputs = [agentWrapperPackage];
       text = ''
-        export AGENT_REGISTRY_URL=${pkgs.lib.escapeShellArg ((import ./home-settings.nix).agent-tracker.registry-url)}
+        export AGENT_REGISTRIES_JSON=${pkgs.lib.escapeShellArg (builtins.toJSON ((import ./home-settings.nix).agent-tracker.registries))}
         export SUGGESTED_AGENT_NAME="''${SUGGESTED_AGENT_NAME:-agent-communicator}"
         export AGENT_ID="''${AGENT_ID:-00000000-0000-5000-8000-000000000001}"
         mkdir -p "''${XDG_CONFIG_HOME:-$HOME/.config}/agent-communicator/prompts"

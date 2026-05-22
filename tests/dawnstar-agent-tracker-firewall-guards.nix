@@ -21,7 +21,11 @@ from pathlib import Path
 
 data = json.loads(Path('${dataFile}').read_text())
 env = data["env"]
-assert "AGENT_REGISTRY_URL=https://agents.mundus.in" in env, env
+registry_env = next((v for v in env if v.startswith("AGENT_REGISTRIES_JSON=")), None)
+assert registry_env is not None, env
+registries = json.loads(registry_env.removeprefix("AGENT_REGISTRIES_JSON="))
+assert registries == [{"name": "default", "token-file": None, "url": "https://agents.mundus.in"}], registries
+assert not any(v.startswith("AGENT_REGISTRY_URL=") for v in env), env
 assert "AGENT_TRACKER_HTTP_PORT=19876" in env, env
 assert not any(v.startswith("AGENT_TRACKER_ADDRESS=") for v in env), env
 assert data["agentRegistryApp"]["access"] == "lan+vpn", data["agentRegistryApp"]

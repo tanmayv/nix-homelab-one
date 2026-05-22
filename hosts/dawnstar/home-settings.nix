@@ -29,9 +29,13 @@
 
   enable-agent-tracker = true;
   agent-tracker = {
-    registry-url = "https://agents.mundus.in";
-    registry-auth = false;
-    registry-token-file = null;
+    registries = [
+      {
+        name = "default";
+        url = "https://agents.mundus.in";
+        token-file = null;
+      }
+    ];
     http-port = 19876;
     registry-heartbeat-seconds = 30;
   };
