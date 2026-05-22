@@ -1,5 +1,22 @@
+diff --git a/modules/agent-tracker/ctl_commands/spin.py b/modules/agent-tracker/ctl_commands/spin.py
+index 4a3d1d7..1f4f499 100644
+--- a/modules/agent-tracker/ctl_commands/spin.py
++++ b/modules/agent-tracker/ctl_commands/spin.py
+@@ -18,7 +18,12 @@ def handle(args):
+     session = spin_session_name(directory)
+     
+     inner_command = shlex.join([args.agent_command] + args.agent_args)
++    # A spin request is often launched from inside an existing agent pane. Do
++    # not let AGENT_* identity from that pane leak into the child process via
++    # tmux's inherited environment; the wrapper must register a fresh agent.
++    identity_reset = f"unset AGENT_ID AGENT_NAME AGENT_UUID; export SUGGESTED_AGENT_NAME={shlex.quote(session)}"
++    inner_command = f"{identity_reset}; {inner_command}"
+     if args.no_fallback:
+         command = inner_command
+     else:
+         caller_path = os.environ.get("PATH", "")
 diff --git a/modules/agent-tracker/rpc_handler.py b/modules/agent-tracker/rpc_handler.py
-index 1d5f67d..e322734 100644
+index 1d5f67d..2c612b4 100644
 --- a/modules/agent-tracker/rpc_handler.py
 +++ b/modules/agent-tracker/rpc_handler.py
 @@ -402,7 +402,8 @@ def handle_spin_agent(params: dict, caller_pid: int = None) -> str:
@@ -12,3 +29,15 @@ index 1d5f67d..e322734 100644
          if caller_agent:
              parent_id = caller_agent.get("agent_id")
              if parent_id and env.get("AGENT_ID") == parent_id:
+@@ -414,6 +415,11 @@ def handle_spin_agent(params: dict, caller_pid: int = None) -> str:
+ 
+     agent_name = _generate_unique_agent_name(name, session, is_register=False)
+ 
++    # Force the spawned wrapper to register as the placeholder name allocated by
++    # the tracker rather than inheriting the caller's identity or guessing from
++    # cwd. This is especially important for `agent-tracker-ctl spin ... pi`.
++    env = {k: v for k, v in env.items() if k not in {"AGENT_ID", "AGENT_NAME", "AGENT_UUID"}}
++    env["SUGGESTED_AGENT_NAME"] = agent_name
+     state.set_agent(agent_name, {"status": "spawning", "timestamp": time.time(), "cwd": directory or "unknown"})
+ 
+     try:
