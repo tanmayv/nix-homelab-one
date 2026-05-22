@@ -8,7 +8,7 @@ Prototype/dev slice.
 
 ## Scope
 
-The facade talks only to the homelab control-plane extension request APIs. It does not provide SSH, shell, arbitrary file writes, service restarts, host switching, or deploy/confirm/rollback tools.
+The facade talks only to the homelab control-plane extension request APIs. It does not provide SSH, shell, arbitrary file writes, service restarts, host switching, direct deployd/socket access, or confirm/rollback tools.
 
 Initial tools:
 
@@ -18,8 +18,11 @@ Initial tools:
 - `get_extension_request`
 - `propose_extension_instance`
 - `validate_extension_instance`
+- `request_extension_deploy`
 
-`propose_extension_instance` creates or updates a typed control-plane extension request draft. `validate_extension_instance` re-runs control-plane validation for an existing request. Neither tool deploys.
+`propose_extension_instance` creates or updates a typed control-plane extension request draft. `validate_extension_instance` re-runs control-plane validation for an existing request.
+
+`request_extension_deploy` is the only deploy-related tool in this slice. It accepts `requestId` only and calls the existing control-plane `/api/extensions/requests/<id>/deploy` bridge. The control plane remains authoritative: it deploys only valid canary requests with fresh operator approval and routes through deployd candidate activation. MCP callers cannot override flake, host, timeout, health profiles, paths, or commands. Confirm/rollback tools are intentionally not exposed yet.
 
 ## Safety boundaries in this slice
 
@@ -29,7 +32,8 @@ Initial tools:
 - Runtime secret paths, authorization headers, bearer tokens, and token-like values are rejected recursively before a request is stored.
 - Logical secrets are metadata-only bindings; plaintext values and runtime secret paths are not accepted.
 - Public exposure is rejected in the current phase.
-- No deploy/request-deploy MCP tool exists in this slice.
+- `request_extension_deploy` accepts only `requestId`; no flake/path/host override is accepted from MCP.
+- No confirm/rollback MCP tools exist in this slice.
 
 ## Runtime
 

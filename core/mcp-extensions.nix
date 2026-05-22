@@ -42,6 +42,7 @@ in {
         "get_extension_request"
         "propose_extension_instance"
         "validate_extension_instance"
+        "request_extension_deploy"
       ]);
       default = [
         "list_extension_sources"
@@ -50,8 +51,9 @@ in {
         "get_extension_request"
         "propose_extension_instance"
         "validate_extension_instance"
+        "request_extension_deploy"
       ];
-      description = "Allowlisted MCP tools for bounded extension proposal workflow. No deploy/restart/shell tools are included.";
+      description = "Allowlisted MCP tools for bounded extension proposal and candidate-deploy workflow. No confirm/rollback/restart/shell/switch tools are included.";
     };
   };
 

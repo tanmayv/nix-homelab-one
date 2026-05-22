@@ -17,6 +17,7 @@ SUPPORTED_TOOLS = [
     "get_extension_request",
     "propose_extension_instance",
     "validate_extension_instance",
+    "request_extension_deploy",
 ]
 
 TOOL_DEFS = {
@@ -73,6 +74,16 @@ TOOL_DEFS = {
     "validate_extension_instance": {
         "name": "validate_extension_instance",
         "description": "Validate an existing extension proposal via the control plane. Does not deploy.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"requestId": {"type": "string"}},
+            "required": ["requestId"],
+            "additionalProperties": False,
+        },
+    },
+    "request_extension_deploy": {
+        "name": "request_extension_deploy",
+        "description": "Request a deployd candidate for an already valid, fresh-approved extension request. No flake/host/path overrides are accepted.",
         "inputSchema": {
             "type": "object",
             "properties": {"requestId": {"type": "string"}},
@@ -199,6 +210,13 @@ def require_request_id(args):
     return request_id, None
 
 
+def require_only_request_id(args):
+    unknown = sorted(set((args or {}).keys()) - {"requestId"})
+    if unknown:
+        return None, mcp_tool_result({"ok": False, "error": f"unsupported argument: {unknown[0]}"}, True)
+    return require_request_id(args)
+
+
 def list_sources(cfg, args):
     payload, error = control_plane_json(cfg, "GET", "/api/extensions/catalog/sources")
     if error:
@@ -224,7 +242,7 @@ def list_requests(cfg, args):
 
 
 def get_request(cfg, args):
-    request_id, error = require_request_id(args)
+    request_id, error = require_only_request_id(args)
     if error:
         return error
     payload, cp_error = control_plane_json(cfg, "GET", "/api/extensions/requests/" + urllib.parse.quote(request_id, safe=""))
@@ -243,13 +261,34 @@ def propose(cfg, args):
 
 
 def validate(cfg, args):
-    request_id, error = require_request_id(args)
+    request_id, error = require_only_request_id(args)
     if error:
         return error
     payload, cp_error = control_plane_json(cfg, "POST", f"/api/extensions/requests/{urllib.parse.quote(request_id, safe='')}/validate", {})
     if cp_error:
         return mcp_tool_result(cp_error, True)
     result = normalize_detail(payload)
+    return mcp_tool_result(result, not result["ok"])
+
+
+def request_deploy(cfg, args):
+    request_id, error = require_only_request_id(args)
+    if error:
+        return error
+    payload, cp_error = control_plane_json(cfg, "POST", f"/api/extensions/requests/{urllib.parse.quote(request_id, safe='')}/deploy", {})
+    if cp_error:
+        return mcp_tool_result(cp_error, True)
+    result = {
+        "ok": bool(payload.get("ok", True)),
+        "requestId": payload.get("requestId"),
+        "state": payload.get("state"),
+        "validationOk": bool(payload.get("validationOk", False)),
+        "approvalFresh": bool(payload.get("approvalFresh", False)),
+        "requestHash": payload.get("requestHash"),
+        "deployment": payload.get("deployment") if isinstance(payload.get("deployment"), dict) else {},
+    }
+    if payload.get("message"):
+        result["message"] = payload.get("message")
     return mcp_tool_result(result, not result["ok"])
 
 
@@ -260,6 +299,7 @@ HANDLERS = {
     "get_extension_request": get_request,
     "propose_extension_instance": propose,
     "validate_extension_instance": validate,
+    "request_extension_deploy": request_deploy,
 }
 
 
