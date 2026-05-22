@@ -18,6 +18,9 @@ SUPPORTED_TOOLS = [
     "propose_extension_instance",
     "validate_extension_instance",
     "request_extension_deploy",
+    "approve_extension_request",
+    "confirm_extension_deploy",
+    "rollback_extension_deploy",
 ]
 
 TOOL_DEFS = {
@@ -84,6 +87,36 @@ TOOL_DEFS = {
     "request_extension_deploy": {
         "name": "request_extension_deploy",
         "description": "Request a deployd candidate for an already valid, fresh-approved extension request. No flake/host/path overrides are accepted.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"requestId": {"type": "string"}},
+            "required": ["requestId"],
+            "additionalProperties": False,
+        },
+    },
+    "approve_extension_request": {
+        "name": "approve_extension_request",
+        "description": "Approve a valid extension request by requestId. Operator/dev-only until auth/scopes land.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"requestId": {"type": "string"}},
+            "required": ["requestId"],
+            "additionalProperties": False,
+        },
+    },
+    "confirm_extension_deploy": {
+        "name": "confirm_extension_deploy",
+        "description": "Confirm an active deployd candidate for an extension request by requestId. No deploymentId override is accepted.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"requestId": {"type": "string"}},
+            "required": ["requestId"],
+            "additionalProperties": False,
+        },
+    },
+    "rollback_extension_deploy": {
+        "name": "rollback_extension_deploy",
+        "description": "Rollback an active deployd candidate for an extension request by requestId using a fixed MCP rollback reason. No deploymentId override is accepted.",
         "inputSchema": {
             "type": "object",
             "properties": {"requestId": {"type": "string"}},
@@ -271,13 +304,7 @@ def validate(cfg, args):
     return mcp_tool_result(result, not result["ok"])
 
 
-def request_deploy(cfg, args):
-    request_id, error = require_only_request_id(args)
-    if error:
-        return error
-    payload, cp_error = control_plane_json(cfg, "POST", f"/api/extensions/requests/{urllib.parse.quote(request_id, safe='')}/deploy", {})
-    if cp_error:
-        return mcp_tool_result(cp_error, True)
+def normalize_lifecycle_result(payload):
     result = {
         "ok": bool(payload.get("ok", True)),
         "requestId": payload.get("requestId"),
@@ -287,8 +314,55 @@ def request_deploy(cfg, args):
         "requestHash": payload.get("requestHash"),
         "deployment": payload.get("deployment") if isinstance(payload.get("deployment"), dict) else {},
     }
+    if payload.get("approval") and isinstance(payload.get("approval"), dict):
+        approval = payload.get("approval")
+        result["approval"] = {key: approval.get(key) for key in ["approved", "approvedAt", "requestHash"] if key in approval}
     if payload.get("message"):
         result["message"] = payload.get("message")
+    return result
+
+
+def request_deploy(cfg, args):
+    request_id, error = require_only_request_id(args)
+    if error:
+        return error
+    payload, cp_error = control_plane_json(cfg, "POST", f"/api/extensions/requests/{urllib.parse.quote(request_id, safe='')}/deploy", {})
+    if cp_error:
+        return mcp_tool_result(cp_error, True)
+    result = normalize_lifecycle_result(payload)
+    return mcp_tool_result(result, not result["ok"])
+
+
+def approve_request(cfg, args):
+    request_id, error = require_only_request_id(args)
+    if error:
+        return error
+    payload, cp_error = control_plane_json(cfg, "POST", f"/api/extensions/requests/{urllib.parse.quote(request_id, safe='')}/approve", {})
+    if cp_error:
+        return mcp_tool_result(cp_error, True)
+    result = normalize_lifecycle_result(payload)
+    return mcp_tool_result(result, not result["ok"])
+
+
+def confirm_deploy(cfg, args):
+    request_id, error = require_only_request_id(args)
+    if error:
+        return error
+    payload, cp_error = control_plane_json(cfg, "POST", f"/api/extensions/requests/{urllib.parse.quote(request_id, safe='')}/confirm", {})
+    if cp_error:
+        return mcp_tool_result(cp_error, True)
+    result = normalize_lifecycle_result(payload)
+    return mcp_tool_result(result, not result["ok"])
+
+
+def rollback_deploy(cfg, args):
+    request_id, error = require_only_request_id(args)
+    if error:
+        return error
+    payload, cp_error = control_plane_json(cfg, "POST", f"/api/extensions/requests/{urllib.parse.quote(request_id, safe='')}/rollback", {"reason": "mcp-extension-rollback"})
+    if cp_error:
+        return mcp_tool_result(cp_error, True)
+    result = normalize_lifecycle_result(payload)
     return mcp_tool_result(result, not result["ok"])
 
 
@@ -300,6 +374,9 @@ HANDLERS = {
     "propose_extension_instance": propose,
     "validate_extension_instance": validate,
     "request_extension_deploy": request_deploy,
+    "approve_extension_request": approve_request,
+    "confirm_extension_deploy": confirm_deploy,
+    "rollback_extension_deploy": rollback_deploy,
 }
 
 

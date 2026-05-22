@@ -43,6 +43,9 @@ in {
         "propose_extension_instance"
         "validate_extension_instance"
         "request_extension_deploy"
+        "approve_extension_request"
+        "confirm_extension_deploy"
+        "rollback_extension_deploy"
       ]);
       default = [
         "list_extension_sources"
@@ -51,9 +54,12 @@ in {
         "get_extension_request"
         "propose_extension_instance"
         "validate_extension_instance"
+        "approve_extension_request"
         "request_extension_deploy"
+        "confirm_extension_deploy"
+        "rollback_extension_deploy"
       ];
-      description = "Allowlisted MCP tools for bounded extension proposal and candidate-deploy workflow. No confirm/rollback/restart/shell/switch tools are included.";
+      description = "Allowlisted MCP tools for bounded extension proposal and deployd candidate lifecycle workflow. No restart/shell/switch/SSH tools are included.";
     };
   };
 
