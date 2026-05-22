@@ -81,12 +81,14 @@
     extensionRequestStoreFile = cfg.extensionRequestStoreFile;
     extensionRequestTargetHosts = cfg.extensionRequestTargetHosts;
     extensionApprovalTtlSeconds = cfg.extensionApprovalTtlSeconds;
+    genericWebFlakeAppSettingsSchema = "${../schemas/extensions/generic-web-flake-app-settings-v1alpha1.schema.json}";
     approvedExtensionSources = approvedExtensionSources;
     approvedExtensionPacks = approvedExtensionPacks;
   };
 
+  controlPlanePython = pkgs.python3.withPackages (ps: [ps.jsonschema]);
   controlPlaneBin = pkgs.writeShellScriptBin "homelab-control-plane" ''
-    exec ${pkgs.python3}/bin/python3 ${./control-plane.py} --config /etc/homelab-control-plane/config.json
+    exec ${controlPlanePython}/bin/python3 ${./control-plane.py} --config /etc/homelab-control-plane/config.json
   '';
 in {
   options.homelab.controlPlane = {

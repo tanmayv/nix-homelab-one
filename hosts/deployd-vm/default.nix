@@ -24,6 +24,7 @@
       printf 'fulfilled\n' > "$AI_SECRET_RUNTIME_PATH"
     fi
   '';
+  controlPlanePython = pkgs.python3.withPackages (ps: [ps.jsonschema]);
   controlPlaneConfig = builtins.toJSON {
     bindAddress = "127.0.0.1";
     port = 9080;
@@ -141,7 +142,7 @@ in {
     wants = ["network-online.target"];
     serviceConfig = {
       Type = "simple";
-      ExecStart = "${pkgs.python3}/bin/python3 ${../../core/control-plane.py} --config /etc/homelab-control-plane/config.json";
+      ExecStart = "${controlPlanePython}/bin/python3 ${../../core/control-plane.py} --config /etc/homelab-control-plane/config.json";
       Restart = "always";
       RestartSec = "3s";
       User = "root";

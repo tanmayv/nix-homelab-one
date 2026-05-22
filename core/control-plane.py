@@ -11,6 +11,12 @@ import subprocess
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+try:
+    from jsonschema import Draft202012Validator, FormatChecker
+except ImportError:  # pragma: no cover - service packaging should provide jsonschema
+    Draft202012Validator = None
+    FormatChecker = None
+
 SSH_KEY_RE = re.compile(r"^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/=]+(?: .*)?$")
 DOMAIN_LABEL_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
@@ -22,6 +28,7 @@ AUTHORIZATION_RE = re.compile(r"(?i)(authorization\s*[:=]\s*)([^\n]+)")
 BEARER_RE = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+\b")
 TOKEN_VALUE_RE = re.compile(r"(?i)\b(token(?:[_-]?\w*)?|api[_-]?key|access[_-]?token|auth[_-]?token)\b(\s*[:=]\s*)([^\s,;\"']+)")
 RUN_SECRETS_RE = re.compile(r"/run/secrets(?:/[^\s\"'`]+)?")
+DSN_RE = re.compile(r"(?i)(postgres(?:ql)?://|mysql://|mongodb://|redis://|sqlite:|://[^/@\s]+:[^/@\s]+@)")
 NIX_STORE_RE = re.compile(r"/nix/store/[A-Za-z0-9]{32}-[^\s\"'`]+")
 MAX_DNS_UPSTREAM_SERVERS = 8
 MAX_SERVICE_LOG_LINES = 200
@@ -737,19 +744,20 @@ def normalize_request_key_name(name):
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
-def find_disallowed_request_key(value, path=""):
+def find_disallowed_request_key(value, path="", allowed_key_paths=None):
+    allowed_key_paths = allowed_key_paths or set()
     if isinstance(value, dict):
         for key, child in value.items():
             child_path = f"{path}.{key}" if path else str(key)
             normalized = normalize_request_key_name(key)
-            if any(part in normalized for part in DISALLOWED_REQUEST_KEY_PARTS):
+            if child_path not in allowed_key_paths and any(part in normalized for part in DISALLOWED_REQUEST_KEY_PARTS):
                 return child_path
-            nested = find_disallowed_request_key(child, child_path)
+            nested = find_disallowed_request_key(child, child_path, allowed_key_paths)
             if nested:
                 return nested
     elif isinstance(value, list):
         for index, child in enumerate(value):
-            nested = find_disallowed_request_key(child, f"{path}[{index}]" if path else f"[{index}]")
+            nested = find_disallowed_request_key(child, f"{path}[{index}]" if path else f"[{index}]", allowed_key_paths)
             if nested:
                 return nested
     return None
@@ -765,6 +773,8 @@ def find_disallowed_request_value(value, path=""):
             return path or "value", "bearer token"
         if TOKEN_VALUE_RE.search(value):
             return path or "value", "token-like value"
+        if DSN_RE.search(value):
+            return path or "value", "dsn-like value"
     elif isinstance(value, dict):
         for key, child in value.items():
             child_path = f"{path}.{key}" if path else str(key)
@@ -777,6 +787,39 @@ def find_disallowed_request_value(value, path=""):
             if found_path:
                 return found_path, reason
     return None, None
+
+
+def validate_json_payload_against_schema(schema_path, payload, label):
+    if Draft202012Validator is None:
+        return f"{label} schema validator unavailable"
+    try:
+        with open(schema_path, "r", encoding="utf-8") as f:
+            schema = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return f"{label} schema unavailable"
+    validator = Draft202012Validator(schema, format_checker=FormatChecker())
+    errors = sorted(validator.iter_errors(payload), key=lambda e: list(e.path))
+    if not errors:
+        return None
+    path = ".".join(str(part) for part in errors[0].path) or "<root>"
+    return f"{label} failed schema validation at {path}"
+
+
+def validate_generic_web_flake_app_request(cfg, body):
+    settings = body.get("settings")
+    if not isinstance(settings, dict):
+        return "settings must be an object"
+    schema_path = cfg.get("genericWebFlakeAppSettingsSchema")
+    if schema_path:
+        schema_error = validate_json_payload_against_schema(schema_path, settings, "generic-web-flake-app settings")
+        if schema_error:
+            return schema_error
+    flake = settings.get("flake") if isinstance(settings.get("flake"), dict) else {}
+    if flake.get("sourceId") != body.get("sourceId"):
+        return "generic-web-flake-app settings flake.sourceId must match request sourceId"
+    if flake.get("revision") != body.get("revision"):
+        return "generic-web-flake-app settings flake.revision must match request revision"
+    return None
 
 
 def validate_extension_request(cfg, body):
@@ -835,7 +878,8 @@ def validate_extension_request(cfg, body):
 
     if not isinstance(body.get("settings"), dict):
         return None, {"ok": False, "error": "settings must be an object"}
-    disallowed_settings_key = find_disallowed_request_key(body.get("settings"), "settings")
+    allowed_settings_key_paths = {"settings.logicalSecrets"} if body.get("packId") == "generic-web-flake-app" else set()
+    disallowed_settings_key = find_disallowed_request_key(body.get("settings"), "settings", allowed_settings_key_paths)
     if disallowed_settings_key:
         return None, {"ok": False, "error": f"secret-like field is not allowed in settings: {disallowed_settings_key}"}
     disallowed_settings_value, disallowed_settings_reason = find_disallowed_request_value(body.get("settings"), "settings")
@@ -901,6 +945,10 @@ def validate_extension_request(cfg, body):
         return None, {"ok": False, "error": "packId is not approved"}
     if body.get("sourceId") not in pack.get("approvedSourceIds", []):
         return None, {"ok": False, "error": "sourceId is not approved for packId"}
+    if body.get("packId") == "generic-web-flake-app":
+        generic_web_error = validate_generic_web_flake_app_request(cfg, body)
+        if generic_web_error:
+            return None, {"ok": False, "error": generic_web_error}
 
     required_logical_secrets = [
         item.get("name")

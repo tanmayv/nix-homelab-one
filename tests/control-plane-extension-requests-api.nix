@@ -2,6 +2,46 @@
   pkgs,
   orchestrationModule,
 }:
+let
+  makeGenericWebRequests = pkgs.writeText "make-generic-web-extension-requests.py" ''
+    import json
+    settings = json.load(open('${../tests/fixtures/extensions/generic-web-flake-app-settings.valid.json}', 'r', encoding='utf-8'))
+    base = {
+      "apiVersion": "homelab.extensionRequest/v1alpha1",
+      "kind": "ExtensionInstanceRequest",
+      "requestId": "generic-web-canary-request",
+      "mode": "canary",
+      "enabled": True,
+      "targetHost": "deployd-vm",
+      "sourceId": "wellness-web-app",
+      "revision": "0123456789abcdef0123456789abcdef01234567",
+      "packId": "generic-web-flake-app",
+      "instanceId": "generic-web-canary",
+      "settings": settings,
+      "logicalSecrets": {"session-secret": "wellness-session-secret"},
+      "publish": {"host": "wellness-canary.mundus.in", "access": "lan"}
+    }
+    json.dump(base, open('/tmp/generic-web-valid.json', 'w', encoding='utf-8'))
+
+    bad_source = json.loads(json.dumps(base))
+    bad_source["requestId"] = "generic-web-source-mismatch"
+    bad_source["instanceId"] = "generic-web-source-mismatch"
+    bad_source["settings"]["flake"]["sourceId"] = "music-playlists-pack"
+    json.dump(bad_source, open('/tmp/generic-web-source-mismatch.json', 'w', encoding='utf-8'))
+
+    bad_dsn = json.loads(json.dumps(base))
+    bad_dsn["requestId"] = "generic-web-bad-dsn"
+    bad_dsn["instanceId"] = "generic-web-bad-dsn"
+    bad_dsn["settings"]["env"]["APP_ENV"] = "postgres://user:pass@example.invalid/db"
+    json.dump(bad_dsn, open('/tmp/generic-web-bad-dsn.json', 'w', encoding='utf-8'))
+
+    bad_path = json.loads(json.dumps(base))
+    bad_path["requestId"] = "generic-web-bad-path"
+    bad_path["instanceId"] = "generic-web-bad-path"
+    bad_path["settings"]["server"]["workingDir"] = "/tmp/app"
+    json.dump(bad_path, open('/tmp/generic-web-bad-path.json', 'w', encoding='utf-8'))
+  '';
+in
 pkgs.testers.runNixOSTest {
   name = "control-plane-extension-requests-api";
 
@@ -26,12 +66,16 @@ pkgs.testers.runNixOSTest {
       }
       | .extensionRequestStoreFile = "/tmp/control-plane-store/extension-requests.json"
       | .extensionRequestTargetHosts = ["deployd-vm"]
+      | .genericWebFlakeAppSettingsSchema = "${../schemas/extensions/generic-web-flake-app-settings-v1alpha1.schema.json}"
       | .approvedExtensionSources = {
           "music-playlists-pack": {
             "approvedRevisions": ["90163149478f58fe4c4e4b8a150d7330f752f188"]
           },
           "nfc-music-proxy-pack": {
             "approvedRevisions": ["db65277abda07491b9f6d374b1bc76bbb6156d8a"]
+          },
+          "wellness-web-app": {
+            "approvedRevisions": ["0123456789abcdef0123456789abcdef01234567"]
           }
         }
       | .approvedExtensionPacks = {
@@ -45,6 +89,12 @@ pkgs.testers.runNixOSTest {
               {"name": "music-assistant-token", "required": true}
             ],
             "approvedSourceIds": ["nfc-music-proxy-pack"]
+          },
+          "generic-web-flake-app": {
+            "logicalSecrets": [
+              {"name": "session-secret", "required": true}
+            ],
+            "approvedSourceIds": ["wellness-web-app"]
           }
         }' /etc/homelab-control-plane/config.json > /tmp/control-plane-config.json
       mv /tmp/control-plane-config.json /etc/homelab-control-plane/config.json
@@ -89,6 +139,19 @@ pkgs.testers.runNixOSTest {
 
     vm.succeed("curl -sS -X POST -H 'Authorization: Bearer extensions-write-token' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:9080/api/extensions/requests/music-playlists-canary-request/validate > /tmp/ext-validate.json")
     vm.succeed("""jq -e '.ok == true and .validation.ok == true and .audit[-1].action == "validated" and .audit[-1].actor == "extensions-write"' /tmp/ext-validate.json""")
+
+    vm.succeed("${pkgs.python3}/bin/python3 ${makeGenericWebRequests}")
+    vm.succeed("""curl -sS -X POST -H 'Authorization: Bearer extensions-write-token' -H 'Content-Type: application/json' --data @/tmp/generic-web-valid.json http://127.0.0.1:9080/api/extensions/requests > /tmp/generic-web-valid-response.json""")
+    vm.succeed("""jq -e '.ok == true and .state == "validated" and .validation.ok == true and .request.packId == "generic-web-flake-app" and .request.settings.flake.sourceId == "wellness-web-app"' /tmp/generic-web-valid-response.json""")
+    vm.succeed("""curl -sS -X POST -H 'Authorization: Bearer extensions-write-token' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:9080/api/extensions/requests/generic-web-canary-request/validate > /tmp/generic-web-revalidate.json""")
+    vm.succeed("""jq -e '.ok == true and .validation.ok == true' /tmp/generic-web-revalidate.json""")
+
+    vm.succeed("""test "$(curl -sS -o /tmp/generic-web-source-mismatch-response.json -w '%{http_code}' -X POST -H 'Authorization: Bearer extensions-write-token' -H 'Content-Type: application/json' --data @/tmp/generic-web-source-mismatch.json http://127.0.0.1:9080/api/extensions/requests)" = 400""")
+    vm.succeed("""jq -e '.ok == false and .error == "generic-web-flake-app settings flake.sourceId must match request sourceId"' /tmp/generic-web-source-mismatch-response.json""")
+    vm.succeed("""test "$(curl -sS -o /tmp/generic-web-bad-dsn-response.json -w '%{http_code}' -X POST -H 'Authorization: Bearer extensions-write-token' -H 'Content-Type: application/json' --data @/tmp/generic-web-bad-dsn.json http://127.0.0.1:9080/api/extensions/requests)" = 400""")
+    vm.succeed("""jq -e '.ok == false and (.error | contains("secret-like value is not allowed in settings"))' /tmp/generic-web-bad-dsn-response.json""")
+    vm.succeed("""test "$(curl -sS -o /tmp/generic-web-bad-path-response.json -w '%{http_code}' -X POST -H 'Authorization: Bearer extensions-write-token' -H 'Content-Type: application/json' --data @/tmp/generic-web-bad-path.json http://127.0.0.1:9080/api/extensions/requests)" = 400""")
+    vm.succeed("""jq -e '.ok == false and (.error | contains("generic-web-flake-app settings failed schema validation"))' /tmp/generic-web-bad-path-response.json""")
 
     vm.succeed("""test "$(curl -sS -o /tmp/ext-invalid-field.json -w '%{http_code}' -X POST -H 'Authorization: Bearer extensions-write-token' -H 'Content-Type: application/json' -d '{
       "apiVersion":"homelab.extensionRequest/v1alpha1",
