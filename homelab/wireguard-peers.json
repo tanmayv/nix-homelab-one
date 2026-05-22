@@ -28,8 +28,8 @@
       "persistentKeepalive": null
     },
     {
-      "name": "test-configuration",
-      "publicKey": "Y7BX17KfCfezoryxi12DGZbHU37QL4MBZ9JF2V+aqSU=",
+      "name": "tanmay-moto",
+      "publicKey": "IDcbTxnAlqYzfMP9hMjuFeb/6sjqJAeQ2tIg8C4RKis=",
       "allowedIPs": [
         "10.80.0.5/32"
       ],

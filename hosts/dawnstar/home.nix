@@ -5,7 +5,18 @@
   home-manager-core,
   home-manager-extensions,
   ...
-}: {
+}: let
+  agentWrapperPackage = import "${home-manager-core}/modules/scripts/agent-wrapper-package.nix" {
+    inherit pkgs config;
+  };
+  agentCommunicatorTui = pkgs.buildGoModule {
+    pname = "agent-communicator";
+    version = "0.1.0";
+    src = "${home-manager-core}/agent-communicator-tui";
+    vendorHash = "sha256-TUbaUoqDZoQTkcOMtoE/FlAiqkWN+x49JeGkDguh2UU=";
+    ldflags = ["-X main.version=0.1.0"];
+  };
+in {
   imports = [
     home-manager-core.homeManagerModules.default
     home-manager-extensions.homeManagerModules.ai-agents
@@ -65,7 +76,25 @@
     };
   };
 
-  home.packages = [pkgs.fuzzel];
+  xdg.configFile."agent-communicator/prompts/test.md".text = ''
+    Please summarize the current status and list any next actions.
+  '';
+
+  home.packages = [
+    pkgs.fuzzel
+    agentCommunicatorTui
+    (pkgs.writeShellApplication {
+      name = "agent-communicator";
+      runtimeInputs = [agentWrapperPackage];
+      text = ''
+        export AGENT_REGISTRY_URL=${pkgs.lib.escapeShellArg ((import ./home-settings.nix).agent-tracker.registry-url)}
+        export SUGGESTED_AGENT_NAME="''${SUGGESTED_AGENT_NAME:-agent-communicator}"
+        export AGENT_ID="''${AGENT_ID:-00000000-0000-5000-8000-000000000001}"
+        mkdir -p "''${XDG_CONFIG_HOME:-$HOME/.config}/agent-communicator/prompts"
+        exec agent-wrapper ${agentCommunicatorTui}/bin/agent-communicator-tui --no-notify-with-send-keys "$@"
+      '';
+    })
+  ];
 
   programs.ssh = {
     enable = true;

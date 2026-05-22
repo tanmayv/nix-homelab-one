@@ -1,6 +1,10 @@
 {
   dawnstar = {
-    domain = "mundus.in";
+    network = {
+      domain = {
+        base = "mundus.in";
+      };
+    };
     ssh = {
       root = {
         authorizedKeys = [];
