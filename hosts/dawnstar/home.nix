@@ -6,6 +6,9 @@
   home-manager-extensions,
   ...
 }: let
+  homeSettings = import ./home-settings.nix;
+  agentTrackerRegistriesJson = builtins.toJSON homeSettings.agent-tracker.registries;
+  systemdQuotedAgentTrackerRegistriesJson = ''"AGENT_REGISTRIES_JSON=${builtins.replaceStrings ["\\" "\""] ["\\\\" "\\\""] agentTrackerRegistriesJson}"'';
   agentWrapperPackage = import "${home-manager-core}/modules/scripts/agent-wrapper-package.nix" {
     inherit pkgs config;
   };
@@ -80,6 +83,13 @@ in {
     Please summarize the current status and list any next actions.
   '';
 
+  # home-manager-core currently renders JSON registry environment values without
+  # systemd quoting. Add a quoted override so the new multi-registry setting is
+  # valid at runtime while avoiding the deprecated AGENT_REGISTRY_URL path.
+  systemd.user.services.agent-tracker.Service.Environment = lib.mkAfter [
+    systemdQuotedAgentTrackerRegistriesJson
+  ];
+
   home.packages = [
     pkgs.fuzzel
     agentCommunicatorTui
@@ -87,7 +97,7 @@ in {
       name = "agent-communicator";
       runtimeInputs = [agentWrapperPackage];
       text = ''
-        export AGENT_REGISTRIES_JSON=${pkgs.lib.escapeShellArg (builtins.toJSON ((import ./home-settings.nix).agent-tracker.registries))}
+        export AGENT_REGISTRIES_JSON=${pkgs.lib.escapeShellArg agentTrackerRegistriesJson}
         export SUGGESTED_AGENT_NAME="''${SUGGESTED_AGENT_NAME:-agent-communicator}"
         export AGENT_ID="''${AGENT_ID:-00000000-0000-5000-8000-000000000001}"
         mkdir -p "''${XDG_CONFIG_HOME:-$HOME/.config}/agent-communicator/prompts"
