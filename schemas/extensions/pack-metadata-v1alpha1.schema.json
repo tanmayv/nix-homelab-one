@@ -30,7 +30,7 @@
       "minLength": 1
     },
     "lane": {
-      "enum": ["generic-app", "bounded-service"]
+      "enum": ["generic-app", "bounded-service", "generic-web-flake-app"]
     },
     "renderApiVersion": {
       "const": "extension-ir/v1alpha1"

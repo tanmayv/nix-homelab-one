@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://git.mundus.in/tanmay/nix-homelab-one/schemas/extensions/generic-web-flake-app-settings-v1alpha1.schema.json",
+  "title": "Generic web flake app settings v1alpha1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "flake", "server", "publish", "health"],
+  "properties": {
+    "apiVersion": {"const": "homelab.genericWebFlakeApp/v1alpha1"},
+    "kind": {"const": "GenericWebFlakeAppSettings"},
+    "flake": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceId", "revision", "narHash", "system"],
+      "properties": {
+        "sourceId": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+        "revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "narHash": {"type": "string", "pattern": "^sha256-[A-Za-z0-9+/=]+$"},
+        "system": {"type": "string", "enum": ["x86_64-linux", "aarch64-linux"]},
+        "lockDigest": {"type": "string", "minLength": 1}
+      }
+    },
+    "frontend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attrPath"],
+      "properties": {
+        "attrPath": {"$ref": "#/$defs/packageAttrPath"},
+        "staticRoot": {"$ref": "#/$defs/relativePath"}
+      }
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attrPath", "port"],
+      "properties": {
+        "attrPath": {"$ref": "#/$defs/packageOrAppAttrPath"},
+        "outputKind": {"enum": ["package", "app"]},
+        "binName": {"type": "string", "pattern": "^[A-Za-z0-9._+-]+$"},
+        "args": {"type": "array", "items": {"$ref": "#/$defs/argvToken"}},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "workingDir": {"$ref": "#/$defs/relativePath"},
+        "apiPath": {"type": "string", "pattern": "^/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$"}
+      }
+    },
+    "publish": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host"],
+      "properties": {
+        "host": {"type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"},
+        "access": {"enum": ["lan", "lan+vpn"]},
+        "path": {"type": "string", "pattern": "^/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$"},
+        "websockets": {"type": "boolean"}
+      }
+    },
+    "health": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "expect"],
+      "properties": {
+        "path": {"type": "string", "pattern": "^/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$"},
+        "expect": {"type": "integer", "minimum": 100, "maximum": 599}
+      }
+    },
+    "stateDirs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["logicalName", "purpose"],
+        "properties": {
+          "logicalName": {"$ref": "#/$defs/safeIdentifier"},
+          "purpose": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "db": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "logicalName"],
+          "properties": {
+            "type": {"const": "postgres"},
+            "logicalName": {"$ref": "#/$defs/safeIdentifier"},
+            "schemaInitPackageAttr": {"$ref": "#/$defs/packageAttrPath"},
+            "schemaInitRelativePath": {"$ref": "#/$defs/relativePath"},
+            "envName": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "stateDir", "relativePath"],
+          "properties": {
+            "type": {"const": "sqlite"},
+            "stateDir": {"$ref": "#/$defs/safeIdentifier"},
+            "relativePath": {"$ref": "#/$defs/relativePath"},
+            "envName": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"}
+          }
+        }
+      ]
+    },
+    "logicalSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {"$ref": "#/$defs/safeIdentifier"},
+          "envName": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+          "required": {"type": "boolean"}
+        }
+      }
+    },
+    "env": {
+      "type": "object",
+      "propertyNames": {
+        "allOf": [
+          {"pattern": "^[A-Z][A-Z0-9_]*$"},
+          {"not": {"pattern": "(?i)(SECRET|TOKEN|PASSWORD|PASS|API[_]?KEY|ACCESS[_]?KEY|DATABASE[_]?URL|DB[_]?URL|DSN|PRIVATE[_]?KEY|AUTHORIZATION|BEARER|CREDENTIAL)"}}
+        ]
+      },
+      "additionalProperties": {"type": "string", "not": {"pattern": "(?i)(/run/secrets|bearer\\s+|authorization\\s*[:=]|token\\s*[:=]|postgres(?:ql)?://|mysql://|mongodb://|redis://|sqlite:|://[^/@\\s]+:[^/@\\s]+@|^/)"}}
+    }
+  },
+  "$defs": {
+    "safeIdentifier": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
+    "relativePath": {"type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*//)[A-Za-z0-9._+@%-]+(?:/[A-Za-z0-9._+@%-]+)*$"},
+    "argvToken": {"type": "string", "minLength": 1, "not": {"pattern": "[;&|`$<>\\n\\r]"}},
+    "packageAttrPath": {"type": "string", "pattern": "^packages\\.(x86_64-linux|aarch64-linux)\\.[A-Za-z0-9._+-]+$"},
+    "packageOrAppAttrPath": {"type": "string", "pattern": "^(packages|apps)\\.(x86_64-linux|aarch64-linux)\\.[A-Za-z0-9._+-]+$"}
+  }
+}

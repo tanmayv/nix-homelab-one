@@ -1,0 +1,46 @@
+{
+  "apiVersion": "homelab.genericWebFlakeApp/v1alpha1",
+  "kind": "GenericWebFlakeAppSettings",
+  "flake": {
+    "sourceId": "wellness-web-app",
+    "revision": "0123456789abcdef0123456789abcdef01234567",
+    "narHash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "system": "x86_64-linux",
+    "lockDigest": "lock-v1"
+  },
+  "frontend": {
+    "attrPath": "packages.x86_64-linux.frontend",
+    "staticRoot": "share/www"
+  },
+  "server": {
+    "attrPath": "apps.x86_64-linux.server",
+    "outputKind": "app",
+    "args": ["--port", "18088"],
+    "port": 18088,
+    "apiPath": "/api"
+  },
+  "publish": {
+    "host": "wellness-canary.mundus.in",
+    "access": "lan",
+    "path": "/",
+    "websockets": false
+  },
+  "health": {
+    "path": "/health",
+    "expect": 200
+  },
+  "stateDirs": [
+    {"logicalName": "data", "purpose": "application data"}
+  ],
+  "db": {
+    "type": "postgres",
+    "logicalName": "app-db",
+    "envName": "DATABASE_URL"
+  },
+  "logicalSecrets": [
+    {"name": "session-secret", "envName": "SESSION_SECRET", "required": true}
+  ],
+  "env": {
+    "APP_ENV": "production"
+  }
+}

@@ -357,6 +357,7 @@
             ${./schemas/extensions/instance-v1alpha1.schema.json} ${./tests/fixtures/extensions/instance.sample.json} \
             ${./schemas/extensions/pack-metadata-v1alpha1.schema.json} ${./tests/fixtures/extensions/pack-metadata.sample.json} \
             ${./schemas/extensions/extension-ir-v1alpha1.schema.json} ${./tests/fixtures/extensions/extension-ir.sample.json} \
+            ${./schemas/extensions/generic-web-flake-app-settings-v1alpha1.schema.json} ${./tests/fixtures/extensions/generic-web-flake-app-settings.valid.json} \
             ${./schemas/extensions/source-registry-v1alpha1.schema.json} ${./extensions/sources.json} \
             --dir-schema ${./schemas/extensions/instance-v1alpha1.schema.json} ${./extensions/instances} \
             --cross-check \
@@ -366,6 +367,7 @@
             ${./tests/fixtures/extensions/extension-ir.sample.json}
           touch $out
         '';
+      generic-web-flake-app-schema = import ./tests/generic-web-flake-app-schema.nix {inherit pkgs;};
       trusted-service-action-schema-fixtures = let
         python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
       in
@@ -445,6 +447,10 @@
         extensionsPrototypeModule = homelabModules.extensions-prototype;
       };
       extensions-prototype-authoritative-music-playlists-canary = import ./tests/extensions-prototype-authoritative-music-playlists-canary.nix {
+        inherit pkgs;
+        extensionsPrototypeModule = homelabModules.extensions-prototype;
+      };
+      extensions-prototype-generic-web-flake-app = import ./tests/extensions-prototype-generic-web-flake-app.nix {
         inherit pkgs;
         extensionsPrototypeModule = homelabModules.extensions-prototype;
       };
