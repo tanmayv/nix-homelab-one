@@ -33,6 +33,7 @@ registries = json.loads(registry_values[-1])
 assert registries == [{"name": "default", "token-file": None, "url": "https://agents.mundus.in"}], registries
 assert not any(v.startswith("AGENT_REGISTRY_URL=") for v in env), env
 assert "AGENT_TRACKER_HTTP_PORT=19876" in env, env
+assert "TMUX_TMPDIR=/run/user/1000" in env, env
 assert not any(v.startswith("AGENT_TRACKER_ADDRESS=") for v in env), env
 assert data["agentRegistryApp"]["access"] == "lan+vpn", data["agentRegistryApp"]
 assert "agents.mundus.in" not in data["publicHosts"], data["publicHosts"]

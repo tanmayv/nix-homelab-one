@@ -88,6 +88,7 @@ in {
   # valid at runtime while avoiding the deprecated AGENT_REGISTRY_URL path.
   systemd.user.services.agent-tracker.Service.Environment = lib.mkAfter [
     systemdQuotedAgentTrackerRegistriesJson
+    "TMUX_TMPDIR=/run/user/1000"
   ];
 
   home.packages = [
