@@ -652,6 +652,58 @@ def normalize_deployd_status(payload):
     return status, deployment_id
 
 
+def extension_catalog_sources(cfg):
+    sources = []
+    for source_id, source in sorted((cfg.get("approvedExtensionSources") or {}).items(), key=lambda item: item[0]):
+        if not isinstance(source, dict):
+            continue
+        revisions = [rev for rev in source.get("approvedRevisions", []) if isinstance(rev, str)]
+        sources.append(
+            {
+                "sourceId": source_id,
+                "approvedRevisions": revisions,
+                "approvedRevisionCount": len(revisions),
+            }
+        )
+    return sources
+
+
+def extension_catalog_packs(cfg):
+    packs = []
+    for pack_id, pack in sorted((cfg.get("approvedExtensionPacks") or {}).items(), key=lambda item: item[0]):
+        if not isinstance(pack, dict):
+            continue
+        logical_secrets = []
+        for item in pack.get("logicalSecrets", []):
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                continue
+            logical_secret = {
+                "name": item.get("name"),
+                "required": bool(item.get("required", False)),
+            }
+            if isinstance(item.get("description"), str):
+                logical_secret["description"] = item.get("description")
+            logical_secrets.append(logical_secret)
+        publication_defaults = pack.get("publicationDefaults") if isinstance(pack.get("publicationDefaults"), dict) else {}
+        safe_publication_defaults = {}
+        for key in ["suggestedAccess", "requiresExplicitPublicApproval"]:
+            if key in publication_defaults and isinstance(publication_defaults.get(key), (str, bool)):
+                safe_publication_defaults[key] = publication_defaults.get(key)
+        packs.append(
+            {
+                "packId": pack_id,
+                "packVersion": pack.get("packVersion"),
+                "lane": pack.get("lane"),
+                "logicalSecrets": logical_secrets,
+                "publicationDefaults": safe_publication_defaults,
+                "approvedSourceIds": [source_id for source_id in pack.get("approvedSourceIds", []) if isinstance(source_id, str)],
+                "allowedTargetHosts": list(cfg.get("extensionRequestTargetHosts", [cfg.get("hostname")]) or []),
+                "allowedAccess": ["lan", "lan+vpn"],
+            }
+        )
+    return packs
+
+
 def extension_request_summary(cfg, entry):
     request = entry.get("request", {})
     validation = entry.get("validation", {})
@@ -701,6 +753,30 @@ def find_disallowed_request_key(value, path=""):
             if nested:
                 return nested
     return None
+
+
+def find_disallowed_request_value(value, path=""):
+    if isinstance(value, str):
+        if RUN_SECRETS_RE.search(value):
+            return path or "value", "runtime secret path"
+        if AUTHORIZATION_RE.search(value):
+            return path or "value", "authorization header"
+        if BEARER_RE.search(value):
+            return path or "value", "bearer token"
+        if TOKEN_VALUE_RE.search(value):
+            return path or "value", "token-like value"
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            child_path = f"{path}.{key}" if path else str(key)
+            found_path, reason = find_disallowed_request_value(child, child_path)
+            if found_path:
+                return found_path, reason
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            found_path, reason = find_disallowed_request_value(child, f"{path}[{index}]" if path else f"[{index}]")
+            if found_path:
+                return found_path, reason
+    return None, None
 
 
 def validate_extension_request(cfg, body):
@@ -762,6 +838,9 @@ def validate_extension_request(cfg, body):
     disallowed_settings_key = find_disallowed_request_key(body.get("settings"), "settings")
     if disallowed_settings_key:
         return None, {"ok": False, "error": f"secret-like field is not allowed in settings: {disallowed_settings_key}"}
+    disallowed_settings_value, disallowed_settings_reason = find_disallowed_request_value(body.get("settings"), "settings")
+    if disallowed_settings_value:
+        return None, {"ok": False, "error": f"secret-like value is not allowed in settings: {disallowed_settings_value} ({disallowed_settings_reason})"}
 
     logical_secrets = body.get("logicalSecrets", {})
     if logical_secrets is None:
@@ -773,6 +852,9 @@ def validate_extension_request(cfg, body):
             return None, {"ok": False, "error": f"invalid logical secret name: {key}"}
         if not isinstance(value, str) or not LOGICAL_SECRET_RE.fullmatch(value):
             return None, {"ok": False, "error": f"invalid logical secret binding: {key}"}
+    disallowed_secret_value, disallowed_secret_reason = find_disallowed_request_value(logical_secrets, "logicalSecrets")
+    if disallowed_secret_value:
+        return None, {"ok": False, "error": f"secret-like value is not allowed in logicalSecrets: {disallowed_secret_value} ({disallowed_secret_reason})"}
 
     publish = body.get("publish")
     if publish is not None:
@@ -804,6 +886,9 @@ def validate_extension_request(cfg, body):
         disallowed_policy_key = find_disallowed_request_key(operator_policy, "operatorPolicy")
         if disallowed_policy_key:
             return None, {"ok": False, "error": f"secret-like field is not allowed in operatorPolicy: {disallowed_policy_key}"}
+        disallowed_policy_value, disallowed_policy_reason = find_disallowed_request_value(operator_policy, "operatorPolicy")
+        if disallowed_policy_value:
+            return None, {"ok": False, "error": f"secret-like value is not allowed in operatorPolicy: {disallowed_policy_value} ({disallowed_policy_reason})"}
 
     source = (cfg.get("approvedExtensionSources") or {}).get(body.get("sourceId"))
     if not isinstance(source, dict):
@@ -2114,6 +2199,18 @@ class Handler(BaseHTTPRequestHandler):
                 "present": sum(1 for item in items if item.get("exists")),
             }
             return self._send(200, {"ok": True, "inventory": inventory, "items": items, "summary": summary})
+
+        if parsed.path == "/api/extensions/catalog/sources":
+            if not self._require_scope("extensions:read"):
+                return
+            sources = extension_catalog_sources(cfg)
+            return self._send(200, {"ok": True, "sources": sources, "summary": {"total": len(sources)}})
+
+        if parsed.path == "/api/extensions/catalog/packs":
+            if not self._require_scope("extensions:read"):
+                return
+            packs = extension_catalog_packs(cfg)
+            return self._send(200, {"ok": True, "packs": packs, "summary": {"total": len(packs)}})
 
         if parsed.path == "/api/extensions/requests":
             if not self._require_scope("extensions:read"):

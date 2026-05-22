@@ -102,6 +102,7 @@
       homelab-namespace-compat-core-data = import ./core/namespace-compat-core-data.nix;
       homelab-control-plane = import ./core/control-plane.nix;
       homelab-mcp-readonly = import ./core/mcp-readonly.nix;
+      homelab-mcp-extensions = import ./core/mcp-extensions.nix;
       homelab-ai-managed = import ./homelab/ai-managed-module.nix;
     };
 
@@ -130,6 +131,7 @@
           self.nixosModules.homelab-namespace-compat-core-data
           self.nixosModules.homelab-control-plane
           self.nixosModules.homelab-mcp-readonly
+          self.nixosModules.homelab-mcp-extensions
           {
             homelab.core.secrets.requests = (import ./homelab/ai-secrets.nix).requests;
             homelab.userManaged = import ./homelab/user-managed.nix;
@@ -186,6 +188,7 @@
           self.nixosModules.homelab-namespace-compat-core-data
           self.nixosModules.homelab-control-plane
           self.nixosModules.homelab-mcp-readonly
+          self.nixosModules.homelab-mcp-extensions
           {
             homelab.userManaged = import ./homelab/user-managed.nix;
           }
@@ -289,6 +292,11 @@
         inherit pkgs;
         orchestrationModule = orchestrationModules.deployd;
         mcpModule = self.nixosModules.homelab-mcp-readonly;
+      };
+      mcp-extension-write-api = import ./tests/mcp-extension-write-api.nix {
+        inherit pkgs;
+        orchestrationModule = orchestrationModules.deployd;
+        mcpExtensionsModule = self.nixosModules.homelab-mcp-extensions;
       };
       dawnstar-mcp-readonly-publish-eval = import ./tests/dawnstar-mcp-readonly-publish-eval.nix {
         inherit pkgs lib;
