@@ -368,6 +368,7 @@
           touch $out
         '';
       generic-web-flake-app-schema = import ./tests/generic-web-flake-app-schema.nix {inherit pkgs;};
+      generic-web-flake-app-renderer = import ./tests/generic-web-flake-app-renderer.nix {inherit pkgs;};
       trusted-service-action-schema-fixtures = let
         python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
       in

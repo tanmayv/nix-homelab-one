@@ -1,0 +1,22 @@
+{
+  "apiVersion": "homelab.extensions.sources/v1alpha1",
+  "kind": "SourceRegistry",
+  "sources": [
+    {
+      "id": "wellness-web-app",
+      "type": "git",
+      "url": "https://git.mundus.in/tanmay/wellness.git",
+      "defaultBranch": "main",
+      "metadataPath": "flake.nix",
+      "approvedRevisions": [
+        {
+          "rev": "0123456789abcdef0123456789abcdef01234567",
+          "approvedAt": "2026-05-22T00:00:00Z",
+          "approvedBy": "tanmay",
+          "narHash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+          "lockDigest": "lock-v1"
+        }
+      ]
+    }
+  ]
+}

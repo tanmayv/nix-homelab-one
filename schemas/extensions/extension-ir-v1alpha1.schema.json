@@ -45,6 +45,20 @@
               "image": {
                 "type": "string",
                 "minLength": 1
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "sourceId", "revision", "narHash", "attrPath", "outputKind"],
+                "properties": {
+                  "type": {"const": "nix-flake"},
+                  "sourceId": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+                  "revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+                  "narHash": {"type": "string", "pattern": "^sha256-[A-Za-z0-9+/=]+$"},
+                  "lockDigest": {"type": "string", "minLength": 1},
+                  "attrPath": {"type": "string", "pattern": "^(packages|apps)\\.(x86_64-linux|aarch64-linux)\\.[A-Za-z0-9._+-]+$"},
+                  "outputKind": {"enum": ["package", "app"]}
+                }
               }
             }
           },
@@ -137,7 +151,9 @@
           "host": {"type": "string", "minLength": 1},
           "service": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
           "portName": {"type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"},
-          "access": {"enum": ["lan", "lan+vpn", "public"]}
+          "access": {"enum": ["lan", "lan+vpn", "public"]},
+          "path": {"type": "string", "pattern": "^/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$"},
+          "websockets": {"type": "boolean"}
         }
       }
     },

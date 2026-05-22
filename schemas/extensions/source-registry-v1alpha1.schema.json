@@ -60,6 +60,14 @@
                 },
                 "note": {
                   "type": "string"
+                },
+                "narHash": {
+                  "type": "string",
+                  "pattern": "^sha256-[A-Za-z0-9+/=]+$"
+                },
+                "lockDigest": {
+                  "type": "string",
+                  "minLength": 1
                 }
               }
             }

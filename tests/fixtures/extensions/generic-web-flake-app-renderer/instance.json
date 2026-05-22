@@ -1,0 +1,17 @@
+{
+  "apiVersion": "homelab.instance/v1alpha1",
+  "kind": "ExtensionInstance",
+  "instanceId": "wellness-web-canary",
+  "enabled": true,
+  "targetHost": "dawnstar",
+  "sourceId": "wellness-web-app",
+  "revision": "0123456789abcdef0123456789abcdef01234567",
+  "packId": "generic-web-flake-app",
+  "settings": {},
+  "logicalSecrets": {
+    "session-secret": "wellness-session-secret"
+  },
+  "operatorPolicy": {
+    "allowPublicExposure": false
+  }
+}
