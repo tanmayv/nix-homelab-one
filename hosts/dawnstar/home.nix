@@ -30,6 +30,10 @@ in {
   home.stateVersion = lib.mkForce "25.05";
   targets.genericLinux.enable = lib.mkForce false;
 
+  # Dawnstar carries a registry-aware wrapper until home-manager-core's
+  # agent-communicator launcher supports AGENT_REGISTRIES_JSON directly.
+  programs.agent-communicator.enable = false;
+
   programs.niri.settings = with config.lib.niri.actions; {
     input.keyboard.xkb = {
       layout = "us";

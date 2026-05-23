@@ -110,15 +110,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1779447420,
-        "narHash": "sha256-vTNC9pMkTXcOhye+2dt+wYky1VRwj3fzRGv6pjauax4=",
+        "lastModified": 1779511937,
+        "narHash": "sha256-lXJ8j6b+taEobLJDz6RN4qdHNeHKWJYC5kJ1Bm9kDso=",
         "owner": "tanmayv",
         "repo": "home-manager-core",
-        "rev": "d6c4b2a0d547f785d9e1c09709274cf1cce679b0",
+        "rev": "cd9cbd8a98bfb3d3682195544add5ead1146ecb0",
         "type": "github"
       },
       "original": {
         "owner": "tanmayv",
+        "ref": "agent-tracker-spin-pi",
         "repo": "home-manager-core",
         "type": "github"
       }

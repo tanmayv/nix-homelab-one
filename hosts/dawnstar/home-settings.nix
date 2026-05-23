@@ -14,6 +14,7 @@
   enable-neovim = false;
   enable-tasks = false;
   enable-tmux-on-ssh = true;
+  tmuxShortcut = "a";
   auto-switch-workspace-on-cd = false;
   auto-switch-workspace-on-hgd = true;
   import-extras = true;

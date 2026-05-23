@@ -25,7 +25,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager-core = {
-      url = "github:tanmayv/home-manager-core";
+      url = "github:tanmayv/home-manager-core/agent-tracker-spin-pi";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
@@ -63,22 +63,8 @@
     system = "x86_64-linux";
     lib = nixpkgs.lib;
     pkgs = nixpkgs.legacyPackages.${system};
-    home-manager-core-patched-src = pkgs.applyPatches {
-      name = "home-manager-core-agent-tracker-spin-patched";
-      src = home-manager-core;
-      patches = [./patches/home-manager-core-agent-tracker-spin.patch];
-    };
-    home-manager-core-patched = home-manager-core // {
-      outPath = home-manager-core-patched-src;
-      homeManagerModules = home-manager-core.homeManagerModules // {
-        default = {
-          imports = ["${home-manager-core-patched-src}/home.nix"];
-          _module.args.inputs = home-manager-core.inputs;
-        };
-      };
-    };
     dawnstarHomeSpecialArgs = {
-      home-manager-core = home-manager-core-patched;
+      inherit home-manager-core;
       inherit home-manager-extensions wellness-compass-staging;
       inputs = inputs // home-manager-core.inputs // home-manager-extensions.inputs;
       userSettings = import ./hosts/dawnstar/home-settings.nix;
@@ -132,8 +118,7 @@
       specialArgs = {
         inherit niri-flake;
         inherit nixPiAgent;
-        home-manager-core = home-manager-core-patched;
-        inherit home-manager-extensions;
+        inherit home-manager-core home-manager-extensions;
         inputs = dawnstarHomeSpecialArgs.inputs;
       };
       modules =
@@ -196,7 +181,7 @@
     nixosConfigurations.vps = lib.nixosSystem {
       inherit system;
       specialArgs = {
-        home-manager-core = home-manager-core-patched;
+        inherit home-manager-core;
       };
       modules =
         [
