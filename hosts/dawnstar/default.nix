@@ -604,12 +604,18 @@ in {
   homelab.core.mcp.readOnly.redactUpstreams = true;
 
   # Write-capable MCP facade for bounded extension proposals.
-  # Keep loopback-only until auth/scopes are implemented and reviewed.
+  # Published LAN-only for operator testing until auth/scopes are implemented and reviewed.
   homelab.core.mcp.extensions.enable = true;
 
   homelab.services.apps."homelab-mcp.mundus.in" = {
     access = "lan+vpn";
     upstream = "http://127.0.0.1:9091";
+    websockets = false;
+  };
+
+  homelab.services.apps."homelab-mcp-extensions.mundus.in" = {
+    access = "lan";
+    upstream = "http://127.0.0.1:9092";
     websockets = false;
   };
 
