@@ -726,6 +726,11 @@ in {
         ];
         serviceConfig = {
           ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
+          # The upstream Music Assistant module hardens with ProcSubset=pid and
+          # ProtectProc=invisible, which hides /proc/mounts from ExecCondition.
+          # Keep /proc/mounts visible so the NAS-media guard can work.
+          ProcSubset = lib.mkForce "all";
+          ProtectProc = lib.mkForce "default";
           NetworkNamespacePath = "/run/netns/homelab";
           SupplementaryGroups = ["media_users"];
           # Override the host's /etc/resolv.conf (which points at 127.0.0.53,
