@@ -110,11 +110,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1779532502,
-        "narHash": "sha256-Su8Bfo51BR3r6/Uyoshi7PVD/A6fbDF2eYco83P3wCE=",
+        "lastModified": 1779535041,
+        "narHash": "sha256-2sbPJqPgsIXF/EA8g0QQwhyZptHQ6eslW2b/Sk0ZIOU=",
         "owner": "tanmayv",
         "repo": "home-manager-core",
-        "rev": "0c0c1020746bc82f9274f76779d6eb2b42c5e07b",
+        "rev": "8d4c5776e518cb8541203a6bb0df687d3e50e995",
         "type": "github"
       },
       "original": {
