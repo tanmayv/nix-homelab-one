@@ -29,6 +29,7 @@ Start with:
 - `docs/dawnstar-canary-deploy-checklist.md` — deployd canary procedure
 - `docs/vm-testing-strategy.md` — VM-first testing ladder
 - `docs/deployd-design.md` and `docs/deployd-socket-api.md` — deploy lifecycle/API
+- `.pi/skills/mcp-user/SKILL.md` — operator-facing MCP endpoint/client/testing guide
 
 Historical/deprecated docs are clearly marked. Do not use deprecated docs as authority when they conflict with the files above.
 
@@ -87,7 +88,28 @@ schemas/actions/*.schema.json                 # trusted action schemas
 actions/registry.json                         # trusted action metadata registry
 tests/                                        # NixOS/eval checks
 source-code/                                  # bespoke app sources
+.pi/skills/mcp-user/SKILL.md                  # MCP user/client/test workflow guide
 ```
+
+## MCP user/client workflow
+
+Keep `.pi/skills/mcp-user/SKILL.md` updated whenever MCP server behavior changes. In the same slice that changes MCP endpoints, tools, access policy, auth/scopes, smoke-test request names, or client usage, update the skill's:
+
+- endpoint URLs and access class
+- expected read-only and write-capable tool lists
+- Goose/client configuration notes
+- safe read/write test prompts
+- known persistent smoke-test request IDs
+- warnings about unauthenticated LAN-only write access, secrets, deploy, restart, confirm, and rollback
+
+Current endpoints for operator testing:
+
+```text
+read-only: https://homelab-mcp.mundus.in/mcp              access: lan+vpn
+write:     https://homelab-mcp-extensions.mundus.in/mcp   access: lan, operator/dev-only until auth/scopes
+```
+
+Do not add approval/confirm/rollback/restart/shell/file tools to MCP without a reviewed auth/scope and trusted-action design.
 
 ## Current canary state
 
