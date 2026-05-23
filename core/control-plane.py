@@ -1542,6 +1542,9 @@ def dashboard_html(cfg):
       <div class=\"nav-item\" data-sec=\"services\">
         <span class=\"nav-icon\">&#8853;</span>Services
       </div>
+      <div class=\"nav-item\" data-sec=\"extensions\">
+        <span class=\"nav-icon\">&#8862;</span>Extensions
+      </div>
       <div class=\"nav-item\" data-sec=\"secrets\">
         <span class=\"nav-icon\">&#9678;</span>Secrets
         <span class=\"nav-badge hidden\" id=\"pending-badge\">0</span>
@@ -1645,6 +1648,18 @@ def dashboard_html(cfg):
         <div class=\"card\">
           <div class=\"card-title\">Published endpoints</div>
           <div id=\"services\">Loading&#8230;</div>
+        </div>
+      </div>
+
+      <!-- ── Extensions ── -->
+      <div class=\"section\" id=\"section-extensions\">
+        <div class=\"card\">
+          <div class=\"card-title\">Extension requests</div>
+          <p style=\"font-size:12px;color:var(--text-2);margin-bottom:14px\">
+            Review AI/MCP-created extension proposals and approve validated requests for candidate deploy eligibility. Deploy/confirm/rollback are intentionally not exposed here.
+          </p>
+          <div id=\"extension-requests\">Loading&#8230;</div>
+          <pre id=\"extension-result\" class=\"hidden\"></pre>
         </div>
       </div>
 
@@ -1940,6 +1955,91 @@ def dashboard_html(cfg):
       ${{renderGroup('Apps / custom endpoints', byKind.app || [])}}`;
   }}
 
+  // ── Extension requests ──
+  function validationChip(ok) {{ return ok ? chip('validation: ok', 'chip-present') : chip('validation: invalid', 'chip-pending'); }}
+  function approvalChip(item) {{
+    if (item.approvalFresh) return chip('approval: fresh', 'chip-present');
+    if (item.approvalApproved || (item.approval && item.approval.approved)) return chip('approval: stale', 'chip-pending');
+    return chip('approval: missing', 'chip-pending');
+  }}
+  function requestFieldRows(request, detail) {{
+    const publish = request.publish || {{}};
+    const deployment = detail.deployment || {{}};
+    const validation = detail.validation || {{}};
+    const approval = detail.approval || {{}};
+    const rows = [
+      ['Request ID', request.requestId],
+      ['Instance ID', request.instanceId],
+      ['Target host', request.targetHost],
+      ['Source / revision', (request.sourceId || '—') + ' @ ' + (request.revision || '—')],
+      ['Pack / mode', (request.packId || '—') + ' / ' + (request.mode || '—')],
+      ['Enabled', String(request.enabled)],
+      ['Publish', publish.host ? (publish.host + ' / ' + (publish.access || '—')) : '—'],
+      ['Validation', validation.ok === true ? 'ok' : (validation.error || 'not ok')],
+      ['Approval', approval.approved ? ('approved' + (detail.approvalFresh ? ' / fresh' : ' / stale')) : 'not approved'],
+      ['Approved at', approval.approvedAt || '—'],
+      ['Deployment', deployment.status ? (deployment.status + (deployment.deploymentId ? ' / ' + deployment.deploymentId : '')) : '—'],
+    ];
+    return rows.map(([k,v]) => `<tr><td class="kv-key">${{escapeHtml(k)}}</td><td class="kv-val">${{escapeHtml(v)}}</td></tr>`).join('');
+  }}
+  async function renderExtensionRequests(payload) {{
+    const root = document.getElementById('extension-requests');
+    const items = payload.items || [];
+    if (!items.length) {{ root.innerHTML = '<p style="color:var(--text-3)">No extension requests.</p>'; return; }}
+    const detailResults = await Promise.all(items.map(async item => {{
+      try {{ return await getJson('/api/extensions/requests/' + encodeURIComponent(item.requestId)); }}
+      catch (e) {{ return {{ ok: false, error: e.message, request: {{ requestId: item.requestId }} }}; }}
+    }}));
+    root.innerHTML = `
+      <div class="summary-row">
+        ${{chip((payload.summary && payload.summary.total || items.length) + ' total')}}
+        ${{chip((payload.summary && payload.summary.validated || 0) + ' valid', 'chip-present')}}
+        ${{chip((payload.summary && payload.summary.invalid || 0) + ' invalid', 'chip-pending')}}
+      </div>
+      <ul class="item-list">${{detailResults.map(detail => {{
+        const request = detail.request || {{}};
+        const approved = detail.approval && detail.approval.approved === true;
+        const canApprove = detail.ok !== false && detail.validation && detail.validation.ok === true && !detail.approvalFresh;
+        const errors = detail.validation && Array.isArray(detail.validation.errors) && detail.validation.errors.length
+          ? `<div class="item-desc">${{escapeHtml(detail.validation.errors.join('; '))}}</div>` : '';
+        return `<li class="item">
+          <div class="item-host">${{escapeHtml(request.requestId || 'unknown request')}}</div>
+          <div class="item-meta">
+            ${{validationChip(detail.validation && detail.validation.ok === true)}}
+            ${{approvalChip(detail)}}
+            ${{request.publish && request.publish.access ? accessChip(request.publish.access) : ''}}
+            ${{detail.deployment && detail.deployment.status ? chip('deploy: ' + detail.deployment.status) : ''}}
+          </div>
+          ${{errors}}
+          <table class="kv-table" style="margin-top:10px">${{requestFieldRows(request, detail)}}</table>
+          <div class="save-row">
+            <button class="btn btn-primary" data-request-id="${{escapeHtml(request.requestId)}}" onclick="approveExtensionRequest(this)" ${{canApprove ? '' : 'disabled'}}>Approve request</button>
+            ${{approved ? '<span class="save-ok">approved</span>' : '<span style="color:var(--text-3);font-size:12px">approval required before deploy eligibility</span>'}}
+          </div>
+        </li>`;
+      }}).join('')}}</ul>`;
+  }}
+  async function approveExtensionRequest(btn) {{
+    const requestId = btn.dataset.requestId;
+    const result = document.getElementById('extension-result');
+    btn.disabled = true;
+    btn.textContent = 'Approving…';
+    try {{
+      const payload = await postJson('/api/extensions/requests/' + encodeURIComponent(requestId) + '/approve', {{}});
+      result.textContent = JSON.stringify(payload, null, 2);
+      result.classList.remove('hidden');
+      await refreshExtensions();
+    }} catch (e) {{
+      result.textContent = JSON.stringify({{ ok: false, error: e.message }}, null, 2);
+      result.classList.remove('hidden');
+    }}
+  }}
+  async function refreshExtensions() {{
+    const payload = await getJson('/api/extensions/requests');
+    await renderExtensionRequests(payload);
+    return payload;
+  }}
+
   // ── Secrets ──
   function renderSecrets(payload) {{
     const root   = document.getElementById('secrets');
@@ -2124,11 +2224,12 @@ def dashboard_html(cfg):
 
   // ── Refresh (parallel fetches) ──
   async function refresh() {{
-    const [status, managed, network, services, secrets, deployd] = await Promise.all([
+    const [status, managed, network, services, extensions, secrets, deployd] = await Promise.all([
       getJson('/api/status'),
       getJson('/api/user-managed'),
       getJson('/api/config/network'),
       getJson('/api/services'),
+      getJson('/api/extensions/requests'),
       getJson('/api/secrets/inventory'),
       getJson('/api/deployd/status'),
     ]);
@@ -2136,6 +2237,7 @@ def dashboard_html(cfg):
     renderKeys(managed.ssh || {{}});
     populateNetwork(network);
     renderServices(services);
+    await renderExtensionRequests(extensions);
     renderSecrets(secrets);
     renderDeployd(deployd);
     if (deploydPollHandle === null) {{

@@ -62,7 +62,8 @@ pkgs.testers.runNixOSTest {
     vm.succeed("""
       jq '.authTokens = {
         "extensions-read-token": {"label": "extensions-read", "scopes": ["extensions:read"]},
-        "extensions-write-token": {"label": "extensions-write", "scopes": ["extensions:write"]}
+        "extensions-write-token": {"label": "extensions-write", "scopes": ["extensions:write"]},
+        "extensions-approve-token": {"label": "extensions-approve", "scopes": ["extensions:approve"]}
       }
       | .extensionRequestStoreFile = "/tmp/control-plane-store/extension-requests.json"
       | .extensionRequestTargetHosts = ["deployd-vm"]
@@ -105,6 +106,13 @@ pkgs.testers.runNixOSTest {
     vm.wait_for_unit("homelab-control-plane.service")
     vm.wait_for_open_port(9080)
 
+    vm.succeed("curl -sS http://127.0.0.1:9080/ > /tmp/dashboard.html")
+    vm.succeed("grep -F 'id=\"section-extensions\"' /tmp/dashboard.html")
+    vm.succeed("grep -F 'id=\"extension-requests\"' /tmp/dashboard.html")
+    vm.succeed("grep -F 'function renderExtensionRequests(payload)' /tmp/dashboard.html")
+    vm.succeed("grep -F 'function approveExtensionRequest(btn)' /tmp/dashboard.html")
+    vm.succeed("grep -F '/api/extensions/requests/' /tmp/dashboard.html")
+
     vm.succeed("test \"$(curl -sS -o /tmp/ext-list-missing.json -w '%{http_code}' http://127.0.0.1:9080/api/extensions/requests)\" = 401")
     vm.succeed("jq -e '.ok == false and .error == \"missing bearer token\"' /tmp/ext-list-missing.json")
 
@@ -133,12 +141,21 @@ pkgs.testers.runNixOSTest {
     vm.succeed("""jq -e '.ok == true and .summary.total == 1 and .summary.validated == 1 and .items[0].requestId == "music-playlists-canary-request" and .items[0].validationOk == true' /tmp/ext-list.json""")
 
     vm.succeed("curl -sS -H 'Authorization: Bearer extensions-read-token' http://127.0.0.1:9080/api/extensions/requests/music-playlists-canary-request > /tmp/ext-get.json")
-    vm.succeed("""jq -e '.ok == true and .request.requestId == "music-playlists-canary-request" and .audit[0].action == "created" and .audit[0].actor == "extensions-write"' /tmp/ext-get.json""")
+    vm.succeed("""jq -e '.ok == true and .request.requestId == "music-playlists-canary-request" and .audit[0].action == "created" and .audit[0].actor == "extensions-write" and .request.instanceId == "music-playlists-canary" and .request.sourceId == "music-playlists-pack" and .request.packId == "music-playlists" and .request.publish.host == "music-playlists-canary.mundus.in" and .approvalFresh == false' /tmp/ext-get.json""")
+    vm.fail("grep -F '/run/secrets' /tmp/ext-get.json")
+    vm.fail("grep -F 'Bearer' /tmp/ext-get.json")
     vm.succeed("test \"$(stat -c '%a' /tmp/control-plane-store)\" = 700")
     vm.succeed("test \"$(stat -c '%a' /tmp/control-plane-store/extension-requests.json)\" = 600")
 
     vm.succeed("curl -sS -X POST -H 'Authorization: Bearer extensions-write-token' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:9080/api/extensions/requests/music-playlists-canary-request/validate > /tmp/ext-validate.json")
     vm.succeed("""jq -e '.ok == true and .validation.ok == true and .audit[-1].action == "validated" and .audit[-1].actor == "extensions-write"' /tmp/ext-validate.json""")
+
+    vm.succeed("test \"$(curl -sS -o /tmp/ext-approve-forbidden.json -w '%{http_code}' -X POST -H 'Authorization: Bearer extensions-write-token' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:9080/api/extensions/requests/music-playlists-canary-request/approve)\" = 403")
+    vm.succeed("jq -e '.ok == false and .requiredScope == \"extensions:approve\"' /tmp/ext-approve-forbidden.json")
+    vm.succeed("curl -sS -X POST -H 'Authorization: Bearer extensions-approve-token' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:9080/api/extensions/requests/music-playlists-canary-request/approve > /tmp/ext-approve.json")
+    vm.succeed("""jq -e '.ok == true and .approval.approved == true and .approvalFresh == true and .audit[-1].action == "approved" and .audit[-1].actor == "extensions-approve"' /tmp/ext-approve.json""")
+    vm.fail("grep -F '/run/secrets' /tmp/ext-approve.json")
+    vm.fail("grep -F 'Bearer' /tmp/ext-approve.json")
 
     vm.succeed("${pkgs.python3}/bin/python3 ${makeGenericWebRequests}")
     vm.succeed("""curl -sS -X POST -H 'Authorization: Bearer extensions-write-token' -H 'Content-Type: application/json' --data @/tmp/generic-web-valid.json http://127.0.0.1:9080/api/extensions/requests > /tmp/generic-web-valid-response.json""")
