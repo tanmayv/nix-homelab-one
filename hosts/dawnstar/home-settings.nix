@@ -39,6 +39,7 @@
     ];
     http-port = 19876;
     registry-heartbeat-seconds = 30;
+    enable-reliable-send-keys = true;
   };
   enable-skill-publishing = false;
   skill-publishing.target-path = "//depot/configs/users/$USER/_agents/skills";

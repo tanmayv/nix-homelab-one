@@ -25,7 +25,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager-core = {
-      url = "github:tanmayv/home-manager-core/agent-tracker-spin-pi";
+      url = "github:tanmayv/home-manager-core";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };

@@ -34,6 +34,10 @@ in {
   # agent-communicator launcher supports AGENT_REGISTRIES_JSON directly.
   programs.agent-communicator.enable = false;
 
+  # Keep Dawnstar on C-a even when tracking home-manager-core main revisions
+  # that do not yet expose the tmuxShortcut userSettings option.
+  programs.tmux.shortcut = lib.mkForce "a";
+
   programs.niri.settings = with config.lib.niri.actions; {
     input.keyboard.xkb = {
       layout = "us";
