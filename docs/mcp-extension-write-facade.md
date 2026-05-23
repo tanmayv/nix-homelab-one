@@ -39,6 +39,20 @@ The control plane remains authoritative: deploy requests must be valid canary re
 - `request_extension_deploy` accepts only `requestId`; no flake/path/host/deploymentId/reason override is accepted from MCP.
 - `approve_extension_request`, `confirm_extension_deploy`, and `rollback_extension_deploy` are unsupported in this slice.
 
+## Human review and approval
+
+Human operators review MCP/AI-created extension requests in the control-plane dashboard's **Extensions** section, backed by:
+
+- `GET /api/extensions/requests`
+- `GET /api/extensions/requests/<id>`
+- `POST /api/extensions/requests/<id>/approve`
+
+The UI shows sanitized request/review fields only: `requestId`, `instanceId`, `targetHost`, `sourceId`, `revision`, `packId`, `mode`, `enabled`, validation state/summary, approval state/freshness/`approvedAt`, deployment status/id when present, and publish host/access. Settings, logical secrets, and operator policy remain subject to the control-plane API sanitization and must not contain plaintext secrets, runtime secret paths, bearer tokens, or token-like values.
+
+Approval is tied to the exact stored `requestHash`. If a request changes, the recomputed hash no longer matches the approval's hash and approval becomes stale; deploy eligibility requires a valid request with fresh approval inside the configured approval TTL. This prevents replaying approval for a materially changed proposal.
+
+Approval remains a control-plane operator UI/API action only. The MCP extension facade deliberately does **not** expose `approve_extension_request`, `confirm_extension_deploy`, or `rollback_extension_deploy` in this slice.
+
 ## Runtime
 
 The Nix module is `homelab.core.mcp.extensions` and defaults to loopback-only:
