@@ -18,9 +18,6 @@ SUPPORTED_TOOLS = [
     "propose_extension_instance",
     "validate_extension_instance",
     "request_extension_deploy",
-    "approve_extension_request",
-    "confirm_extension_deploy",
-    "rollback_extension_deploy",
 ]
 
 TOOL_DEFS = {
@@ -87,36 +84,6 @@ TOOL_DEFS = {
     "request_extension_deploy": {
         "name": "request_extension_deploy",
         "description": "Request a deployd candidate for an already valid, fresh-approved extension request. No flake/host/path overrides are accepted.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"requestId": {"type": "string"}},
-            "required": ["requestId"],
-            "additionalProperties": False,
-        },
-    },
-    "approve_extension_request": {
-        "name": "approve_extension_request",
-        "description": "Approve a valid extension request by requestId. Operator/dev-only until auth/scopes land.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"requestId": {"type": "string"}},
-            "required": ["requestId"],
-            "additionalProperties": False,
-        },
-    },
-    "confirm_extension_deploy": {
-        "name": "confirm_extension_deploy",
-        "description": "Confirm an active deployd candidate for an extension request by requestId. No deploymentId override is accepted.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"requestId": {"type": "string"}},
-            "required": ["requestId"],
-            "additionalProperties": False,
-        },
-    },
-    "rollback_extension_deploy": {
-        "name": "rollback_extension_deploy",
-        "description": "Rollback an active deployd candidate for an extension request by requestId using a fixed MCP rollback reason. No deploymentId override is accepted.",
         "inputSchema": {
             "type": "object",
             "properties": {"requestId": {"type": "string"}},
@@ -374,9 +341,6 @@ HANDLERS = {
     "propose_extension_instance": propose,
     "validate_extension_instance": validate,
     "request_extension_deploy": request_deploy,
-    "approve_extension_request": approve_request,
-    "confirm_extension_deploy": confirm_deploy,
-    "rollback_extension_deploy": rollback_deploy,
 }
 
 

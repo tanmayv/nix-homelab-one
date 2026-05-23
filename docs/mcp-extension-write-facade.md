@@ -4,7 +4,7 @@
 
 Prototype/dev slice.
 
-`homelab-mcp-extensions` is a separate MCP facade for bounded extension proposal and deployd candidate lifecycle workflows. It is **not suitable for outside-AI exposure yet**: inbound auth/scopes are intentionally deferred and must be added before any non-local/operator-dev use. The approve/deploy/confirm/rollback tools are powerful write operations and should remain operator/dev-only until scoped auth is implemented.
+`homelab-mcp-extensions` is a separate MCP facade for bounded extension proposal and deploy-candidate request workflows. It is **not suitable for outside-AI exposure yet**: inbound auth/scopes are intentionally deferred and must be added before any non-local/operator-dev use. Write operations remain operator/dev-only until scoped auth is implemented.
 
 ## Scope
 
@@ -18,21 +18,15 @@ Initial tools:
 - `get_extension_request`
 - `propose_extension_instance`
 - `validate_extension_instance`
-- `approve_extension_request`
 - `request_extension_deploy`
-- `confirm_extension_deploy`
-- `rollback_extension_deploy`
 
 `propose_extension_instance` creates or updates a typed control-plane extension request draft. `validate_extension_instance` re-runs control-plane validation for an existing request.
 
-Lifecycle tools accept `requestId` only and call existing control-plane request-scoped bridges:
+`request_extension_deploy` accepts `requestId` only and calls the existing control-plane request-scoped deploy bridge:
 
-- `approve_extension_request` -> `/api/extensions/requests/<id>/approve`
 - `request_extension_deploy` -> `/api/extensions/requests/<id>/deploy`
-- `confirm_extension_deploy` -> `/api/extensions/requests/<id>/confirm`
-- `rollback_extension_deploy` -> `/api/extensions/requests/<id>/rollback` with fixed reason `mcp-extension-rollback`
 
-The control plane remains authoritative: deploy requests must be valid canary requests with fresh operator approval and route through deployd candidate activation. Confirm/rollback rely on the control plane's active deployment state and deployment id. MCP callers cannot override flake, host, timeout, health profiles, paths, commands, deployment IDs, or rollback reason.
+The control plane remains authoritative: deploy requests must be valid canary requests with fresh operator approval and route through deployd candidate activation. MCP callers cannot override flake, host, timeout, health profiles, paths, commands, deployment IDs, or rollback reason. Approve, confirm, and rollback MCP tools are intentionally deferred in this slice until scoped auth/approval policy is implemented.
 
 ## Safety boundaries in this slice
 
@@ -42,8 +36,8 @@ The control plane remains authoritative: deploy requests must be valid canary re
 - Runtime secret paths, authorization headers, bearer tokens, and token-like values are rejected recursively before a request is stored.
 - Logical secrets are metadata-only bindings; plaintext values and runtime secret paths are not accepted.
 - Public exposure is rejected in the current phase.
-- Lifecycle action tools accept only `requestId`; no flake/path/host/deploymentId/reason override is accepted from MCP.
-- Rollback uses a fixed sanitized MCP reason.
+- `request_extension_deploy` accepts only `requestId`; no flake/path/host/deploymentId/reason override is accepted from MCP.
+- `approve_extension_request`, `confirm_extension_deploy`, and `rollback_extension_deploy` are unsupported in this slice.
 
 ## Runtime
 

@@ -521,11 +521,9 @@ Runs bounded validation and render checks.
 ### `request_extension_deploy`
 Submits a candidate deploy request after approval.
 
-### `confirm_extension_deploy`
-Confirms candidate deploy after human approval.
+### Deferred until scoped auth/approval policy
 
-### `rollback_extension_deploy`
-Requests rollback after human approval.
+`approve_extension_request`, `confirm_extension_deploy`, and `rollback_extension_deploy` are intentionally not exposed by the current unauthenticated `homelab-mcp-extensions` slice. They remain future lifecycle operations that require scoped auth/operator approval design.
 
 ## Secret metadata tools
 
@@ -600,12 +598,7 @@ Creates an operator-visible fulfillment task without carrying any secret value.
 {
   "type": "object",
   "properties": {
-    "requestId": { "type": "string" },
-    "timeout": { "type": "string" },
-    "healthProfiles": {
-      "type": "array",
-      "items": { "type": "string" }
-    }
+    "requestId": { "type": "string" }
   },
   "required": ["requestId"],
   "additionalProperties": false

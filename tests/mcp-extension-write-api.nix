@@ -117,7 +117,7 @@ pkgs.testers.runNixOSTest {
 
     vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' http://127.0.0.1:9092/mcp | jq -e '.result.serverInfo.name == "homelab-mcp-extensions"'""")
     vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-tools.json""")
-    vm.succeed("""jq -e '([.result.tools[].name] | sort) == ["approve_extension_request","confirm_extension_deploy","get_extension_request","list_extension_packs","list_extension_requests","list_extension_sources","propose_extension_instance","request_extension_deploy","rollback_extension_deploy","validate_extension_instance"]' /tmp/mcp-ext-tools.json""")
+    vm.succeed("""jq -e '([.result.tools[].name] | sort) == ["get_extension_request","list_extension_packs","list_extension_requests","list_extension_sources","propose_extension_instance","request_extension_deploy","validate_extension_instance"]' /tmp/mcp-ext-tools.json""")
     vm.succeed("""jq -e 'all(.result.tools[].name; (test("shell|ssh|file|restart|switch") | not))' /tmp/mcp-ext-tools.json""")
 
     vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_extension_sources","arguments":{}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-sources.json""")
@@ -191,33 +191,27 @@ pkgs.testers.runNixOSTest {
     vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"propose_extension_instance","arguments":{"apiVersion":"homelab.extensionRequest/v1alpha1","kind":"ExtensionInstanceRequest","requestId":"bad-public","mode":"canary","enabled":true,"targetHost":"deployd-vm","sourceId":"music-playlists-pack","revision":"90163149478f58fe4c4e4b8a150d7330f752f188","packId":"music-playlists","instanceId":"bad-public","settings":{"port":18085},"publish":{"host":"bad-public.mundus.in","access":"public"}}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-bad-public.json""")
     vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "public access is not allowed in phase1"' /tmp/mcp-ext-bad-public.json""")
 
-    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"approve_extension_request","arguments":{"requestId":"bad/request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-approve-invalid-id.json""")
-    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "invalid requestId"' /tmp/mcp-ext-approve-invalid-id.json""")
+    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"approve_extension_request","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-approve-unsupported.json""")
+    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "unsupported tool"' /tmp/mcp-ext-approve-unsupported.json""")
 
-    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"approve_extension_request","arguments":{"requestId":"music-playlists-canary-request","deploymentId":"dep-override"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-approve-override.json""")
-    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "unsupported argument: deploymentId"' /tmp/mcp-ext-approve-override.json""")
-    vm.fail("grep -F 'dep-override' /tmp/mcp-ext-approve-override.json")
-
-    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"confirm_extension_deploy","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-confirm-no-active.json""")
-    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "extension request has no active deployment" and .result.structuredContent.backendStatus == 409' /tmp/mcp-ext-confirm-no-active.json""")
+    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"confirm_extension_deploy","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-confirm-unsupported.json""")
+    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "unsupported tool"' /tmp/mcp-ext-confirm-unsupported.json""")
     vm.fail("test -e /tmp/fake-extension-deployd-request.json")
 
-    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"rollback_extension_deploy","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-rollback-no-active.json""")
-    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "extension request has no active deployment" and .result.structuredContent.backendStatus == 409' /tmp/mcp-ext-rollback-no-active.json""")
+    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"rollback_extension_deploy","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-rollback-unsupported.json""")
+    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "unsupported tool"' /tmp/mcp-ext-rollback-unsupported.json""")
     vm.fail("test -e /tmp/fake-extension-deployd-request.json")
 
     vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":17,"method":"tools/call","params":{"name":"request_extension_deploy","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-deploy-unapproved.json""")
     vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "extension request approval is missing or stale" and .result.structuredContent.backendStatus == 409' /tmp/mcp-ext-deploy-unapproved.json""")
     vm.fail("test -e /tmp/fake-extension-deployd-request.json")
 
-    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":18,"method":"tools/call","params":{"name":"approve_extension_request","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-approve.json""")
-    vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.ok == true and .result.structuredContent.approval.approved == true and .result.structuredContent.approvalFresh == true' /tmp/mcp-ext-approve.json""")
-    vm.succeed("""${pkgs.python3}/bin/python3 -c 'import json; path = "/tmp/mcp-extension-write-store/extension-requests.json"; data = json.load(open(path, "r", encoding="utf-8")); data["requests"]["music-playlists-canary-request"]["approval"]["approvedAt"] = "2000-01-01T00:00:00Z"; json.dump(data, open(path, "w", encoding="utf-8"))'""")
+    vm.succeed("""${pkgs.python3}/bin/python3 -c 'import json; path = "/tmp/mcp-extension-write-store/extension-requests.json"; data = json.load(open(path, "r", encoding="utf-8")); entry = data["requests"]["music-playlists-canary-request"]; entry["approval"] = {"approved": True, "requestHash": entry["requestHash"], "approvedAt": "2000-01-01T00:00:00Z", "approvedBy": "test-operator"}; json.dump(data, open(path, "w", encoding="utf-8"))'""")
     vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":19,"method":"tools/call","params":{"name":"request_extension_deploy","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-deploy-stale.json""")
     vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "extension request approval is missing or stale" and .result.structuredContent.backendStatus == 409' /tmp/mcp-ext-deploy-stale.json""")
     vm.fail("test -e /tmp/fake-extension-deployd-request.json")
 
-    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"approve_extension_request","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-approve-fresh.json""")
+    vm.succeed("""${pkgs.python3}/bin/python3 -c 'import datetime, json; path = "/tmp/mcp-extension-write-store/extension-requests.json"; data = json.load(open(path, "r", encoding="utf-8")); entry = data["requests"]["music-playlists-canary-request"]; entry["approval"] = {"approved": True, "requestHash": entry["requestHash"], "approvedAt": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"), "approvedBy": "test-operator"}; json.dump(data, open(path, "w", encoding="utf-8"))'""")
     vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"request_extension_deploy","arguments":{"requestId":"music-playlists-canary-request","flake":"/should/not/override","host":"nope"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-deploy-override.json""")
     vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "unsupported argument: flake"' /tmp/mcp-ext-deploy-override.json""")
     vm.fail("grep -F '/should/not/override' /tmp/mcp-ext-deploy-override.json")
@@ -230,25 +224,17 @@ pkgs.testers.runNixOSTest {
     vm.fail("grep -F 'Bearer' /tmp/mcp-ext-deploy.json")
     vm.succeed("""jq -e '.action == "deploy" and .params.flake == "/tmp/nix-homelab-config" and .params.host == "deployd-vm" and .params.timeout == "11m" and .params.healthProfiles == ["base","services"]' /tmp/fake-extension-deployd-request.json""")
 
-    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":23,"method":"tools/call","params":{"name":"confirm_extension_deploy","arguments":{"requestId":"music-playlists-canary-request","deploymentId":"dep-override"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-confirm-override.json""")
-    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "unsupported argument: deploymentId"' /tmp/mcp-ext-confirm-override.json""")
-    vm.fail("grep -F 'dep-override' /tmp/mcp-ext-confirm-override.json")
-
-    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":24,"method":"tools/call","params":{"name":"confirm_extension_deploy","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-confirm.json""")
-    vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.ok == true and .result.structuredContent.deployment.status == "confirmed" and .result.structuredContent.deployment.deploymentId == "dep-mcp-ext-123" and .result.structuredContent.message == "extension deployment confirmed" and (.result.structuredContent | has("stderr") | not)' /tmp/mcp-ext-confirm.json""")
-    vm.fail("grep -F '/nix/store' /tmp/mcp-ext-confirm.json")
-    vm.succeed("""jq -e '.action == "confirm" and .params.deploymentId == "dep-mcp-ext-123"' /tmp/fake-extension-deployd-request.json""")
+    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":23,"method":"tools/call","params":{"name":"confirm_extension_deploy","arguments":{"requestId":"music-playlists-canary-request","deploymentId":"dep-override"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-confirm-unsupported-after-deploy.json""")
+    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "unsupported tool"' /tmp/mcp-ext-confirm-unsupported-after-deploy.json""")
+    vm.fail("grep -F 'dep-override' /tmp/mcp-ext-confirm-unsupported-after-deploy.json")
+    vm.succeed("""jq -e '.action == "deploy"' /tmp/fake-extension-deployd-request.json""")
 
     vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":25,"method":"tools/call","params":{"name":"request_extension_deploy","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-deploy-second.json""")
-    vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.deployment.status == "awaiting_confirmation" and .result.structuredContent.deployment.deploymentId == "dep-mcp-ext-123"' /tmp/mcp-ext-deploy-second.json""")
+    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "extension request already has an active deployment" and .result.structuredContent.backendStatus == 409' /tmp/mcp-ext-deploy-second.json""")
 
-    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":26,"method":"tools/call","params":{"name":"rollback_extension_deploy","arguments":{"requestId":"music-playlists-canary-request","reason":"/run/secrets/nope"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-rollback-override.json""")
-    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "unsupported argument: reason"' /tmp/mcp-ext-rollback-override.json""")
-    vm.fail("grep -F '/run/secrets/nope' /tmp/mcp-ext-rollback-override.json")
-
-    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":27,"method":"tools/call","params":{"name":"rollback_extension_deploy","arguments":{"requestId":"music-playlists-canary-request"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-rollback.json""")
-    vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.ok == true and .result.structuredContent.deployment.status == "rolled_back" and .result.structuredContent.deployment.deploymentId == "dep-mcp-ext-123" and .result.structuredContent.message == "extension deployment rolled back" and (.result.structuredContent | has("stderr") | not)' /tmp/mcp-ext-rollback.json""")
-    vm.fail("grep -F '/run/secrets' /tmp/mcp-ext-rollback.json")
-    vm.succeed("""jq -e '.action == "rollback" and .params.deploymentId == "dep-mcp-ext-123" and .params.reason == "mcp-extension-rollback"' /tmp/fake-extension-deployd-request.json""")
+    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":26,"method":"tools/call","params":{"name":"rollback_extension_deploy","arguments":{"requestId":"music-playlists-canary-request","reason":"/run/secrets/nope"}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-rollback-unsupported-after-deploy.json""")
+    vm.succeed("""jq -e '.result.isError == true and .result.structuredContent.error == "unsupported tool"' /tmp/mcp-ext-rollback-unsupported-after-deploy.json""")
+    vm.fail("grep -F '/run/secrets/nope' /tmp/mcp-ext-rollback-unsupported-after-deploy.json")
+    vm.succeed("""jq -e '.action == "deploy"' /tmp/fake-extension-deployd-request.json""")
   '';
 }
