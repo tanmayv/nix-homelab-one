@@ -55,21 +55,33 @@ Approval remains a control-plane operator UI/API action only. The MCP extension 
 
 ## Runtime
 
-The Nix module is `homelab.core.mcp.extensions` and defaults to loopback-only:
+The Nix module is `homelab.core.mcp.extensions` and defaults to loopback-only with MCP auth disabled:
 
 ```nix
 homelab.core.mcp.extensions = {
   enable = true;
   bindAddress = "127.0.0.1";
   port = 9092;
+  auth.enable = false;
 };
 ```
 
-Keep this operator/dev-only until auth/scopes are implemented and reviewed.
+Optional inbound bearer-token auth can be enabled for `POST /mcp` without putting the token value in Nix or the runtime JSON config:
+
+```nix
+homelab.core.mcp.extensions.auth = {
+  enable = true;
+  tokenFile = "/run/secrets/homelab-mcp-extensions-token";
+};
+```
+
+When enabled, `initialize`, `tools/list`, and `tools/call` require `Authorization: Bearer <token read from tokenFile>`. `/health` remains unauthenticated and does not reveal the token file path or value. Missing, empty, or unreadable token files fail closed with sanitized JSON-RPC errors.
+
+Dawnstar's LAN write endpoint is currently unauthenticated unless this option is configured, so keep it operator/dev-only and LAN-scoped until auth/scopes are fully implemented and reviewed.
 
 ## Future trusted operator Nix path lane
 
-A future write-capable MCP/control-plane lane may support trusted users proposing a reviewed Nix path or Nix-based app/module path. That lane is intentionally **not implemented** in this unauthenticated extension proposal facade and should remain separate from the generic extension interface.
+A future write-capable MCP/control-plane lane may support trusted users proposing a reviewed Nix path or Nix-based app/module path. That lane is intentionally **not implemented** in this extension proposal facade and should remain separate from the generic extension interface.
 
 Requirements for that future lane:
 

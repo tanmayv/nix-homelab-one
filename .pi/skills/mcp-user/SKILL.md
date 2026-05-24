@@ -38,7 +38,7 @@ get_service_logs
 Name: Homelab MCP Write
 Type: HTTP / Streamable HTTP
 Endpoint: https://homelab-mcp-extensions.mundus.in/mcp
-Auth: none currently
+Auth: none currently on Dawnstar unless `homelab.core.mcp.extensions.auth.enable` is configured
 Access: lan only
 Server: homelab-mcp-extensions
 ```
@@ -55,7 +55,7 @@ validate_extension_instance
 request_extension_deploy
 ```
 
-This endpoint is LAN-only but unauthenticated. Treat it as operator/dev-only until MCP auth/scopes are implemented.
+This endpoint is LAN-only and currently unauthenticated on Dawnstar unless optional bearer-token auth is configured with `homelab.core.mcp.extensions.auth.enable` and `auth.tokenFile`. Treat it as operator/dev-only until MCP auth/scopes are fully implemented.
 
 ## Safety rules
 
@@ -84,10 +84,19 @@ curl -sS https://homelab-mcp.mundus.in/mcp \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
 ```
 
-List write tools:
+List write tools when auth is disabled:
 
 ```bash
 curl -sS https://homelab-mcp-extensions.mundus.in/mcp \
+  -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":3,"method":"tools/list","params":{}}'
+```
+
+If optional write-MCP bearer auth is enabled by the operator, include an Authorization header supplied by the trusted client configuration. Do not paste or log the token in chat:
+
+```bash
+curl -sS https://homelab-mcp-extensions.mundus.in/mcp \
+  -H 'Authorization: Bearer <configured-token>' \
   -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":3,"method":"tools/list","params":{}}'
 ```
@@ -111,7 +120,7 @@ Extension Name: Homelab MCP Write
 Type: HTTP
 Endpoint: https://homelab-mcp-extensions.mundus.in/mcp
 Timeout: 300
-Auth: none
+Auth: none unless optional bearer auth is enabled
 ```
 
 If Goose reports `HTTP 404 Not Found` during initialize, verify that the endpoint includes the `/mcp` path. The bare host URL is not an MCP endpoint.

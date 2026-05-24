@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import hmac
 import json
 import re
 import urllib.error
@@ -105,6 +106,28 @@ def mcp_text(payload):
 
 def mcp_tool_result(payload, is_error=False):
     return {"content": [{"type": "text", "text": mcp_text(payload)}], "structuredContent": payload, "isError": bool(is_error)}
+
+
+def auth_config(cfg):
+    auth = cfg.get("auth") if isinstance(cfg.get("auth"), dict) else {}
+    return {"enable": bool(auth.get("enable", False)), "tokenFile": auth.get("tokenFile")}
+
+
+def read_auth_token(cfg):
+    auth = auth_config(cfg)
+    if not auth["enable"]:
+        return None, None
+    token_file = auth.get("tokenFile")
+    if not isinstance(token_file, str) or not token_file:
+        return None, "mcp authentication unavailable"
+    try:
+        with open(token_file, "r", encoding="utf-8") as f:
+            token = f.read().strip()
+    except OSError:
+        return None, "mcp authentication unavailable"
+    if not token:
+        return None, "mcp authentication unavailable"
+    return token, None
 
 
 def sanitize_json_error(status=None, message=None, required_scope=None):
@@ -385,9 +408,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "service": "homelab-mcp-extensions"})
         return self._send(404, {"ok": False, "error": "not found"})
 
+    def _require_auth(self):
+        token, error = read_auth_token(self.server.runtime_config)
+        if error:
+            self._jsonrpc_error(None, -32001, error)
+            return False
+        if token is None:
+            return True
+        auth_header = self.headers.get("Authorization", "")
+        scheme, _, supplied = auth_header.partition(" ")
+        if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied.strip(), token):
+            self._jsonrpc_error(None, -32001, "mcp authentication failed")
+            return False
+        return True
+
     def do_POST(self):
         if self.path != "/mcp":
             return self._send(404, {"ok": False, "error": "not found"})
+        if not self._require_auth():
+            return
         body, read_error = self._read_json()
         if read_error or not isinstance(body, dict):
             return self._send(400, {"ok": False, "error": read_error or "invalid json"})
@@ -423,6 +462,8 @@ def main():
     cfg = load_json(args.config)
     cfg.setdefault("allowedTools", SUPPORTED_TOOLS)
     cfg["allowedTools"] = [name for name in cfg["allowedTools"] if name in SUPPORTED_TOOLS]
+    auth = cfg.get("auth") if isinstance(cfg.get("auth"), dict) else {}
+    cfg["auth"] = {"enable": bool(auth.get("enable", False)), "tokenFile": auth.get("tokenFile")}
     server = Server((cfg["bindAddress"], int(cfg["port"])), Handler)
     server.runtime_config = cfg
     server.serve_forever()

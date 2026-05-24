@@ -120,6 +120,35 @@ pkgs.testers.runNixOSTest {
     vm.succeed("""jq -e '([.result.tools[].name] | sort) == ["get_extension_request","list_extension_packs","list_extension_requests","list_extension_sources","propose_extension_instance","request_extension_deploy","validate_extension_instance"]' /tmp/mcp-ext-tools.json""")
     vm.succeed("""jq -e 'all(.result.tools[].name; (test("shell|ssh|file|restart|switch") | not))' /tmp/mcp-ext-tools.json""")
 
+    vm.succeed("""
+      printf '%s\n' 'mcp-auth-token' > /tmp/mcp-ext-token
+      ${pkgs.python3}/bin/python3 -c 'import json; json.dump({"bindAddress":"127.0.0.1","port":19092,"controlPlaneBaseUrl":"http://127.0.0.1:9080","allowedTools":["list_extension_sources","list_extension_packs","list_extension_requests","get_extension_request","propose_extension_instance","validate_extension_instance","request_extension_deploy"],"auth":{"enable":True,"tokenFile":"/tmp/mcp-ext-token"}}, open("/tmp/mcp-ext-auth-config.json", "w", encoding="utf-8"))'
+      ${pkgs.python3}/bin/python3 ${../core/mcp-extensions.py} --config /tmp/mcp-ext-auth-config.json > /tmp/mcp-ext-auth.log 2>&1 &
+    """)
+    vm.wait_for_open_port(19092)
+    vm.succeed("""curl -sS http://127.0.0.1:19092/health > /tmp/mcp-ext-auth-health.json""")
+    vm.succeed("""jq -e '.ok == true and .service == "homelab-mcp-extensions"' /tmp/mcp-ext-auth-health.json""")
+    vm.fail("grep -F '/tmp/mcp-ext-token' /tmp/mcp-ext-auth-health.json")
+
+    vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":201,"method":"tools/list","params":{}}' http://127.0.0.1:19092/mcp > /tmp/mcp-ext-auth-missing.json""")
+    vm.succeed("""jq -e '.error.code == -32001 and .error.message == "mcp authentication failed"' /tmp/mcp-ext-auth-missing.json""")
+    vm.succeed("""curl -sS -X POST -H 'Authorization: Bearer wrong-secret' -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":202,"method":"tools/list","params":{}}' http://127.0.0.1:19092/mcp > /tmp/mcp-ext-auth-bad.json""")
+    vm.succeed("""jq -e '.error.code == -32001 and .error.message == "mcp authentication failed"' /tmp/mcp-ext-auth-bad.json""")
+    vm.fail("grep -F 'wrong-secret' /tmp/mcp-ext-auth-bad.json")
+    vm.fail("grep -F '/tmp/mcp-ext-token' /tmp/mcp-ext-auth-bad.json")
+
+    vm.succeed("""curl -sS -X POST -H 'Authorization: Bearer mcp-auth-token' -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":203,"method":"tools/list","params":{}}' http://127.0.0.1:19092/mcp > /tmp/mcp-ext-auth-tools.json""")
+    vm.succeed("""jq -e '([.result.tools[].name] | sort) == ["get_extension_request","list_extension_packs","list_extension_requests","list_extension_sources","propose_extension_instance","request_extension_deploy","validate_extension_instance"]' /tmp/mcp-ext-auth-tools.json""")
+    vm.fail("grep -F 'approve_extension_request' /tmp/mcp-ext-auth-tools.json")
+    vm.fail("grep -F 'confirm_extension_deploy' /tmp/mcp-ext-auth-tools.json")
+    vm.fail("grep -F 'rollback_extension_deploy' /tmp/mcp-ext-auth-tools.json")
+    vm.fail("grep -F 'mcp-auth-token' /tmp/mcp-ext-auth-tools.json")
+
+    vm.succeed("""rm /tmp/mcp-ext-token && curl -sS -X POST -H 'Authorization: Bearer mcp-auth-token' -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":204,"method":"initialize","params":{}}' http://127.0.0.1:19092/mcp > /tmp/mcp-ext-auth-unavailable.json""")
+    vm.succeed("""jq -e '.error.code == -32001 and .error.message == "mcp authentication unavailable"' /tmp/mcp-ext-auth-unavailable.json""")
+    vm.fail("grep -F '/tmp/mcp-ext-token' /tmp/mcp-ext-auth-unavailable.json")
+    vm.fail("grep -F 'mcp-auth-token' /tmp/mcp-ext-auth-unavailable.json")
+
     vm.succeed("""curl -sS -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_extension_sources","arguments":{}}}' http://127.0.0.1:9092/mcp > /tmp/mcp-ext-sources.json""")
     vm.succeed("""jq -e '.result.isError == false and .result.structuredContent.sources[0].sourceId == "music-playlists-pack" and .result.structuredContent.sources[0].approvedRevisions == ["90163149478f58fe4c4e4b8a150d7330f752f188"]' /tmp/mcp-ext-sources.json""")
     vm.fail("grep -F 'example.invalid' /tmp/mcp-ext-sources.json")

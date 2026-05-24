@@ -465,6 +465,9 @@
         inherit pkgs;
         nixosConfig = self.nixosConfigurations.dawnstar.config;
       };
+      fulfill-ai-secret-helper = import ./tests/fulfill-ai-secret-helper.nix {
+        inherit pkgs;
+      };
       dawnstar-nfc-canary-activation-vm = import ./tests/dawnstar-nfc-canary-activation-vm.nix {
         inherit pkgs home-manager-core;
         extensionsPrototypeModule = homelabModules.extensions-prototype;

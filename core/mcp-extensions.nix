@@ -11,6 +11,10 @@
     port = cfg.port;
     controlPlaneBaseUrl = cfg.controlPlane.baseUrl;
     allowedTools = cfg.allowedTools;
+    auth = {
+      enable = cfg.auth.enable;
+      tokenFile = cfg.auth.tokenFile;
+    };
   };
 in {
   options.homelab.core.mcp.extensions = {
@@ -32,6 +36,18 @@ in {
       type = lib.types.str;
       default = "http://127.0.0.1:9080";
       description = "Base URL for the backing homelab control-plane API.";
+    };
+
+    auth.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Require bearer-token authentication for MCP POST /mcp requests. /health remains unauthenticated.";
+    };
+
+    auth.tokenFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Runtime path to the bearer token file for the extension MCP facade. The token value is never serialized into the MCP config.";
     };
 
     allowedTools = lib.mkOption {
