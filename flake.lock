@@ -23,17 +23,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1779623004,
-        "narHash": "sha256-0RhQX0h8APUQ46u4wLfZot3IOsNYWYIDsTZHV7eo6hI=",
+        "lastModified": 1779623195,
+        "narHash": "sha256-Y3Id/yAiXCgHDp/EboplJ4bDEvjsf1dd47L0E/lYYE4=",
         "ref": "main",
-        "rev": "c08f895b0081f66762d8cb197b709b9174cde9cb",
-        "revCount": 4,
+        "rev": "588068ff8d11a1ceafd419d783e1eb4bad577bed",
+        "revCount": 5,
         "type": "git",
         "url": "https://git.mundus.in/tanmay/broccoli-labs-zero.git"
       },
       "original": {
         "ref": "main",
-        "rev": "c08f895b0081f66762d8cb197b709b9174cde9cb",
+        "rev": "588068ff8d11a1ceafd419d783e1eb4bad577bed",
         "type": "git",
         "url": "https://git.mundus.in/tanmay/broccoli-labs-zero.git"
       }
