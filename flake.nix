@@ -87,6 +87,7 @@
       homelab-edge-firewall = homelabModules.edge-firewall;
       homelab-wireguard = homelabModules.wireguard;
       homelab-home-assistant = homelabModules.home-assistant;
+      homelab-authelia = homelabModules.authelia;
       homelab-databases = homelabModules.databases;
       homelab-backups = homelabModules.backups;
       homelab-neovim = homelabModules.neovim;
@@ -155,6 +156,7 @@
           homelabModules.secrets
           homelabModules.wireguard
           homelabModules.home-assistant
+          homelabModules.authelia
           homelabModules.databases
           homelabModules.backups
           homelabModules.neovim
@@ -209,6 +211,7 @@
           homelabModules.secrets
           homelabModules.wireguard
           homelabModules.home-assistant
+          homelabModules.authelia
           homelabModules.databases
           homelabModules.backups
           homelabModules.lan-dashboard
@@ -455,6 +458,10 @@
         nixosConfig = self.nixosConfigurations.dawnstar.config;
       };
       dawnstar-agent-tracker-firewall-guards = import ./tests/dawnstar-agent-tracker-firewall-guards.nix {
+        inherit pkgs;
+        nixosConfig = self.nixosConfigurations.dawnstar.config;
+      };
+      authelia-core-public-edge-eval = import ./tests/authelia-core-public-edge-eval.nix {
         inherit pkgs;
         nixosConfig = self.nixosConfigurations.dawnstar.config;
       };

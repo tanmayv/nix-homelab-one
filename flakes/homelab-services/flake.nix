@@ -18,6 +18,7 @@
       edge-firewall = import ./modules/homelab/edge-firewall;
       wireguard = import ./modules/homelab/wireguard;
       home-assistant = import ./modules/homelab/home-assistant;
+      authelia = import ./modules/homelab/authelia;
       databases = import ./modules/homelab/databases;
       backups = import ./modules/homelab/backups;
       neovim = import ./modules/homelab/neovim;

@@ -75,6 +75,72 @@
       restartUnits = ["slskd.service"];
     };
 
+    authelia-jwt-secret = {
+      app = "authelia";
+      key = "jwt_secret";
+      owner = "authelia";
+      group = "authelia";
+      mode = "0400";
+      path = "/run/secrets/authelia-jwt-secret";
+      restartUnits = ["authelia.service"];
+      description = "Authelia JWT/identity validation secret for auth.mundus.in.";
+    };
+
+    authelia-storage-encryption-key = {
+      app = "authelia";
+      key = "storage_encryption_key";
+      owner = "authelia";
+      group = "authelia";
+      mode = "0400";
+      path = "/run/secrets/authelia-storage-encryption-key";
+      restartUnits = ["authelia.service"];
+      description = "Authelia storage encryption key for PostgreSQL-backed state.";
+    };
+
+    authelia-user-name = {
+      app = "authelia";
+      key = "user_name";
+      owner = "root";
+      group = "root";
+      mode = "0400";
+      path = "/run/secrets/authelia-user-name";
+      restartUnits = ["authelia-users-database.service" "authelia.service"];
+      description = "Initial Authelia username, for example tanmay.";
+    };
+
+    authelia-user-display-name = {
+      app = "authelia";
+      key = "user_display_name";
+      owner = "root";
+      group = "root";
+      mode = "0400";
+      path = "/run/secrets/authelia-user-display-name";
+      restartUnits = ["authelia-users-database.service" "authelia.service"];
+      description = "Initial Authelia display name, for example Tanmay.";
+    };
+
+    authelia-user-email = {
+      app = "authelia";
+      key = "user_email";
+      owner = "root";
+      group = "root";
+      mode = "0400";
+      path = "/run/secrets/authelia-user-email";
+      restartUnits = ["authelia-users-database.service" "authelia.service"];
+      description = "Initial Authelia login email address.";
+    };
+
+    authelia-user-password-hash = {
+      app = "authelia";
+      key = "user_password_hash";
+      owner = "root";
+      group = "root";
+      mode = "0400";
+      path = "/run/secrets/authelia-user-password-hash";
+      restartUnits = ["authelia-users-database.service" "authelia.service"];
+      description = "Initial Authelia Argon2id password hash; generate with authelia crypto hash generate argon2.";
+    };
+
     # Example:
     # jellyfin-smtp-password = {
     #   app = "jellyfin";

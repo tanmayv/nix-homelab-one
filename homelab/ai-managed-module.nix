@@ -394,6 +394,12 @@ in {
           websockets = false;
         };
 
+        "auth.mundus.in" = {
+          access = "public";
+          upstream = "http://127.0.0.1:9093";
+          websockets = true;
+        };
+
         "slskd.mundus.in" = {
           access = "lan";
           upstream = "http://127.0.0.1:5030";
@@ -484,6 +490,11 @@ in {
       homelab.mqtt.enable = true;
       homelab.lan-dashboard.enable = true;
       homelab.helloWorld.enable = true;
+      homelab.authelia = {
+        enable = true;
+        publish.access = "public";
+      };
+
       homelab.home-assistant = {
         enable = true;
         trustedProxies = [
