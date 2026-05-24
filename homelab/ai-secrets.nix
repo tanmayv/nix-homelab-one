@@ -75,6 +75,17 @@
       restartUnits = ["slskd.service"];
     };
 
+    cloudflare-brolabs-dns-env = {
+      app = "cloudflare";
+      key = "brolabs_dns_env_file";
+      owner = "root";
+      group = "root";
+      mode = "0400";
+      path = "/run/secrets/cloudflare-brolabs-dns-env";
+      restartUnits = ["cloudflare-dns-sync-brolabs-ai.service"];
+      description = "Env file for brolabs.ai Cloudflare DNS/ACME automation. Trusted fulfillment writes CLOUDFLARE_DNS_API_TOKEN and optionally CLOUDFLARE_API_TOKEN for lego compatibility, scoped to brolabs.ai only; no plaintext value belongs in Nix or chat.";
+    };
+
     authelia-jwt-secret = {
       app = "authelia";
       key = "jwt_secret";

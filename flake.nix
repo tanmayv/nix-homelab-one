@@ -518,6 +518,23 @@
         firewallModule = homelabModules.firewall;
         netnsModule = homelabModules.netns;
       };
+      brolabs-hello-canary-prep-eval = import ./tests/brolabs-hello-canary-prep-eval.nix {
+        inherit pkgs lib;
+        nixosSystem = lib.nixosSystem;
+        dawnstarConfig = self.nixosConfigurations.dawnstar.config;
+        vpsConfig = self.nixosConfigurations.vps.config;
+        sopsModule = self.nixosModules.sops;
+        coreDomainsModule = self.nixosModules.homelab-core-domains;
+        cloudflareDnsSyncModule = self.nixosModules.homelab-core-cloudflare-dns-sync;
+        servicesModule = homelabModules.services;
+        serviceRegistryModule = homelabModules.service-registry;
+        lanHttpsProxyModule = homelabModules.lan-https-proxy;
+        routerModule = homelabModules.router;
+        firewallModule = homelabModules.firewall;
+        netnsModule = homelabModules.netns;
+        helloWorldModule = homelabModules.hello-world;
+        secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
+      };
       fulfill-ai-secret-helper = import ./tests/fulfill-ai-secret-helper.nix {
         inherit pkgs;
       };

@@ -90,8 +90,8 @@ homelab.core.domains = {
       account = "brolabs"; # may be a different Cloudflare account
       publicDnsAddress = "<same-vps-ip>";
       publicProxied = true;
-      credentialsFile = "/run/secrets/cloudflare-brolabs-dns-token";
-      acmeCredentialsFile = "/run/secrets/cloudflare-brolabs-dns-token";
+      credentialsFile = "/run/secrets/cloudflare-brolabs-dns-env";
+      acmeCredentialsFile = "/run/secrets/cloudflare-brolabs-dns-env";
       vpsRecord = {
         enable = false;
       };
@@ -199,7 +199,7 @@ Each concrete host publication should include:
   websockets = true;
   publicDns.enable = true;
   acme.enable = true;
-  acme.credentialsFile = "/run/secrets/cloudflare-brolabs-dns-token";
+  acme.credentialsFile = "/run/secrets/cloudflare-brolabs-dns-env";
 }
 ```
 
@@ -227,7 +227,7 @@ Each unit gets exactly one zone and one credential file:
 
 ```nix
 systemd.services."cloudflare-dns-sync-brolabs-ai" = {
-  serviceConfig.EnvironmentFile = "/run/secrets/cloudflare-brolabs-dns-token";
+  serviceConfig.EnvironmentFile = "/run/secrets/cloudflare-brolabs-dns-env";
   # sync only records where zone == "brolabs.ai"
 };
 ```
@@ -274,7 +274,7 @@ security.acme.certs."music.mundus.in" = {
 
 security.acme.certs."music.brolabs.ai" = {
   dnsProvider = "cloudflare";
-  environmentFile = "/run/secrets/cloudflare-brolabs-dns-token";
+  environmentFile = "/run/secrets/cloudflare-brolabs-dns-env";
 };
 ```
 
@@ -311,7 +311,7 @@ No change is required to the TCP forwarding path.
 
 ## Secrets
 
-Add separate secret metadata for each Cloudflare token:
+Add separate secret metadata for each Cloudflare credential env file. For brolabs.ai, trusted fulfillment writes an env file rather than a bare token so both DNS sync and lego/ACME can consume the same runtime path:
 
 ```nix
 homelab.core.secrets.requests.cloudflare-mundus-dns-token = {
@@ -321,11 +321,12 @@ homelab.core.secrets.requests.cloudflare-mundus-dns-token = {
   restartUnits = [ "cloudflare-dns-sync-mundus-in.service" ];
 };
 
-homelab.core.secrets.requests.cloudflare-brolabs-dns-token = {
+homelab.core.secrets.requests.cloudflare-brolabs-dns-env = {
   app = "cloudflare";
-  key = "brolabs_dns_api_token";
-  path = "/run/secrets/cloudflare-brolabs-dns-token";
+  key = "brolabs_dns_env_file";
+  path = "/run/secrets/cloudflare-brolabs-dns-env";
   restartUnits = [ "cloudflare-dns-sync-brolabs-ai.service" ];
+  description = "Trusted fulfillment writes an env file containing CLOUDFLARE_DNS_API_TOKEN, and optionally CLOUDFLARE_API_TOKEN for lego compatibility, scoped to brolabs.ai only.";
 };
 ```
 
@@ -424,8 +425,8 @@ homelab.core.domains = {
       provider = "cloudflare";
       account = "brolabs";
       publicDnsAddress = "203.0.113.10";
-      credentialsFile = "/run/secrets/cloudflare-brolabs-dns-token";
-      acmeCredentialsFile = "/run/secrets/cloudflare-brolabs-dns-token";
+      credentialsFile = "/run/secrets/cloudflare-brolabs-dns-env";
+      acmeCredentialsFile = "/run/secrets/cloudflare-brolabs-dns-env";
       publicProxied = true;
       vpsRecord.enable = false;
     };
