@@ -507,6 +507,17 @@
         firewallModule = homelabModules.firewall;
         netnsModule = homelabModules.netns;
       };
+      core-services-alias-publication-eval = import ./tests/core-services-alias-publication-eval.nix {
+        inherit pkgs lib;
+        nixosSystem = lib.nixosSystem;
+        coreDomainsModule = self.nixosModules.homelab-core-domains;
+        servicesModule = homelabModules.services;
+        serviceRegistryModule = homelabModules.service-registry;
+        lanHttpsProxyModule = homelabModules.lan-https-proxy;
+        routerModule = homelabModules.router;
+        firewallModule = homelabModules.firewall;
+        netnsModule = homelabModules.netns;
+      };
       fulfill-ai-secret-helper = import ./tests/fulfill-ai-secret-helper.nix {
         inherit pkgs;
       };

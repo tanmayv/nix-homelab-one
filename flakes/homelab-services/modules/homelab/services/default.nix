@@ -5,20 +5,74 @@
 }: let
   cfg = config.homelab.services;
 
+  accessType = lib.types.enum [
+    "lan"
+    "lan+vpn"
+    "public"
+  ];
+  hostOverrideOptions = {
+    zone = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Optional declared DNS zone for validation/grouping.";
+    };
+
+    access = lib.mkOption {
+      type = lib.types.nullOr accessType;
+      default = null;
+      description = "Optional per-host access override; inherits service access when unset.";
+    };
+
+    enableACME = lib.mkOption {
+      type = lib.types.nullOr lib.types.bool;
+      default = null;
+      description = "Optional per-host ACME override; inherits service enableACME when unset.";
+    };
+
+    forceSSL = lib.mkOption {
+      type = lib.types.nullOr lib.types.bool;
+      default = null;
+      description = "Optional per-host forceSSL override; inherits service forceSSL when unset.";
+    };
+
+    publishLanDns = lib.mkOption {
+      type = lib.types.nullOr lib.types.bool;
+      default = null;
+      description = "Optional per-host LAN DNS publishing override; inherits service publishLanDns when unset.";
+    };
+  };
+  hostOverrideModule = {
+    options = hostOverrideOptions // {
+      name = lib.mkOption {
+        type = lib.types.str;
+        description = "Concrete FQDN for this published host.";
+      };
+    };
+  };
+  hostAliasModule = {
+    options = hostOverrideOptions // {
+      subdomain = lib.mkOption {
+        type = lib.types.str;
+        description = "Subdomain label to combine with zone into a concrete host name.";
+      };
+
+      zone = lib.mkOption {
+        type = lib.types.str;
+        description = "DNS zone to combine with subdomain into a concrete host name.";
+      };
+    };
+  };
+
   entryModule = {name, ...}: {
     options = {
       host = lib.mkOption {
         type = lib.types.str;
         default = name;
-        description = "Service hostname (defaults to the attrset key).";
+        description = "Service hostname (defaults to the attrset key when hosts/hostAliases are unset).";
       };
 
       access = lib.mkOption {
-        type = lib.types.enum [
-          "lan"
-          "lan+vpn"
-          "public"
-        ];
+        type = accessType;
         default = "lan";
         description = ''
           Access policy for this service:
@@ -79,12 +133,70 @@
         default = true;
         description = "Publish this hostname into LAN dnsmasq (via homelab.serviceRegistry).";
       };
+
+      hosts = lib.mkOption {
+        type = lib.types.listOf (lib.types.submodule hostOverrideModule);
+        default = [];
+        description = "Concrete host publications for this service/app. When set, the legacy attr-key-as-host publication is not generated.";
+      };
+
+      hostAliases = lib.mkOption {
+        type = lib.types.listOf (lib.types.submodule hostAliasModule);
+        default = [];
+        description = "Convenience host aliases expressed as subdomain + zone; lowered into concrete host publications.";
+      };
     };
   };
 
   servicesList = lib.attrValues cfg.services;
   appsList = lib.attrValues cfg.apps;
-  entriesList = servicesList ++ appsList;
+  rawEntriesList = servicesList ++ appsList;
+
+  inheritOr = value: fallback:
+    if value == null
+    then fallback
+    else value;
+  mkConcrete = entry: hostSpec: {
+    host = hostSpec.name;
+    access = inheritOr hostSpec.access entry.access;
+    upstream = entry.upstream;
+    websockets = entry.websockets;
+    enableACME = inheritOr hostSpec.enableACME entry.enableACME;
+    forceSSL = inheritOr hostSpec.forceSSL entry.forceSSL;
+    enforceAccess = entry.enforceAccess;
+    extraAllowedCidrs = entry.extraAllowedCidrs;
+    extraNginxConfig = entry.extraNginxConfig;
+    publishLanDns = inheritOr hostSpec.publishLanDns entry.publishLanDns;
+    declaredZone = hostSpec.zone;
+  };
+  mkAliasSpec = alias: {
+    name = "${alias.subdomain}.${alias.zone}";
+    zone = alias.zone;
+    access = alias.access;
+    enableACME = alias.enableACME;
+    forceSSL = alias.forceSSL;
+    publishLanDns = alias.publishLanDns;
+  };
+  concreteForEntry = entry: let
+    hostSpecs =
+      if entry.hosts != [] || entry.hostAliases != []
+      then entry.hosts ++ (map mkAliasSpec entry.hostAliases)
+      else [
+        {
+          name = entry.host;
+          zone = null;
+          access = null;
+          enableACME = null;
+          forceSSL = null;
+          publishLanDns = null;
+        }
+      ];
+  in
+    map (hostSpec: mkConcrete entry hostSpec) hostSpecs;
+  entriesList = lib.flatten (map concreteForEntry rawEntriesList);
+  entryHosts = map (s: s.host) entriesList;
+  duplicateHosts = builtins.filter (host: (builtins.length (builtins.filter (candidate: candidate == host) entryHosts)) > 1) (lib.unique entryHosts);
+  zoneDeclarationMismatches = builtins.filter (s: s.declaredZone != null && !(s.host == s.declaredZone || lib.hasSuffix ".${s.declaredZone}" s.host)) entriesList;
   lanCidr = config.homelab.router.lanCidr or null;
   upstreamCidr = config.homelab.router.upstreamCidr or null;
   vpnCidr = config.homelab.firewall.vpnCidr or null;
@@ -204,6 +316,14 @@ in {
         {
           assertion = (!cfg.integrations.proxy.enable) || (!(builtins.any (s: s.access == "lan+vpn") entriesList)) || (vpnCidr != null);
           message = "homelab.services: at least one entry uses access = \"lan+vpn\", but homelab.firewall.vpnCidr is not set.";
+        }
+        {
+          assertion = duplicateHosts == [];
+          message = "homelab.services: duplicate concrete host publications are not allowed: ${lib.concatStringsSep ", " duplicateHosts}";
+        }
+        {
+          assertion = zoneDeclarationMismatches == [];
+          message = "homelab.services: concrete host publications must be inside their declared zone: ${lib.concatStringsSep ", " (map (s: "${s.host} (zone ${s.declaredZone})") zoneDeclarationMismatches)}";
         }
       ];
 
