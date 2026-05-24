@@ -34,6 +34,14 @@
         "10.80.0.5/32"
       ],
       "persistentKeepalive": 25
+    },
+    {
+      "name": "zephyrus",
+      "publicKey": "FTWNqrsYPYGcxVjRKIpy96DMA/jta4KfirE0w4NAbgE=",
+      "allowedIPs": [
+        "10.80.0.6/32"
+      ],
+      "persistentKeepalive": 25
     }
   ]
 }
