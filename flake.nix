@@ -44,7 +44,7 @@
       inputs.home-manager.follows = "home-manager";
     };
     broccoli-labs-zero = {
-      url = "git+https://git.mundus.in/tanmay/broccoli-labs-zero.git?ref=main&rev=588068ff8d11a1ceafd419d783e1eb4bad577bed";
+      url = "git+https://git.mundus.in/tanmay/broccoli-labs-zero.git?ref=main&rev=7617aef5b3a48abdf4ed3fad49c65f2059ba645e";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
