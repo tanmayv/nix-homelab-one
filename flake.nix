@@ -109,6 +109,7 @@
       homelab-namespace-compat-core-services-host-local = import ./core/namespace-compat-core-services-host-local.nix;
       homelab-namespace-compat-core-data = import ./core/namespace-compat-core-data.nix;
       homelab-core-domains = import ./core/domains.nix;
+      homelab-core-cloudflare-dns-sync = import ./core/cloudflare-dns-sync.nix;
       homelab-control-plane = import ./core/control-plane.nix;
       homelab-mcp-readonly = import ./core/mcp-readonly.nix;
       homelab-mcp-extensions = import ./core/mcp-extensions.nix;
@@ -139,6 +140,7 @@
           self.nixosModules.homelab-namespace-compat-core-services-host-local
           self.nixosModules.homelab-namespace-compat-core-data
           self.nixosModules.homelab-core-domains
+          self.nixosModules.homelab-core-cloudflare-dns-sync
           self.nixosModules.homelab-control-plane
           self.nixosModules.homelab-mcp-readonly
           self.nixosModules.homelab-mcp-extensions
@@ -198,6 +200,7 @@
           self.nixosModules.homelab-namespace-compat-core-services
           self.nixosModules.homelab-namespace-compat-core-data
           self.nixosModules.homelab-core-domains
+          self.nixosModules.homelab-core-cloudflare-dns-sync
           self.nixosModules.homelab-control-plane
           self.nixosModules.homelab-mcp-readonly
           self.nixosModules.homelab-mcp-extensions
@@ -473,6 +476,20 @@
         nixosSystem = lib.nixosSystem;
         dawnstarConfig = self.nixosConfigurations.dawnstar.config;
         coreDomainsModule = self.nixosModules.homelab-core-domains;
+        servicesModule = homelabModules.services;
+        serviceRegistryModule = homelabModules.service-registry;
+        lanHttpsProxyModule = homelabModules.lan-https-proxy;
+        routerModule = homelabModules.router;
+        firewallModule = homelabModules.firewall;
+        netnsModule = homelabModules.netns;
+      };
+      core-cloudflare-dns-sync-eval = import ./tests/core-cloudflare-dns-sync-eval.nix {
+        inherit pkgs lib;
+        nixosSystem = lib.nixosSystem;
+        dawnstarConfig = self.nixosConfigurations.dawnstar.config;
+        vpsConfig = self.nixosConfigurations.vps.config;
+        coreDomainsModule = self.nixosModules.homelab-core-domains;
+        cloudflareDnsSyncModule = self.nixosModules.homelab-core-cloudflare-dns-sync;
         servicesModule = homelabModules.services;
         serviceRegistryModule = homelabModules.service-registry;
         lanHttpsProxyModule = homelabModules.lan-https-proxy;

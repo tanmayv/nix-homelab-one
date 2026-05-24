@@ -56,7 +56,7 @@ in {
           vpsRecord = {
             enable = lib.mkOption {
               type = lib.types.bool;
-              default = true;
+              default = false;
               description = "Whether this zone should manage a direct VPS A record.";
             };
 

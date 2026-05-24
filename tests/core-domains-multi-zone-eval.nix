@@ -37,7 +37,6 @@ let
           publicProxied = true;
           credentialsFile = "/run/secrets/cloudflare-brolabs-dns-token";
           acmeCredentialsFile = "/run/secrets/cloudflare-brolabs-dns-token";
-          vpsRecord.enable = false;
         };
 
         homelab.services = {
@@ -77,6 +76,8 @@ let
     (assertEq "legacy mundus acmeCredentialsFile" "/run/secrets/cloudflare-mundus-dns-token" (toString zones."mundus.in".acmeCredentialsFile))
     (assertEq "legacy mundus vps record" "vps.mundus.in" zones."mundus.in".vpsRecord.name)
     (assertEq "brolabs account label" "brolabs" zones."brolabs.ai".account)
+    (assertEq "brolabs vps record defaults disabled" false zones."brolabs.ai".vpsRecord.enable)
+    (assertEq "mundus vps record remains enabled" true zones."mundus.in".vpsRecord.enable)
     (assertEq "public hosts preserved" ["auth.mundus.in" "music.brolabs.ai"] testConfig.homelab.core.publish.publicHosts)
     (assertEq "mundus public hosts by zone" ["auth.mundus.in"] byZone."mundus.in")
     (assertEq "brolabs public hosts by zone" ["music.brolabs.ai"] byZone."brolabs.ai")
