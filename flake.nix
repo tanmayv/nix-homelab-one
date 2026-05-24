@@ -497,6 +497,16 @@
         firewallModule = homelabModules.firewall;
         netnsModule = homelabModules.netns;
       };
+      core-acme-per-zone-eval = import ./tests/core-acme-per-zone-eval.nix {
+        inherit pkgs lib;
+        nixosSystem = lib.nixosSystem;
+        dawnstarConfig = self.nixosConfigurations.dawnstar.config;
+        coreDomainsModule = self.nixosModules.homelab-core-domains;
+        lanHttpsProxyModule = homelabModules.lan-https-proxy;
+        routerModule = homelabModules.router;
+        firewallModule = homelabModules.firewall;
+        netnsModule = homelabModules.netns;
+      };
       fulfill-ai-secret-helper = import ./tests/fulfill-ai-secret-helper.nix {
         inherit pkgs;
       };

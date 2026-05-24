@@ -10,6 +10,25 @@
     if (config.homelab.secrets.enable or false) && (config.homelab.secrets.cloudflare.enable or false)
     then config.homelab.secrets.cloudflare.credentialsFile
     else null;
+  domainZones = config.homelab.core.domains.zones or {};
+  zoneNames = lib.sort (a: b: (builtins.stringLength a) > (builtins.stringLength b)) (lib.attrNames domainZones);
+  hostInZone = host: zone: host == zone || lib.hasSuffix ".${zone}" host;
+  zoneForHost = host: let
+    matches = builtins.filter (zone: hostInZone host zone) zoneNames;
+  in
+    if matches == [] then null else lib.head matches;
+  acmeEnvironmentFileFor = host: let
+    zone = zoneForHost host;
+    zoneEnvironmentFile =
+      if zone == null
+      then null
+      else domainZones.${zone}.acmeCredentialsFile or null;
+  in
+    if zoneEnvironmentFile != null
+    then zoneEnvironmentFile
+    else cfg.acme.environmentFile;
+  acmeVhosts = lib.filterAttrs (_: v: v.enableACME) cfg.vhosts;
+  acmeVhostsMissingEnvironmentFile = lib.attrNames (lib.filterAttrs (_: v: v.acme.environmentFile == null) acmeVhosts);
 in {
   imports = [
     (
@@ -141,6 +160,14 @@ in {
             default = "";
             description = "Extra nginx config appended to the vhost.";
           };
+
+          acme = {
+            environmentFile = lib.mkOption {
+              type = lib.types.nullOr lib.types.path;
+              default = acmeEnvironmentFileFor name;
+              description = "Per-vhost ACME DNS provider credential file. Defaults to the matching homelab.core.domains zone acmeCredentialsFile, then the global lanHttpsProxy ACME environmentFile.";
+            };
+          };
         };
       }));
       default = {};
@@ -167,8 +194,8 @@ in {
         message = "homelab.lanHttpsProxy.acme.email must be set when ACME is enabled.";
       }
       {
-        assertion = (!cfg.acme.enable) || (cfg.acme.environmentFile != null);
-        message = "homelab.lanHttpsProxy.acme.environmentFile must be set when ACME is enabled.";
+        assertion = (!cfg.acme.enable) || (acmeVhostsMissingEnvironmentFile == []);
+        message = "homelab.lanHttpsProxy ACME vhosts need a per-zone/per-vhost acme.environmentFile or global homelab.lanHttpsProxy.acme.environmentFile: ${lib.concatStringsSep ", " acmeVhostsMissingEnvironmentFile}";
       }
     ];
 
@@ -203,9 +230,9 @@ in {
         (_: v: {
           dnsProvider = cfg.acme.dnsProvider;
           webroot = null;
-          environmentFile = cfg.acme.environmentFile;
+          environmentFile = v.acme.environmentFile;
         })
-        (lib.filterAttrs (_: v: v.enableACME) cfg.vhosts);
+        acmeVhosts;
     };
 
     homelab.firewall.extraLanTcpPorts =
