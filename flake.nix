@@ -533,6 +533,7 @@
         firewallModule = homelabModules.firewall;
         netnsModule = homelabModules.netns;
         helloWorldModule = homelabModules.hello-world;
+        secretsModule = homelabModules.secrets;
         secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
       };
       fulfill-ai-secret-helper = import ./tests/fulfill-ai-secret-helper.nix {

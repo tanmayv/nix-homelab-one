@@ -1,6 +1,5 @@
-{ pkgs, lib, nixosSystem, dawnstarConfig, vpsConfig, sopsModule, coreDomainsModule, cloudflareDnsSyncModule, servicesModule, serviceRegistryModule, lanHttpsProxyModule, routerModule, firewallModule, netnsModule, helloWorldModule, secretsInterfaceModule }:
+{ pkgs, lib, nixosSystem, dawnstarConfig, vpsConfig, sopsModule, coreDomainsModule, cloudflareDnsSyncModule, servicesModule, serviceRegistryModule, lanHttpsProxyModule, routerModule, firewallModule, netnsModule, helloWorldModule, secretsModule, secretsInterfaceModule }:
 let
-  brolabsEnvPath = "/run/secrets/cloudflare-brolabs-dns-env";
   secretRequests = (import ../homelab/ai-secrets.nix).requests;
 
   testConfig = (nixosSystem {
@@ -17,6 +16,7 @@ let
         ];
       })
       sopsModule
+      secretsModule
       secretsInterfaceModule
       coreDomainsModule
       cloudflareDnsSyncModule
@@ -27,11 +27,18 @@ let
       firewallModule
       netnsModule
       helloWorldModule
-      {
+      ({config, ...}: let
+        sharedCloudflareEnvPath = config.homelab.secrets.cloudflare.credentialsFile;
+      in {
         networking.hostName = "brolabs-hello-canary-prep-test";
         system.stateVersion = "26.05";
 
         homelab.aiSecrets.requests = secretRequests;
+        homelab.secrets = {
+          enable = true;
+          defaultSopsFile = ../secrets/trusted/cloudflare.yaml;
+          cloudflare.enable = true;
+        };
 
         homelab.core.network.router = {
           enable = true;
@@ -49,16 +56,16 @@ let
               account = "primary";
               publicDnsAddress = "203.0.113.10";
               publicProxied = true;
-              credentialsFile = "/run/secrets/cloudflare-mundus-dns-env";
-              acmeCredentialsFile = "/run/secrets/cloudflare-mundus-dns-env";
+              credentialsFile = sharedCloudflareEnvPath;
+              acmeCredentialsFile = sharedCloudflareEnvPath;
             };
             "brolabs.ai" = {
               provider = "cloudflare";
               account = "brolabs";
               publicDnsAddress = "203.0.113.10";
               publicProxied = true;
-              credentialsFile = brolabsEnvPath;
-              acmeCredentialsFile = brolabsEnvPath;
+              credentialsFile = sharedCloudflareEnvPath;
+              acmeCredentialsFile = sharedCloudflareEnvPath;
               vpsRecord.enable = false;
             };
           };
@@ -68,7 +75,7 @@ let
         homelab.core.ingress.lanProxy.acme = {
           enable = true;
           email = "ops@example.test";
-          environmentFile = "/run/secrets/cloudflare-mundus-dns-env";
+          environmentFile = sharedCloudflareEnvPath;
         };
 
         homelab.core.fixtures.helloWorld = {
@@ -80,12 +87,11 @@ let
             access = "public";
           };
         };
-      }
+      })
     ];
   }).config;
 
-  req = secretRequests.cloudflare-brolabs-dns-env;
-  inventory = testConfig.homelab.aiSecrets.inventory.cloudflare-brolabs-dns-env;
+  sharedCloudflareEnvPath = toString testConfig.homelab.secrets.cloudflare.credentialsFile;
   zone = testConfig.homelab.core.domains.zones."brolabs.ai";
   app = testConfig.homelab.core.publish.apps."hello.brolabs.ai";
   vhost = testConfig.homelab.core.ingress.lanProxy.vhosts."hello.brolabs.ai";
@@ -102,16 +108,11 @@ let
   assertMsg = cond: msg: if cond then "" else builtins.throw msg;
 in
 pkgs.runCommand "brolabs-hello-canary-prep-eval" {} ''
-  ${assertEq "secret app" "cloudflare" req.app}
-  ${assertEq "secret key" "brolabs_dns_env_file" req.key}
-  ${assertEq "secret path" brolabsEnvPath req.path}
-  ${assertEq "secret mode" "0400" req.mode}
-  ${assertEq "secret restartUnits" ["cloudflare-dns-sync-brolabs-ai.service"] req.restartUnits}
-  ${assertMsg (builtins.match ".*CLOUDFLARE_DNS_API_TOKEN.*" req.description != null) "secret description must mention env token name"}
-  ${assertMsg (builtins.match ".*brolabs.ai only.*" req.description != null) "secret description must mention brolabs-only scope"}
-  ${assertEq "secret inventory path" brolabsEnvPath inventory.path}
-  ${assertEq "brolabs zone DNS env" brolabsEnvPath (toString zone.credentialsFile)}
-  ${assertEq "brolabs zone ACME env" brolabsEnvPath (toString zone.acmeCredentialsFile)}
+  ${assertMsg (!(builtins.hasAttr "cloudflare-brolabs-dns-env" secretRequests)) "brolabs must reuse existing cloudflare env secret; no new ai secret request expected"}
+  ${assertMsg (!(builtins.hasAttr "cloudflare-brolabs-dns-env" testConfig.homelab.aiSecrets.inventory)) "brolabs secret inventory entry should not exist"}
+  ${assertEq "shared cloudflare env path matches rendered sops template" (toString testConfig.sops.templates.cloudflare-dns-env.path) sharedCloudflareEnvPath}
+  ${assertEq "brolabs zone DNS env reuses shared cloudflare env" sharedCloudflareEnvPath (toString zone.credentialsFile)}
+  ${assertEq "brolabs zone ACME env reuses shared cloudflare env" sharedCloudflareEnvPath (toString zone.acmeCredentialsFile)}
   ${assertEq "brolabs vps record disabled" false zone.vpsRecord.enable}
   ${assertEq "hello app upstream" "http://127.0.0.1:18080" app.upstream}
   ${assertEq "hello app public" "public" app.access}
@@ -120,7 +121,7 @@ pkgs.runCommand "brolabs-hello-canary-prep-eval" {} ''
   ${assertEq "hello registry exposure" "public" registry.exposure}
   ${assertMsg (builtins.elem "hello.brolabs.ai" testConfig.homelab.core.publish.publicHosts) "hello.brolabs.ai missing from publicHosts"}
   ${assertEq "hello publicHostsByZone" ["hello.brolabs.ai"] testConfig.homelab.core.publish.publicHostsByZone."brolabs.ai"}
-  ${assertEq "hello ACME env" brolabsEnvPath (toString cert.environmentFile)}
+  ${assertEq "hello ACME env" sharedCloudflareEnvPath (toString cert.environmentFile)}
   ${assertMsg (hasRecord "brolabs.ai" "hello.brolabs.ai") "hello.brolabs.ai DNS sync record missing"}
   ${assertMsg (!(hasRecord "brolabs.ai" "vps.brolabs.ai")) "vps.brolabs.ai must not be generated"}
   ${assertMsg (!(builtins.hasAttr "hello.brolabs.ai" dawnstarApps)) "dawnstar must not have real hello.brolabs.ai app"}

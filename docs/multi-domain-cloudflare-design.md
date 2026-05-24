@@ -90,8 +90,8 @@ homelab.core.domains = {
       account = "brolabs"; # may be a different Cloudflare account
       publicDnsAddress = "<same-vps-ip>";
       publicProxied = true;
-      credentialsFile = "/run/secrets/cloudflare-brolabs-dns-env";
-      acmeCredentialsFile = "/run/secrets/cloudflare-brolabs-dns-env";
+      credentialsFile = "/run/secrets/rendered/cloudflare-dns-env";
+      acmeCredentialsFile = "/run/secrets/rendered/cloudflare-dns-env";
       vpsRecord = {
         enable = false;
       };
@@ -199,7 +199,7 @@ Each concrete host publication should include:
   websockets = true;
   publicDns.enable = true;
   acme.enable = true;
-  acme.credentialsFile = "/run/secrets/cloudflare-brolabs-dns-env";
+  acme.credentialsFile = "/run/secrets/rendered/cloudflare-dns-env";
 }
 ```
 
@@ -227,12 +227,12 @@ Each unit gets exactly one zone and one credential file:
 
 ```nix
 systemd.services."cloudflare-dns-sync-brolabs-ai" = {
-  serviceConfig.EnvironmentFile = "/run/secrets/cloudflare-brolabs-dns-env";
+  serviceConfig.EnvironmentFile = "/run/secrets/rendered/cloudflare-dns-env";
   # sync only records where zone == "brolabs.ai"
 };
 ```
 
-The token for `brolabs.ai` only needs access to the `brolabs.ai` zone. The token for `mundus.in` only needs access to the `mundus.in` zone.
+In same-token mode, the existing Cloudflare env file is reused for both `mundus.in` and `brolabs.ai`, so the existing token must be operator-extended to cover both zones/accounts. Separate per-zone tokens remain safer and least-privilege when practical: a `brolabs.ai` token only needs access to the `brolabs.ai` zone, and a `mundus.in` token only needs access to the `mundus.in` zone.
 
 ### DNS records
 
@@ -274,7 +274,7 @@ security.acme.certs."music.mundus.in" = {
 
 security.acme.certs."music.brolabs.ai" = {
   dnsProvider = "cloudflare";
-  environmentFile = "/run/secrets/cloudflare-brolabs-dns-env";
+  environmentFile = "/run/secrets/rendered/cloudflare-dns-env";
 };
 ```
 
@@ -311,24 +311,9 @@ No change is required to the TCP forwarding path.
 
 ## Secrets
 
-Add separate secret metadata for each Cloudflare credential env file. For brolabs.ai, trusted fulfillment writes an env file rather than a bare token so both DNS sync and lego/ACME can consume the same runtime path:
+Current prep uses same-token mode: `brolabs.ai` reuses the existing rendered Cloudflare env file from `homelab.secrets.cloudflare.credentialsFile` (for example `/run/secrets/rendered/cloudflare-dns-env`). Trusted operator work is required outside Nix to ensure that existing token has DNS permissions for both `mundus.in` and `brolabs.ai`, possibly across Cloudflare accounts. No new `cloudflare-brolabs-*` AI secret request is added in this mode.
 
-```nix
-homelab.core.secrets.requests.cloudflare-mundus-dns-token = {
-  app = "cloudflare";
-  key = "mundus_dns_api_token";
-  path = "/run/secrets/cloudflare-mundus-dns-token";
-  restartUnits = [ "cloudflare-dns-sync-mundus-in.service" ];
-};
-
-homelab.core.secrets.requests.cloudflare-brolabs-dns-env = {
-  app = "cloudflare";
-  key = "brolabs_dns_env_file";
-  path = "/run/secrets/cloudflare-brolabs-dns-env";
-  restartUnits = [ "cloudflare-dns-sync-brolabs-ai.service" ];
-  description = "Trusted fulfillment writes an env file containing CLOUDFLARE_DNS_API_TOKEN, and optionally CLOUDFLARE_API_TOKEN for lego compatibility, scoped to brolabs.ai only.";
-};
-```
+Separate-token mode remains the safer least-privilege target when practical. In that mode, add separate metadata for a brolabs-specific Cloudflare credential env file and point `homelab.core.domains.zones."brolabs.ai".{credentialsFile,acmeCredentialsFile}` at that path.
 
 No plaintext token values in repo, docs, logs, or chat.
 
@@ -425,8 +410,8 @@ homelab.core.domains = {
       provider = "cloudflare";
       account = "brolabs";
       publicDnsAddress = "203.0.113.10";
-      credentialsFile = "/run/secrets/cloudflare-brolabs-dns-env";
-      acmeCredentialsFile = "/run/secrets/cloudflare-brolabs-dns-env";
+      credentialsFile = "/run/secrets/rendered/cloudflare-dns-env";
+      acmeCredentialsFile = "/run/secrets/rendered/cloudflare-dns-env";
       publicProxied = true;
       vpsRecord.enable = false;
     };
