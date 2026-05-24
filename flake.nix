@@ -43,6 +43,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    broccoli-labs-zero = {
+      url = "git+https://git.mundus.in/tanmay/broccoli-labs-zero.git?ref=main&rev=d612d849a76ee32adf744fa50820b9d819ad0bb0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs @ {
@@ -535,6 +539,11 @@
         helloWorldModule = homelabModules.hello-world;
         secretsModule = homelabModules.secrets;
         secretsInterfaceModule = self.nixosModules.homelab-secrets-interface;
+      };
+      broccoli-labs-site-eval = import ./tests/broccoli-labs-site-eval.nix {
+        inherit pkgs;
+        dawnstarConfig = self.nixosConfigurations.dawnstar.config;
+        vpsConfig = self.nixosConfigurations.vps.config;
       };
       fulfill-ai-secret-helper = import ./tests/fulfill-ai-secret-helper.nix {
         inherit pkgs;

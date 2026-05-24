@@ -12,6 +12,7 @@
   wellnessStagingPackages = inputs.wellness-compass-staging.packages.${pkgs.system};
   wellnessStagingServer = wellnessStagingPackages.server;
   wellnessStagingFrontend = wellnessStagingPackages.frontend;
+  broccoliLabsZeroSite = inputs.broccoli-labs-zero.packages.${pkgs.system}.default;
   wellnessCaddyfileFor = name: port: frontend: apiPort: pkgs.writeText "${name}-caddyfile" ''
     :${toString port} {
       root * ${frontend}
@@ -357,6 +358,15 @@ in {
         access = "public";
       };
 
+      homelab.core.domains.zones."brolabs.ai" = {
+        provider = "cloudflare";
+        account = "brolabs";
+        publicProxied = true;
+        credentialsFile = config.homelab.core.secrets.materialization.cloudflare.credentialsFile;
+        acmeCredentialsFile = config.homelab.core.secrets.materialization.cloudflare.credentialsFile;
+        vpsRecord.enable = false;
+      };
+
       homelab.services.services = {
         "nas.mundus.in" = {
           access = "lan+vpn";
@@ -420,6 +430,21 @@ in {
           access = "public";
           upstream = "http://127.0.0.1:8091";
           websockets = false;
+        };
+
+        "www.brolabs.ai" = {
+          access = "public";
+          upstream = "http://127.0.0.1:18123";
+          websockets = false;
+        };
+
+        "brolabs.ai" = {
+          access = "public";
+          upstream = "http://127.0.0.1:18123";
+          websockets = false;
+          extraNginxConfig = ''
+            return 301 https://www.brolabs.ai$request_uri;
+          '';
         };
 
         "pi.mundus.in" = {
@@ -490,6 +515,25 @@ in {
       homelab.mqtt.enable = true;
       homelab.lan-dashboard.enable = true;
       homelab.helloWorld.enable = true;
+
+      services.nginx.virtualHosts."broccoli-labs-zero-local" = {
+        listen = [
+          {
+            addr = "127.0.0.1";
+            port = 18123;
+          }
+        ];
+        locations."/" = {
+          root = broccoliLabsZeroSite;
+          extraConfig = ''
+            try_files $uri $uri/ /index.html =404;
+          '';
+        };
+        extraConfig = ''
+          access_log off;
+        '';
+      };
+
       homelab.authelia = {
         enable = true;
         publish.access = "public";

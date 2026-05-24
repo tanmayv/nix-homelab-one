@@ -16,6 +16,28 @@
         "type": "github"
       }
     },
+    "broccoli-labs-zero": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1779614637,
+        "narHash": "sha256-EM7TxTZibekn4nYkG+rKL0+oljMAIiIsvQ79fhneSM0=",
+        "ref": "main",
+        "rev": "d612d849a76ee32adf744fa50820b9d819ad0bb0",
+        "revCount": 2,
+        "type": "git",
+        "url": "https://git.mundus.in/tanmay/broccoli-labs-zero.git"
+      },
+      "original": {
+        "ref": "main",
+        "rev": "d612d849a76ee32adf744fa50820b9d819ad0bb0",
+        "type": "git",
+        "url": "https://git.mundus.in/tanmay/broccoli-labs-zero.git"
+      }
+    },
     "flake-utils": {
       "inputs": {
         "systems": "systems_2"
@@ -348,6 +370,7 @@
     },
     "root": {
       "inputs": {
+        "broccoli-labs-zero": "broccoli-labs-zero",
         "home-manager": "home-manager",
         "home-manager-core": "home-manager-core",
         "home-manager-extensions": "home-manager-extensions",
