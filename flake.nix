@@ -108,6 +108,7 @@
       homelab-namespace-compat-core-services = import ./core/namespace-compat-core-services.nix;
       homelab-namespace-compat-core-services-host-local = import ./core/namespace-compat-core-services-host-local.nix;
       homelab-namespace-compat-core-data = import ./core/namespace-compat-core-data.nix;
+      homelab-core-domains = import ./core/domains.nix;
       homelab-control-plane = import ./core/control-plane.nix;
       homelab-mcp-readonly = import ./core/mcp-readonly.nix;
       homelab-mcp-extensions = import ./core/mcp-extensions.nix;
@@ -137,6 +138,7 @@
           self.nixosModules.homelab-namespace-compat-core-services
           self.nixosModules.homelab-namespace-compat-core-services-host-local
           self.nixosModules.homelab-namespace-compat-core-data
+          self.nixosModules.homelab-core-domains
           self.nixosModules.homelab-control-plane
           self.nixosModules.homelab-mcp-readonly
           self.nixosModules.homelab-mcp-extensions
@@ -195,6 +197,7 @@
           self.nixosModules.homelab-namespace-compat-edge
           self.nixosModules.homelab-namespace-compat-core-services
           self.nixosModules.homelab-namespace-compat-core-data
+          self.nixosModules.homelab-core-domains
           self.nixosModules.homelab-control-plane
           self.nixosModules.homelab-mcp-readonly
           self.nixosModules.homelab-mcp-extensions
@@ -464,6 +467,18 @@
       authelia-core-public-edge-eval = import ./tests/authelia-core-public-edge-eval.nix {
         inherit pkgs;
         nixosConfig = self.nixosConfigurations.dawnstar.config;
+      };
+      core-domains-multi-zone-eval = import ./tests/core-domains-multi-zone-eval.nix {
+        inherit pkgs lib;
+        nixosSystem = lib.nixosSystem;
+        dawnstarConfig = self.nixosConfigurations.dawnstar.config;
+        coreDomainsModule = self.nixosModules.homelab-core-domains;
+        servicesModule = homelabModules.services;
+        serviceRegistryModule = homelabModules.service-registry;
+        lanHttpsProxyModule = homelabModules.lan-https-proxy;
+        routerModule = homelabModules.router;
+        firewallModule = homelabModules.firewall;
+        netnsModule = homelabModules.netns;
       };
       fulfill-ai-secret-helper = import ./tests/fulfill-ai-secret-helper.nix {
         inherit pkgs;

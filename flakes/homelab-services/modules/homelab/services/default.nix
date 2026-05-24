@@ -120,6 +120,25 @@
       (accessAcl s)
       s.extraNginxConfig
     ]);
+
+  knownZoneNames = lib.attrNames (config.homelab.core.domains.zones or {});
+  legacyZone = config.homelab.serviceRegistry.cloudflare.zone or null;
+  candidateZoneNames = lib.unique (knownZoneNames ++ lib.optionals (legacyZone != null) [legacyZone]);
+  sortedZoneNames = lib.sort (a: b: (builtins.stringLength a) > (builtins.stringLength b)) candidateZoneNames;
+  hostInZone = host: zone: host == zone || lib.hasSuffix ".${zone}" host;
+  zoneForHost = host: let
+    matches = builtins.filter (zone: hostInZone host zone) sortedZoneNames;
+  in
+    if matches == [] then null else lib.head matches;
+  publicHostsByZone = let
+    publicEntries = builtins.filter (s: s.access == "public") entriesList;
+    hostsForZone = zone: map (s: s.host) (builtins.filter (s: zoneForHost s.host == zone) publicEntries);
+    nonEmptyZones = builtins.filter (zone: hostsForZone zone != []) candidateZoneNames;
+  in
+    lib.listToAttrs (map (zone: {
+      name = zone;
+      value = hostsForZone zone;
+    }) nonEmptyZones);
 in {
   options.homelab.services = {
     enable = lib.mkEnableOption "Single-entry service definitions (proxy + DNS + access policy)";
@@ -167,6 +186,12 @@ in {
       readOnly = true;
       description = "Derived list of LAN+VPN hostnames.";
     };
+
+    publicHostsByZone = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      readOnly = true;
+      description = "Derived public hostnames grouped by known DNS zone.";
+    };
   };
 
   config = lib.mkIf cfg.enable (lib.mkMerge [
@@ -185,6 +210,7 @@ in {
       homelab.services.publicHosts = map (s: s.host) (builtins.filter (s: s.access == "public") entriesList);
       homelab.services.lanHosts = map (s: s.host) (builtins.filter (s: s.access == "lan") entriesList);
       homelab.services.lanVpnHosts = map (s: s.host) (builtins.filter (s: s.access == "lan+vpn") entriesList);
+      homelab.services.publicHostsByZone = publicHostsByZone;
     }
 
     (lib.mkIf cfg.integrations.proxy.enable {
