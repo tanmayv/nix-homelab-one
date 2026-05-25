@@ -23,17 +23,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1779625052,
-        "narHash": "sha256-SKpgSUH6VFCllURgMoYJWsMRrtQ5WifYWWPgLyeTG/c=",
+        "lastModified": 1779636473,
+        "narHash": "sha256-BpwIq5tXikTtcapMVhktJqBqbL449G0yGN/5ZMYjGFo=",
         "ref": "main",
-        "rev": "2127c49f6216b4309a10428c2cfe9887867c5eda",
-        "revCount": 9,
+        "rev": "c1aa3a9aca1930643b2b8a924865a7e9bc49ce9c",
+        "revCount": 10,
         "type": "git",
         "url": "https://git.mundus.in/tanmay/broccoli-labs-zero.git"
       },
       "original": {
         "ref": "main",
-        "rev": "2127c49f6216b4309a10428c2cfe9887867c5eda",
+        "rev": "c1aa3a9aca1930643b2b8a924865a7e9bc49ce9c",
         "type": "git",
         "url": "https://git.mundus.in/tanmay/broccoli-labs-zero.git"
       }
@@ -380,8 +380,7 @@
         "nixPiAgent": "nixPiAgent",
         "nixpkgs": "nixpkgs_2",
         "sops-nix": "sops-nix",
-        "wellness-compass": "wellness-compass",
-        "wellness-compass-staging": "wellness-compass-staging"
+        "wellness-compass": "wellness-compass"
       }
     },
     "sops-nix": {
@@ -482,27 +481,8 @@
         ]
       },
       "locked": {
-        "path": "./source-code/my-wellness-compass",
-        "type": "path"
-      },
-      "original": {
-        "path": "./source-code/my-wellness-compass",
-        "type": "path"
-      },
-      "parent": []
-    },
-    "wellness-compass-staging": {
-      "inputs": {
-        "home-manager": [
-          "home-manager"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1779465695,
-        "narHash": "sha256-c1m+WnDlqFYKBBvSdHVyjziSePkJUU6ozdUoMthqekY=",
+        "lastModified": 1779710250,
+        "narHash": "sha256-Fnkb0GsqDOzVNmHT+zAYmKl4IiWdrvHnykBSf6oGW3c=",
         "path": "/home/tanmay/my-wellness-compass",
         "type": "path"
       },

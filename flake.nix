@@ -34,17 +34,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     wellness-compass = {
-      url = "path:./source-code/my-wellness-compass";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.home-manager.follows = "home-manager";
-    };
-    wellness-compass-staging = {
       url = "path:/home/tanmay/my-wellness-compass";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
     broccoli-labs-zero = {
-      url = "git+https://git.mundus.in/tanmay/broccoli-labs-zero.git?ref=main&rev=2127c49f6216b4309a10428c2cfe9887867c5eda";
+      url = "git+https://git.mundus.in/tanmay/broccoli-labs-zero.git?ref=main&rev=c1aa3a9aca1930643b2b8a924865a7e9bc49ce9c";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -61,7 +56,6 @@
     home-manager-core,
     home-manager-extensions,
     wellness-compass,
-    wellness-compass-staging,
     ...
   }: let
     system = "x86_64-linux";
@@ -69,7 +63,7 @@
     pkgs = nixpkgs.legacyPackages.${system};
     dawnstarHomeSpecialArgs = {
       inherit home-manager-core;
-      inherit home-manager-extensions wellness-compass-staging;
+      inherit home-manager-extensions;
       inputs = inputs // home-manager-core.inputs // home-manager-extensions.inputs;
       userSettings = import ./hosts/dawnstar/home-settings.nix;
     };

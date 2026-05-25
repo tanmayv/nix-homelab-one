@@ -1365,10 +1365,6 @@ in {
         name = "wellness";
         owner = "wellness";
       }
-      {
-        name = "wellness_staging";
-        owner = "wellness";
-      }
     ];
     roles = [
       {
