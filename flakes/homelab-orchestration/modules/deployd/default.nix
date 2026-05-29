@@ -5,24 +5,35 @@
   ...
 }: let
   cfg = config.homelab.deployd;
-  lanInterface = if (config.homelab.router.enable or false) then config.homelab.router.lanBridge else null;
-  upstreamInterface = if (config.homelab.router.enable or false) then config.homelab.router.upstreamInterface else null;
+  lanInterface =
+    if (config.homelab.router.enable or false)
+    then config.homelab.router.lanBridge
+    else null;
+  upstreamInterface =
+    if (config.homelab.router.enable or false)
+    then config.homelab.router.upstreamInterface
+    else null;
   ingressServices = lib.optionals (config.services.nginx.enable or false) ["nginx.service"];
   routerServices = lib.optionals (config.services.dnsmasq.enable or false) ["dnsmasq.service"];
-  vpnServices = lib.optionals (config.homelab.wireguard.enable or false) ["wg-quick-${config.homelab.wireguard.interfaceName}.service"];
+  vpnServices =
+    lib.optionals (config.homelab.wireguard.enable or false) ["wg-quick-${config.homelab.wireguard.interfaceName}.service"]
+    ++ lib.optionals (config.homelab.headscale.enable or false) ["headscale.service"]
+    ++ lib.optionals (config.homelab.headscale.client.enable or false) ["tailscaled.service"];
   appServices =
     lib.optionals (config.services.home-assistant.enable or false) ["home-assistant.service"]
     ++ lib.optionals (config.services.mosquitto.enable or false) ["mosquitto.service"]
     ++ lib.optionals (config.services.ttyd.enable or false) ["ttyd.service"]
     ++ lib.optionals ((config.systemd.services.ha-status-page or null) != null) ["ha-status-page.service"];
-  ingressPortsDefault =
-    lib.unique (
-      lib.optionals ((config.services.nginx.enable or false) && ((config.services.nginx.defaultHTTPListenPort or 80) != null)) [
-        (config.services.nginx.defaultHTTPListenPort or 80)
-      ]
-      ++ lib.optionals (config.homelab.lanHttpsProxy.enable or false) [443]
-    );
-  ingressPorts = if cfg.ingressPorts != null then cfg.ingressPorts else ingressPortsDefault;
+  ingressPortsDefault = lib.unique (
+    lib.optionals ((config.services.nginx.enable or false) && ((config.services.nginx.defaultHTTPListenPort or 80) != null)) [
+      (config.services.nginx.defaultHTTPListenPort or 80)
+    ]
+    ++ lib.optionals (config.homelab.lanHttpsProxy.enable or false) [443]
+  );
+  ingressPorts =
+    if cfg.ingressPorts != null
+    then cfg.ingressPorts
+    else ingressPortsDefault;
   deploydBin = "${self.packages.${pkgs.system}.deployd}/bin/homelab-deployd";
   healthcheckBin = "${self.packages.${pkgs.system}.healthcheck}/bin/homelab-healthcheck";
   rollbackHelperBin = "${self.packages.${pkgs.system}.rollback-helper}/bin/homelab-rollback-helper";

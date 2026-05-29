@@ -17,6 +17,7 @@
       secrets = import ./modules/homelab/secrets;
       edge-firewall = import ./modules/homelab/edge-firewall;
       wireguard = import ./modules/homelab/wireguard;
+      headscale = import ./modules/homelab/headscale;
       home-assistant = import ./modules/homelab/home-assistant;
       authelia = import ./modules/homelab/authelia;
       databases = import ./modules/homelab/databases;

@@ -5,7 +5,10 @@
 }: let
   cfg = config.homelab.firewall;
   router = config.homelab.router;
+  wireguardEnabled = config.homelab.wireguard.enable or false;
   wgInterface = config.homelab.wireguard.interfaceName or "wg0";
+  nftSet = values: "{ ${lib.concatMapStringsSep ", " toString values} }";
+  nftStringSet = values: "{ ${lib.concatMapStringsSep ", " (v: ''"${v}"'') values} }";
 in {
   options.homelab.firewall = {
     enable = lib.mkEnableOption "nftables firewall + NAT for homelab router";
@@ -77,16 +80,30 @@ in {
       example = "10.80.0.0/24";
     };
 
+    vpnCidrs = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = lib.optional (cfg.vpnCidr != null) cfg.vpnCidr;
+      description = "VPN CIDRs allowed to access selected services. Defaults to vpnCidr for compatibility.";
+      example = ["10.80.0.0/24" "100.64.0.0/10"];
+    };
+
+    vpnInterfaces = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = lib.optional wireguardEnabled wgInterface;
+      description = "VPN interface names allowed to forward into LAN. Defaults to the WireGuard interface when WireGuard is enabled.";
+      example = ["wg0" "tailscale0"];
+    };
+
     extraVpnTcpPorts = lib.mkOption {
       type = lib.types.listOf lib.types.port;
       default = [];
-      description = "Extra TCP ports to allow from vpnCidr.";
+      description = "Extra TCP ports to allow from vpnCidrs.";
     };
 
     extraVpnUdpPorts = lib.mkOption {
       type = lib.types.listOf lib.types.port;
       default = [];
-      description = "Extra UDP ports to allow from vpnCidr.";
+      description = "Extra UDP ports to allow from vpnCidrs.";
     };
 
     enableLanTrafficAccounting = lib.mkOption {
@@ -113,15 +130,21 @@ in {
       upstreamExtraUdpRule = lib.optionalString (cfg.extraUpstreamUdpPorts != []) ''
         ip saddr ${cfg.upstreamCidr} udp dport { ${lib.concatMapStringsSep ", " toString cfg.extraUpstreamUdpPorts} } accept
       '';
-      vpnExtraTcpRule = lib.optionalString (cfg.vpnCidr != null && cfg.extraVpnTcpPorts != []) ''
-        ip saddr ${cfg.vpnCidr} tcp dport { ${lib.concatMapStringsSep ", " toString cfg.extraVpnTcpPorts} } accept
+      vpnSourceCidrs = lib.unique cfg.vpnCidrs;
+      vpnInterfaces = lib.unique cfg.vpnInterfaces;
+      vpnSourceSet = nftSet vpnSourceCidrs;
+      vpnInterfaceSet = nftStringSet vpnInterfaces;
+      hasVpnSources = vpnSourceCidrs != [];
+      hasVpnForwarding = hasVpnSources && vpnInterfaces != [];
+      vpnExtraTcpRule = lib.optionalString (hasVpnSources && cfg.extraVpnTcpPorts != []) ''
+        ip saddr ${vpnSourceSet} tcp dport { ${lib.concatMapStringsSep ", " toString cfg.extraVpnTcpPorts} } accept
       '';
-      vpnExtraUdpRule = lib.optionalString (cfg.vpnCidr != null && cfg.extraVpnUdpPorts != []) ''
-        ip saddr ${cfg.vpnCidr} udp dport { ${lib.concatMapStringsSep ", " toString cfg.extraVpnUdpPorts} } accept
+      vpnExtraUdpRule = lib.optionalString (hasVpnSources && cfg.extraVpnUdpPorts != []) ''
+        ip saddr ${vpnSourceSet} udp dport { ${lib.concatMapStringsSep ", " toString cfg.extraVpnUdpPorts} } accept
       '';
-      vpnForwardRules = lib.optionalString (cfg.vpnCidr != null) ''
+      vpnForwardRules = lib.optionalString hasVpnForwarding ''
         # VPN -> LAN (e.g. roaming clients reaching NAS/services on 10.27.0.0/24)
-        iifname "${wgInterface}" oifname "${cfg.lanInterface}" ip saddr ${cfg.vpnCidr} ip daddr ${cfg.lanCidr} accept
+        iifname ${vpnInterfaceSet} oifname "${cfg.lanInterface}" ip saddr ${vpnSourceSet} ip daddr ${cfg.lanCidr} accept
       '';
       natRules = lib.optionalString cfg.enableNat ''
         table ip nat {
@@ -187,8 +210,8 @@ in {
           iifname "${cfg.lanInterface}" udp dport 68 accept
 
           # DNS (LAN + upstream + optional VPN)
-          ip saddr { ${cfg.lanCidr}, ${cfg.upstreamCidr}${lib.optionalString (cfg.vpnCidr != null) ", ${cfg.vpnCidr}"} } udp dport 53 accept
-          ip saddr { ${cfg.lanCidr}, ${cfg.upstreamCidr}${lib.optionalString (cfg.vpnCidr != null) ", ${cfg.vpnCidr}"} } tcp dport 53 accept
+          ip saddr { ${cfg.lanCidr}, ${cfg.upstreamCidr}${lib.optionalString hasVpnSources ", ${lib.concatStringsSep ", " vpnSourceCidrs}"} } udp dport 53 accept
+          ip saddr { ${cfg.lanCidr}, ${cfg.upstreamCidr}${lib.optionalString hasVpnSources ", ${lib.concatStringsSep ", " vpnSourceCidrs}"} } tcp dport 53 accept
 
           # Home Assistant
           ip saddr { ${cfg.lanCidr}, ${cfg.upstreamCidr} } tcp dport 8123 accept

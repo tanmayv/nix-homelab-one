@@ -84,6 +84,7 @@
       homelab-secrets = homelabModules.secrets;
       homelab-edge-firewall = homelabModules.edge-firewall;
       homelab-wireguard = homelabModules.wireguard;
+      homelab-headscale = homelabModules.headscale;
       homelab-home-assistant = homelabModules.home-assistant;
       homelab-authelia = homelabModules.authelia;
       homelab-databases = homelabModules.databases;
@@ -157,6 +158,7 @@
           homelabModules.gpg-agent
           homelabModules.secrets
           homelabModules.wireguard
+          homelabModules.headscale
           homelabModules.home-assistant
           homelabModules.authelia
           homelabModules.databases
@@ -214,6 +216,7 @@
           homelabModules.mqtt
           homelabModules.secrets
           homelabModules.wireguard
+          homelabModules.headscale
           homelabModules.home-assistant
           homelabModules.authelia
           homelabModules.databases
@@ -339,6 +342,11 @@
       user-managed-network-overlay-eval = import ./tests/user-managed-network-overlay-eval.nix {
         inherit pkgs lib;
         userManagedInterfaceModule = self.nixosModules.homelab-user-managed-interface;
+      };
+      headscale-dual-vpn-eval = import ./tests/headscale-dual-vpn-eval.nix {
+        inherit pkgs lib homelabModules;
+        nixosSystem = lib.nixosSystem;
+        orchestrationModule = orchestrationModules.deployd;
       };
       extension-schema-fixtures = let
         python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
