@@ -9,6 +9,7 @@
 - [Deployd design](./deployd-design.md)
 - [Deployd socket API](./deployd-socket-api.md)
 - [Headscale/Tailscale migration plan](./headscale-migration-plan.md)
+- [Headscale canary runbook](./headscale-canary-runbook.md)
 
 ## Notes
 
