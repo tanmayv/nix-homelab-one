@@ -16,6 +16,27 @@
         "type": "github"
       }
     },
+    "broccoli-comms": {
+      "inputs": {
+        "nixpkgs": [
+          "home-manager-core",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1779870227,
+        "narHash": "sha256-U/QklNAamatEj9H1/VcMpHVy6J+6IVJUk0orkDIRESA=",
+        "ref": "refs/heads/main",
+        "rev": "aa978db78f874e61ef9ef3ad2b48022bb6be480c",
+        "revCount": 97,
+        "type": "git",
+        "url": "ssh://git@github.com/tanmayv/broccoli-comms.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/tanmayv/broccoli-comms.git"
+      }
+    },
     "broccoli-labs-zero": {
       "inputs": {
         "nixpkgs": [
@@ -124,6 +145,7 @@
     "home-manager-core": {
       "inputs": {
         "astronvim-template": "astronvim-template",
+        "broccoli-comms": "broccoli-comms",
         "home-manager": [
           "home-manager"
         ],
@@ -132,11 +154,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1779535041,
-        "narHash": "sha256-2sbPJqPgsIXF/EA8g0QQwhyZptHQ6eslW2b/Sk0ZIOU=",
+        "lastModified": 1779870286,
+        "narHash": "sha256-gMRcfckDJ8eWT/609Dek0sqVo0EWDZlmI4Hla1ZSPuA=",
         "owner": "tanmayv",
         "repo": "home-manager-core",
-        "rev": "8d4c5776e518cb8541203a6bb0df687d3e50e995",
+        "rev": "07f207802752d18ca46a8356d84268800e0f73e1",
         "type": "github"
       },
       "original": {

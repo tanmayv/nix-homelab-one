@@ -91,13 +91,10 @@ in {
     Please summarize the current status and list any next actions.
   '';
 
-  # home-manager-core currently renders JSON registry environment values without
-  # systemd quoting. Add a quoted override so the new multi-registry setting is
-  # valid at runtime while avoiding the deprecated AGENT_REGISTRY_URL path.
-  systemd.user.services.agent-tracker.Service.Environment = lib.mkAfter [
-    systemdQuotedAgentTrackerRegistriesJson
-    "TMUX_TMPDIR=/run/user/1000"
-  ];
+  # home-manager-core now owns the agent tracker service under the
+  # broccoli-comms-agent-tracker unit. Do not define the old agent-tracker unit
+  # here, because a partial service override creates a bad user unit with no
+  # ExecStart and causes Home Manager activation to fail.
 
   home.packages = [
     pkgs.fuzzel
