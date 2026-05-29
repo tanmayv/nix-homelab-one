@@ -747,6 +747,22 @@ in {
     }
   ];
 
+  # Headscale canary client. Keep WireGuard enabled as the rollback path, and
+  # do not advertise LAN routes until route policy is reviewed separately.
+  homelab.headscale.serverUrl = "https://headscale.mundus.in:8443";
+  homelab.headscale.client = {
+    enable = true;
+    authKeyFile = "/run/secrets/headscale-dawnstar-preauth-key";
+  };
+  homelab.firewall.vpnCidrs = [
+    "10.80.0.0/24"
+    "100.64.0.0/10"
+  ];
+  homelab.firewall.vpnInterfaces = [
+    "wg0"
+    "tailscale0"
+  ];
+
   homelab.secrets.enable = true;
   homelab.secrets.defaultSopsFile = ../../secrets/trusted/cloudflare.yaml;
   homelab.secrets.cloudflare.enable = true;

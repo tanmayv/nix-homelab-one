@@ -352,6 +352,10 @@
         inherit pkgs lib;
         nixosConfig = self.nixosConfigurations.vps.config;
       };
+      dawnstar-headscale-client-prep-eval = import ./tests/dawnstar-headscale-client-prep-eval.nix {
+        inherit pkgs lib;
+        nixosConfig = self.nixosConfigurations.dawnstar.config;
+      };
       extension-schema-fixtures = let
         python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
       in
