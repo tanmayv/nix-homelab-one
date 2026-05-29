@@ -528,6 +528,12 @@ in {
       name = "vps.mundus.in";
       address = "66.116.207.238";
     }
+    {
+      # Local dnsmasq is authoritative for mundus.in on Dawnstar, so publish
+      # the Headscale canary endpoint here as well as via public Cloudflare DNS.
+      name = "headscale.mundus.in";
+      address = "66.116.207.238";
+    }
   ];
 
   homelab.firewall.enable = true;
