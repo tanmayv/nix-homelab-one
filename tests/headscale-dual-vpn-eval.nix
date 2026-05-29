@@ -59,7 +59,10 @@
               enable = true;
               publicHost = "headscale.example.test";
               baseDomain = "tailnet.example.test";
-              client.enable = true;
+              client = {
+                enable = true;
+                authKeyFile = "/run/secrets/headscale-dawnstar-preauth-key";
+              };
             };
             homelab.firewall = {
               vpnCidrs = ["10.80.0.0/24" "100.64.0.0/10"];
@@ -93,6 +96,7 @@
     (assertEq "deployd vpn profile units" ["wg-quick-wg0.service" "headscale.service" "tailscaled.service"] deploydConfig.health.requiredServices.vpn)
     (assertEq "headscale server url" "https://headscale.example.test" dualVpn.services.headscale.settings.server_url)
     (assertEq "tailscale login server flag" ["--login-server=https://headscale.example.test"] dualVpn.services.tailscale.extraUpFlags)
+    (assertEq "tailscale auth key path" "/run/secrets/headscale-dawnstar-preauth-key" dualVpn.services.tailscale.authKeyFile)
   ];
 
   proof = builtins.deepSeq assertions {

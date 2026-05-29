@@ -6,8 +6,8 @@ Draft implementation plan for replacing the current WireGuard-only remote access
 
 ## Goals
 
-- Add Headscale as a core/protected VPN control-plane option on `dawnstar`.
-- Add an optional Tailscale client path that can run beside `wg0`.
+- Add Headscale as a core/protected VPN control-plane option, with `vps` as the recommended/default coordination-server host.
+- Add an optional Tailscale client path for `dawnstar` that can run beside `wg0` and later advertise selected LAN routes after review.
 - Keep existing public ingress and VPS forwarding on the current WireGuard address (`10.80.0.2`) during the first slices.
 - Preserve `lan`, `lan+vpn`, and `public` publication semantics while dual VPN is tested.
 - Keep all preauth/auth keys as runtime secret paths only; do not store secret values in the repo.
@@ -42,15 +42,16 @@ Draft implementation plan for replacing the current WireGuard-only remote access
 3. Evaluate deployd config and prove the VPN profile includes `tailscaled.service` when the Tailscale client is enabled.
 4. If runtime behavior is changed later, use the reusable test VM path before any Dawnstar deploy.
 
-### Phase 2: Dawnstar parallel canary
+### Phase 2: VPS Headscale server + Dawnstar client canary
 
 Only after explicit operator approval:
 
-1. Add metadata/request for a Headscale preauth key secret if the Dawnstar-local Tailscale client should auto-join.
-2. Enable Headscale/Tailscale on Dawnstar while leaving WireGuard active.
-3. Publish the Headscale HTTPS endpoint through existing ingress with a reviewed access policy.
-4. Run deployd candidate deployment and verify `base`, `router`, `ingress`, `vpn`, and `services` health profiles.
-5. Confirm only after the operator verifies remote access through both WireGuard and Tailscale.
+1. Add/verify metadata-only secret requests for any unattended Tailscale client preauth keys. The current `homelab/ai-secrets.nix` flow is Dawnstar-oriented; a VPS secret fulfillment path still needs a reviewed design before storing VPS-specific runtime secret metadata there.
+2. Enable the Headscale coordination server on `vps` while leaving the existing WireGuard hub/forwarding active.
+3. Enable the Tailscale client on `dawnstar` while leaving WireGuard active; route advertisement must be reviewed separately before exposing LAN routes over the tailnet.
+4. Publish the Headscale HTTPS endpoint through reviewed ingress/proxy policy. Do not rely on broad direct firewall exposure.
+5. Run candidate deployment(s) through the managed deploy flow for affected hosts and verify relevant health profiles.
+6. Confirm only after the operator verifies remote access through both WireGuard and Tailscale.
 
 ### Phase 3: client migration
 
@@ -71,5 +72,6 @@ Only after a reviewed cutover plan:
 - WireGuard remains available throughout the parallel phase.
 - The current `homelab.firewall.vpnCidr` option remains compatible.
 - `homelab.firewall.vpnCidrs` and `homelab.firewall.vpnInterfaces` should default to the existing WireGuard CIDR/interface when configured.
-- Runtime preauth keys are referenced by path only, for example `/run/secrets/headscale-preauth-key`; values must never be committed or pasted.
+- Runtime preauth keys are referenced by path only, for example `/run/secrets/headscale-dawnstar-preauth-key`; values must never be committed or pasted.
+- Headscale server placement should default to `vps`; `dawnstar` should initially be a Tailscale client/route-advertiser candidate, not the primary coordination server.
 - Managed Dawnstar rollout must use `homelab-deployd deploy -> verify -> confirm/rollback`; do not use plain `nixos-rebuild switch` for production rollout.

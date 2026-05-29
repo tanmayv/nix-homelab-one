@@ -75,7 +75,6 @@
       restartUnits = ["slskd.service"];
     };
 
-
     authelia-jwt-secret = {
       app = "authelia";
       key = "jwt_secret";
@@ -141,6 +140,21 @@
       restartUnits = ["authelia-users-database.service" "authelia.service"];
       description = "Initial Authelia Argon2id password hash; generate with authelia crypto hash generate argon2.";
     };
+
+    headscale-dawnstar-preauth-key = {
+      app = "headscale";
+      key = "dawnstar_preauth_key";
+      owner = "root";
+      group = "root";
+      mode = "0400";
+      path = "/run/secrets/headscale-dawnstar-preauth-key";
+      restartUnits = ["tailscaled.service"];
+      description = "Metadata-only preauth key for unattended Dawnstar Tailscale join to the Headscale tailnet. Secret value must be fulfilled out-of-band.";
+    };
+
+    # TODO(headscale): design a VPS-compatible secret fulfillment path before
+    # adding VPS-specific Headscale/Tailscale runtime secret requests here; this
+    # request inventory is currently imported by the Dawnstar host flow.
 
     # Example:
     # jellyfin-smtp-password = {
