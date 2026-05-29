@@ -1,9 +1,15 @@
 {
   config,
   lib,
+  options,
   ...
 }: let
   cfg = config.homelab.headscale;
+  cloudflareCredentialsFile =
+    if (config.homelab.secrets.enable or false) && (config.homelab.secrets.cloudflare.enable or false)
+    then config.homelab.secrets.cloudflare.credentialsFile
+    else null;
+  optionExists = path: lib.hasAttrByPath path options;
 in {
   options.homelab.headscale = {
     enable = lib.mkEnableOption "Headscale coordination server for the homelab tailnet";
@@ -35,12 +41,56 @@ in {
         default = 8443;
         description = "Temporary dedicated public TLS port for the simple-first publication model.";
       };
+
+      openFirewall = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Open only the dedicated public TLS port via homelab.edgeFirewall when dedicated-tls-port publication is enabled.";
+      };
+
+      acme = {
+        enable = lib.mkEnableOption "ACME DNS-01 certificate for Headscale publication";
+
+        email = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          description = "ACME account email. Required when publication ACME is enabled.";
+        };
+
+        dnsProvider = lib.mkOption {
+          type = lib.types.enum ["cloudflare"];
+          default = "cloudflare";
+          description = "DNS provider for ACME DNS-01 challenges.";
+        };
+
+        environmentFile = lib.mkOption {
+          type = lib.types.nullOr lib.types.path;
+          default =
+            if cfg.publication.acme.dnsProvider == "cloudflare"
+            then cloudflareCredentialsFile
+            else null;
+          description = "Path to DNS provider credentials for ACME DNS-01. Keep contents out of git.";
+        };
+
+        dnsResolver = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          example = "1.1.1.1:53";
+          description = "Optional resolver for ACME DNS-01 propagation checks.";
+        };
+      };
     };
 
     baseDomain = lib.mkOption {
       type = lib.types.str;
       default = "tailnet.mundus.in";
       description = "MagicDNS/base domain for Headscale-managed nodes.";
+    };
+
+    dnsNameservers = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = ["1.1.1.1" "9.9.9.9"];
+      description = "Global DNS resolvers advertised in Headscale DNS settings.";
     };
 
     stateDir = lib.mkOption {
@@ -119,6 +169,18 @@ in {
           assertion = !(cfg.enable && cfg.openFirewall && cfg.listenAddress == "0.0.0.0" && !cfg.allowDirectPublicFirewall);
           message = "homelab.headscale refuses broad direct firewall exposure by default; use reviewed reverse proxy publication or set allowDirectPublicFirewall = true after review.";
         }
+        {
+          assertion = cfg.publication.mode != "dedicated-tls-port" || cfg.enable;
+          message = "homelab.headscale.publication.mode = dedicated-tls-port requires homelab.headscale.enable = true.";
+        }
+        {
+          assertion = (!cfg.publication.acme.enable) || (cfg.publication.acme.email != null);
+          message = "homelab.headscale.publication.acme.email must be set when publication ACME is enabled.";
+        }
+        {
+          assertion = (!cfg.publication.acme.enable) || (cfg.publication.acme.environmentFile != null);
+          message = "homelab.headscale.publication.acme.environmentFile must be set when publication ACME is enabled.";
+        }
       ];
     }
 
@@ -131,6 +193,7 @@ in {
           server_url = cfg.serverUrl;
           dns = {
             base_domain = cfg.baseDomain;
+            nameservers.global = cfg.dnsNameservers;
           };
           prefixes = {
             v4 = cfg.tailnetCidr;
@@ -147,6 +210,52 @@ in {
       ];
 
       networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [cfg.port];
+    })
+
+    (lib.mkIf (cfg.enable && cfg.publication.mode == "dedicated-tls-port") {
+      services.nginx = {
+        enable = true;
+        recommendedProxySettings = true;
+        recommendedTlsSettings = true;
+        virtualHosts.${cfg.publicHost} = {
+          enableACME = cfg.publication.acme.enable;
+          forceSSL = false;
+          onlySSL = true;
+          listen = [
+            {
+              addr = "0.0.0.0";
+              port = cfg.publication.dedicatedTlsPort;
+              ssl = true;
+            }
+            {
+              addr = "[::]";
+              port = cfg.publication.dedicatedTlsPort;
+              ssl = true;
+            }
+          ];
+          locations."/" = {
+            proxyPass = "http://${cfg.listenAddress}:${toString cfg.port}";
+            proxyWebsockets = true;
+          };
+        };
+      };
+
+      security.acme = lib.mkIf cfg.publication.acme.enable {
+        acceptTerms = true;
+        defaults.email = cfg.publication.acme.email;
+        defaults.dnsResolver = cfg.publication.acme.dnsResolver;
+        certs.${cfg.publicHost} = {
+          dnsProvider = cfg.publication.acme.dnsProvider;
+          webroot = null;
+          environmentFile = cfg.publication.acme.environmentFile;
+        };
+      };
+    })
+
+    (lib.optionalAttrs (optionExists ["homelab" "edgeFirewall" "extraAllowedTcpPorts"]) {
+      homelab.edgeFirewall.extraAllowedTcpPorts = lib.mkIf (cfg.enable && cfg.publication.mode == "dedicated-tls-port" && cfg.publication.openFirewall && (config.homelab.edgeFirewall.enable or false)) (lib.mkAfter [
+        cfg.publication.dedicatedTlsPort
+      ]);
     })
 
     (lib.mkIf cfg.client.enable {

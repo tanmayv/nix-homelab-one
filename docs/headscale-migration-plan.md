@@ -27,12 +27,13 @@ Chosen simple-first approach:
 
 - Run the Headscale coordination server on `vps`.
 - Publish it on a temporary dedicated TLS port such as `8443`, yielding a login server URL like `https://headscale.mundus.in:8443`.
-- Keep `homelab.headscale.publication.mode = "dedicated-tls-port"` as repo support only until an operator explicitly approves opening the port and configuring certificates/proxying.
-- Keep `homelab.headscale.openFirewall = false` by default; do not open the dedicated port in `hosts/vps/default.nix` in repository-support slices.
+- Use `homelab.headscale.publication.mode = "dedicated-tls-port"` with `publication.dedicatedTlsPort = 8443` for the first reviewed canary.
+- Terminate TLS in local nginx on `vps` using DNS-01 ACME, then proxy to Headscale on loopback. Keep the raw Headscale HTTP port closed.
+- Keep `homelab.headscale.openFirewall = false`; only `homelab.headscale.publication.openFirewall` should open the dedicated TLS port after review.
 
 Tradeoffs:
 
-- Dedicated port is simplest and avoids modifying the existing `80`/`443` stream forwarder, but clients must use a login server URL with a port and an operator must approve/firewall the additional public port.
+- Dedicated port is simplest and avoids modifying the existing `80`/`443` stream forwarder, but clients must use a login server URL with a port and an operator must approve/firewall the additional public port. Cloudflare for this hostname should remain DNS-only unless Cloudflare proxy behavior for the chosen port is explicitly reviewed.
 - SNI stream routing on `443` is cleaner for clients, but it is a harder later slice because it must preserve existing public HTTPS forwarding while splitting `headscale.<domain>` to local Headscale.
 - A full hardened design should also cover ACME/certificate ownership, VPS secret fulfillment, rate limits/logging, and reviewed access policy.
 
@@ -66,24 +67,39 @@ Deferred hardening:
 3. Evaluate deployd config and prove the VPN profile includes `tailscaled.service` when the Tailscale client is enabled.
 4. If runtime behavior is changed later, use the reusable test VM path before any Dawnstar deploy.
 
-### Phase 2: VPS Headscale server + Dawnstar client canary
+### Phase 2: VPS Headscale server canary
 
 Only after explicit operator approval:
 
-1. Add/verify metadata-only secret requests for any unattended Tailscale client preauth keys. The current `homelab/ai-secrets.nix` flow is Dawnstar-oriented; a VPS secret fulfillment path still needs a reviewed design before storing VPS-specific runtime secret metadata there.
-2. Enable the Headscale coordination server on `vps` while leaving the existing WireGuard hub/forwarding active.
-3. Enable the Tailscale client on `dawnstar` while leaving WireGuard active; route advertisement must be reviewed separately before exposing LAN routes over the tailnet.
-4. Publish the Headscale HTTPS endpoint through reviewed ingress/proxy policy. Do not rely on broad direct firewall exposure.
-5. Run candidate deployment(s) through the managed deploy flow for affected hosts and verify relevant health profiles.
-6. Confirm only after the operator verifies remote access through both WireGuard and Tailscale.
+1. Enable the Headscale coordination server on `vps` while leaving the existing WireGuard hub/forwarding active.
+2. Publish `https://headscale.mundus.in:8443` through local VPS nginx with DNS-01 ACME and a narrow firewall opening for TCP `8443` only. Do not expose the raw Headscale HTTP port.
+3. Keep Cloudflare/DDNS for `headscale.mundus.in` DNS-only for the simple canary unless proxy support for port `8443` is explicitly reviewed.
+4. After deployment, the operator creates a Headscale user and preauth key locally on `vps`; do not paste the key into chat or git.
+5. Do not enable the Dawnstar Tailscale client in this phase.
 
-### Phase 3: client migration
+Example post-deploy operator flow on `vps` (no secret values in git/chat):
+
+```bash
+sudo headscale users create tanmay
+sudo headscale preauthkeys create --user tanmay --reusable --expiration 24h
+```
+
+### Phase 3: Dawnstar client canary
+
+Only after the VPS Headscale server is verified:
+
+1. Add/verify metadata-only secret requests for any unattended Tailscale client preauth keys. The current `homelab/ai-secrets.nix` flow is Dawnstar-oriented; a VPS secret fulfillment path still needs a reviewed design before storing VPS-specific runtime secret metadata there.
+2. Enable the Tailscale client on `dawnstar` while leaving WireGuard active; route advertisement must be reviewed separately before exposing LAN routes over the tailnet.
+3. Run candidate deployment(s) through the managed deploy flow for affected hosts and verify relevant health profiles.
+4. Confirm only after the operator verifies remote access through both WireGuard and Tailscale.
+
+### Phase 4: client migration
 
 1. Enroll operator devices and service hosts into Headscale.
 2. Verify DNS, LAN service access, and reverse-proxy access over the tailnet.
 3. Keep WireGuard as rollback until Tailscale reachability is stable over multiple deploys.
 
-### Phase 4: cutover and cleanup
+### Phase 5: cutover and cleanup
 
 Only after a reviewed cutover plan:
 

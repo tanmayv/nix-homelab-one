@@ -348,6 +348,10 @@
         nixosSystem = lib.nixosSystem;
         orchestrationModule = orchestrationModules.deployd;
       };
+      vps-headscale-canary-prep-eval = import ./tests/vps-headscale-canary-prep-eval.nix {
+        inherit pkgs lib;
+        nixosConfig = self.nixosConfigurations.vps.config;
+      };
       extension-schema-fixtures = let
         python = pkgs.python3.withPackages (ps: [ps.jsonschema]);
       in

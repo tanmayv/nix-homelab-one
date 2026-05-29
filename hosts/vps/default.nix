@@ -16,6 +16,7 @@
     })
     wgPeerData.peers;
   publicServices = config.homelab.core.publish.publicHosts or [];
+  headscalePublicHosts = lib.optionals (config.homelab.headscale.enable or false) [config.homelab.headscale.publicHost];
   proxiedDomainsExpr =
     if publicServices == []
     then "false"
@@ -109,6 +110,24 @@ in {
   homelab.edgeHttpsGateway.enable = true;
   homelab.edgeHttpsGateway.upstreamHost = "10.80.0.2";
 
+  # Simple first Headscale canary path: keep 80/443 forwarding unchanged and
+  # expose Headscale on a dedicated TLS port on the VPS. TLS terminates in local
+  # nginx and proxies to Headscale on loopback; the raw Headscale HTTP port is
+  # not opened.
+  homelab.headscale = {
+    enable = true;
+    publicHost = "headscale.mundus.in";
+    publication = {
+      mode = "dedicated-tls-port";
+      dedicatedTlsPort = 8443;
+      openFirewall = true;
+      acme = {
+        enable = true;
+        email = "12tanmayvijay@gmail.com";
+      };
+    };
+  };
+
   systemd.tmpfiles.rules = lib.mkAfter ["d /var/lib/wireguard 0700 root root -"];
 
   # Decrypt sops secrets using the VPS host SSH key (no extra key file needed).
@@ -126,7 +145,7 @@ in {
   services.cloudflare-ddns = {
     enable = true;
     credentialsFile = config.homelab.core.secrets.materialization.cloudflare.credentialsFile;
-    domains = publicServices ++ ["vps.mundus.in"];
+    domains = publicServices ++ ["vps.mundus.in"] ++ headscalePublicHosts;
     provider.ipv6 = "none";
     updateCron = "@every 30m";
     ttl = 1;
