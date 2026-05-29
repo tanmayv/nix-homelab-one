@@ -19,13 +19,37 @@ Draft implementation plan for replacing the current WireGuard-only remote access
 - No switch of public edge forwarding away from `10.80.0.2`.
 - No broad firewall rewrite beyond accepting multiple VPN CIDRs/interfaces.
 
+## Simple-first publication model
+
+The current `vps` edge gateway uses nginx stream forwarding for public TCP `80` and `443` to `dawnstar` over WireGuard (`10.80.0.2`). For the first Headscale canary, keep that path untouched.
+
+Chosen simple-first approach:
+
+- Run the Headscale coordination server on `vps`.
+- Publish it on a temporary dedicated TLS port such as `8443`, yielding a login server URL like `https://headscale.mundus.in:8443`.
+- Keep `homelab.headscale.publication.mode = "dedicated-tls-port"` as repo support only until an operator explicitly approves opening the port and configuring certificates/proxying.
+- Keep `homelab.headscale.openFirewall = false` by default; do not open the dedicated port in `hosts/vps/default.nix` in repository-support slices.
+
+Tradeoffs:
+
+- Dedicated port is simplest and avoids modifying the existing `80`/`443` stream forwarder, but clients must use a login server URL with a port and an operator must approve/firewall the additional public port.
+- SNI stream routing on `443` is cleaner for clients, but it is a harder later slice because it must preserve existing public HTTPS forwarding while splitting `headscale.<domain>` to local Headscale.
+- A full hardened design should also cover ACME/certificate ownership, VPS secret fulfillment, rate limits/logging, and reviewed access policy.
+
+Deferred hardening:
+
+- SNI-based `443` routing for `headscale.mundus.in`.
+- VPS secret materialization/fulfillment for any server-side credentials.
+- Tailnet route advertisement policy from `dawnstar` to LAN.
+- Tight firewall/audit rules for any public Headscale endpoint.
+
 ## Proposed phases
 
 ### Phase 0: repository support only
 
 1. Add a `homelab.headscale` module with conservative options:
    - `enable`
-   - `publicHost`, `serverUrl`, and `baseDomain`
+   - `publicHost`, `serverUrl`, `publication.mode`, `publication.dedicatedTlsPort`, and `baseDomain`
    - `stateDir`
    - `tailnetCidr`
    - `listenAddress` and `port`

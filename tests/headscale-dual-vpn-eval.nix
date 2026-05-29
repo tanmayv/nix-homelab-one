@@ -47,6 +47,26 @@
       modules = baseModules ++ [baseConfig];
     }).config;
 
+  simpleVpsPublication =
+    (nixosSystem {
+      system = pkgs.stdenv.hostPlatform.system;
+      modules =
+        baseModules
+        ++ [
+          baseConfig
+          {
+            homelab.headscale = {
+              enable = true;
+              publicHost = "headscale.example.test";
+              publication = {
+                mode = "dedicated-tls-port";
+                dedicatedTlsPort = 8443;
+              };
+            };
+          }
+        ];
+    }).config;
+
   dualVpn =
     (nixosSystem {
       system = pkgs.stdenv.hostPlatform.system;
@@ -89,6 +109,9 @@
   assertions = [
     (assertEq "wireguard-only compatibility vpnCidrs" ["10.80.0.0/24"] wireguardOnly.homelab.firewall.vpnCidrs)
     (assertEq "wireguard-only compatibility vpnInterfaces" ["wg0"] wireguardOnly.homelab.firewall.vpnInterfaces)
+    (assertEq "simple dedicated port serverUrl" "https://headscale.example.test:8443" simpleVpsPublication.homelab.headscale.serverUrl)
+    (assertEq "simple dedicated port headscale setting" "https://headscale.example.test:8443" simpleVpsPublication.services.headscale.settings.server_url)
+    (assertEq "simple publication does not open firewall by default" [] simpleVpsPublication.networking.firewall.allowedTCPPorts)
     (assertContains "wireguard-only DNS source" "10.80.0.0/24" wireguardRules)
     (assertContains "wireguard-only forward interface" ''iifname { "wg0" }'' wireguardRules)
     (assertContains "dual VPN tailnet CIDR" "100.64.0.0/10" dualRules)
@@ -101,6 +124,7 @@
 
   proof = builtins.deepSeq assertions {
     wireguardVpnCidrs = wireguardOnly.homelab.firewall.vpnCidrs;
+    simplePublicationServerUrl = simpleVpsPublication.homelab.headscale.serverUrl;
     dualVpnCidrs = dualVpn.homelab.firewall.vpnCidrs;
     dualVpnInterfaces = dualVpn.homelab.firewall.vpnInterfaces;
     deploydVpnUnits = deploydConfig.health.requiredServices.vpn;

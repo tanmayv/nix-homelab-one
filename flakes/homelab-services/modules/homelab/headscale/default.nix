@@ -16,8 +16,25 @@ in {
 
     serverUrl = lib.mkOption {
       type = lib.types.str;
-      default = "https://${cfg.publicHost}";
+      default =
+        if cfg.publication.mode == "dedicated-tls-port"
+        then "https://${cfg.publicHost}:${toString cfg.publication.dedicatedTlsPort}"
+        else "https://${cfg.publicHost}";
       description = "External Headscale server URL advertised to clients.";
+    };
+
+    publication = {
+      mode = lib.mkOption {
+        type = lib.types.enum ["none" "dedicated-tls-port" "sni-stream"];
+        default = "none";
+        description = "Documentation/planning selector for publishing Headscale. This module does not mutate VPS 80/443 forwarding.";
+      };
+
+      dedicatedTlsPort = lib.mkOption {
+        type = lib.types.port;
+        default = 8443;
+        description = "Temporary dedicated public TLS port for the simple-first publication model.";
+      };
     };
 
     baseDomain = lib.mkOption {
