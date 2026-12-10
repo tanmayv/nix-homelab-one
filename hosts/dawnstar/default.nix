@@ -706,8 +706,45 @@ in {
     # offline, starting MiniDLNA would otherwise trigger mnt-nas-media.mount and
     # make nixos-rebuild/deployd fail even though the mount is marked nofail.
     serviceConfig = {
-      ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
+      ExecCondition = "${pkgs.runtimeShell} -c 'grep -Eq \" /mnt/nas/media nfs[0-9]* \" /proc/mounts'";
       SupplementaryGroups = ["media_users"];
+    };
+  };
+
+  systemd.services.nas-media-music-autostart = {
+    description = "Start music services once the NAS media mount is available";
+    # MiniDLNA/Music Assistant intentionally do not force the optional NAS mount
+    # during activation/deploy. At boot, or after the NAS reconnects later, the
+    # automount may be present without the NFS mount being active. Retry
+    # out-of-band, touch the automount with a bounded timeout, and start the
+    # music services only after NFS is mounted.
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = pkgs.writeShellScript "nas-media-music-autostart" ''
+        set -u
+
+        if ! ${pkgs.coreutils}/bin/timeout 20 ${pkgs.coreutils}/bin/ls /mnt/nas/media >/dev/null 2>&1; then
+          echo "NAS media share is not reachable yet; will retry from timer"
+          exit 0
+        fi
+
+        if ! grep -Eq " /mnt/nas/media nfs[0-9]* " /proc/mounts; then
+          echo "NAS media share did not mount as NFS yet; will retry from timer"
+          exit 0
+        fi
+
+        exec ${pkgs.systemd}/bin/systemctl start minidlna.service music-assistant.service
+      '';
+    };
+  };
+
+  systemd.timers.nas-media-music-autostart = {
+    description = "Retry music service startup after NAS media automount";
+    wantedBy = ["timers.target"];
+    timerConfig = {
+      OnBootSec = "2min";
+      OnUnitInactiveSec = "5min";
+      Unit = "nas-media-music-autostart.service";
     };
   };
 

@@ -5,50 +5,83 @@
   pkgs,
   ...
 }: let
-  agentRegistryPort = 8097;
-  runAgentRegistry = pkgs.writeShellScriptBin "run-agent-registry" ''
-    exec ${pkgs.python3}/bin/python3 ${home-manager-core}/agent-registry/server.py "$@"
-  '';
-in {
-  assertions = [
-    {
-      assertion = !(builtins.elem agentRegistryPort config.homelab.extension.firewallRequests.lanTcpPorts);
-      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.extension.firewallRequests.lanTcpPorts.";
-    }
-    {
-      assertion = !(builtins.elem agentRegistryPort config.homelab.extension.firewallRequests.vpnTcpPorts);
-      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.extension.firewallRequests.vpnTcpPorts.";
-    }
-    {
-      assertion = !(builtins.elem agentRegistryPort config.homelab.core.network.firewall.extraLanTcpPorts);
-      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.core.network.firewall.extraLanTcpPorts.";
-    }
-    {
-      assertion = !(builtins.elem agentRegistryPort config.homelab.core.network.firewall.extraVpnTcpPorts);
-      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.core.network.firewall.extraVpnTcpPorts.";
-    }
-    {
-      assertion = !(builtins.elem agentRegistryPort config.homelab.core.network.firewall.extraUpstreamTcpPorts);
-      message = "agent-registry binds 0.0.0.0 with auth disabled; do not expose port 8097 via homelab.core.network.firewall.extraUpstreamTcpPorts.";
-    }
-  ];
+  registryInstances = {
+    agent-registry = {
+      port = 8097;
+      description = "Agent registry for cross-host agent discovery and delivery";
+    };
+    agent-registry-shub = {
+      port = 18101;
+      description = "Public Broccoli Comms agent registry for Shub";
+    };
+    agent-registry-aakash = {
+      port = 18102;
+      description = "Public Broccoli Comms agent registry for Aakash";
+    };
+  };
 
-  environment.systemPackages = [runAgentRegistry];
+  broccoliCommsSource = home-manager-core.inputs.broccoli-comms;
+  broccoliComms = broccoliCommsSource.packages.${pkgs.system}.broccoliComms;
 
-  systemd.services.agent-registry = {
-    description = "Agent registry for cross-host agent discovery and delivery";
+  portAssertionsFor = name: instance:
+    map (check: {
+      assertion = !(builtins.elem instance.port check.ports);
+      message = "${name} is proxied via nginx only; do not expose loopback registry port ${toString instance.port} via ${check.name}.";
+    }) [
+      {
+        name = "homelab.extension.firewallRequests.lanTcpPorts";
+        ports = config.homelab.extension.firewallRequests.lanTcpPorts;
+      }
+      {
+        name = "homelab.extension.firewallRequests.vpnTcpPorts";
+        ports = config.homelab.extension.firewallRequests.vpnTcpPorts;
+      }
+      {
+        name = "homelab.core.network.firewall.extraLanTcpPorts";
+        ports = config.homelab.core.network.firewall.extraLanTcpPorts;
+      }
+      {
+        name = "homelab.core.network.firewall.extraVpnTcpPorts";
+        ports = config.homelab.core.network.firewall.extraVpnTcpPorts;
+      }
+      {
+        name = "homelab.core.network.firewall.extraUpstreamTcpPorts";
+        ports = config.homelab.core.network.firewall.extraUpstreamTcpPorts;
+      }
+    ];
+
+  mkAgentRegistryService = name: instance: {
+    description = instance.description;
     after = ["network-online.target"];
     wants = ["network-online.target"];
     wantedBy = ["multi-user.target"];
     serviceConfig = {
       DynamicUser = true;
-      StateDirectory = "agent-registry";
-      ExecStart = toString (pkgs.writeShellScript "agent-registry-start" ''
+      StateDirectory = name;
+      RuntimeDirectory = name;
+      ExecStart = toString (pkgs.writeShellScript "${name}-start" ''
         set -euo pipefail
-        export AGENT_REGISTRY_AUTH=false
-        export AGENT_REGISTRY_PORT=${toString agentRegistryPort}
-        export AGENT_REGISTRY_STATE_PATH="$STATE_DIRECTORY/state.json"
-        exec ${runAgentRegistry}/bin/run-agent-registry
+        export HOME="$STATE_DIRECTORY"
+        export XDG_RUNTIME_DIR="$RUNTIME_DIRECTORY"
+        export XDG_CACHE_HOME="$STATE_DIRECTORY/cache-home"
+        export XDG_CONFIG_HOME="$STATE_DIRECTORY/config-home"
+        export BROCCOLI_COMMS_RUNTIME_DIR="$RUNTIME_DIRECTORY"
+        export BROCCOLI_COMMS_CACHE_DIR="$XDG_CACHE_HOME/broccoli-comms"
+        export BROCCOLI_COMMS_CONFIG_DIR="$XDG_CONFIG_HOME/broccoli-comms"
+        mkdir -p "$BROCCOLI_COMMS_CACHE_DIR" "$BROCCOLI_COMMS_CONFIG_DIR"
+        cat >"$BROCCOLI_COMMS_CONFIG_DIR/config.toml" <<EOF
+[tracker]
+registry_host = "127.0.0.1"
+registry_port = ${toString instance.port}
+
+[registry]
+auth_enabled = false
+
+[paths]
+registry_state = "$STATE_DIRECTORY/state.json"
+EOF
+        # TODO: enable registry auth/scopes before treating these endpoints as trusted.
+        exec ${pkgs.python3}/bin/python3 ${broccoliCommsSource}/agent-registry/server.py
       '');
       Restart = "always";
       RestartSec = "5s";
@@ -62,4 +95,10 @@ in {
       RestrictAddressFamilies = ["AF_UNIX" "AF_INET" "AF_INET6"];
     };
   };
+in {
+  assertions = lib.flatten (lib.mapAttrsToList portAssertionsFor registryInstances);
+
+  environment.systemPackages = [broccoliComms];
+
+  systemd.services = lib.mapAttrs mkAgentRegistryService registryInstances;
 }

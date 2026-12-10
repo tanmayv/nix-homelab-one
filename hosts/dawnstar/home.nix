@@ -33,6 +33,7 @@ in {
   # Dawnstar carries a registry-aware wrapper until home-manager-core's
   # agent-communicator launcher supports AGENT_REGISTRIES_JSON directly.
   programs.agent-communicator.enable = false;
+  services.agent-communicator-web.enable = false;
 
   # Keep Dawnstar on C-a even when tracking home-manager-core main revisions
   # that do not yet expose the tmuxShortcut userSettings option.

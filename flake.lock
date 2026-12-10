@@ -18,23 +18,26 @@
     },
     "broccoli-comms": {
       "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
         "nixpkgs": [
-          "home-manager-core",
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1779870227,
-        "narHash": "sha256-U/QklNAamatEj9H1/VcMpHVy6J+6IVJUk0orkDIRESA=",
-        "ref": "refs/heads/main",
-        "rev": "aa978db78f874e61ef9ef3ad2b48022bb6be480c",
-        "revCount": 97,
+        "lastModified": 1781063712,
+        "narHash": "sha256-itlydClO48CWfg51GYYM6DWXY5GHINR9j6W62RaA2ms=",
+        "ref": "main",
+        "rev": "b864a50dc00200df636af344b3a0a4a2ec07de7a",
+        "revCount": 259,
         "type": "git",
-        "url": "ssh://git@github.com/tanmayv/broccoli-comms.git"
+        "url": "https://github.com/tanmayv/broccoli-comms.git"
       },
       "original": {
+        "ref": "main",
         "type": "git",
-        "url": "ssh://git@github.com/tanmayv/broccoli-comms.git"
+        "url": "https://github.com/tanmayv/broccoli-comms.git"
       }
     },
     "broccoli-labs-zero": {
@@ -129,11 +132,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1777518431,
-        "narHash": "sha256-SwgiG2T5pbyo33Vz7/vUCAhEMgwCK8Pa2nDSx5a6/WE=",
+        "lastModified": 1781189114,
+        "narHash": "sha256-5inaamLgUMWy+MOBE9ChF9QAF1o/74LFuHkI0W/9rqc=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "2e54a938cdd4c8e414b2518edc3d82308027c670",
+        "rev": "486595d2cf49cfcd649b58a284fa11ac0e34da22",
         "type": "github"
       },
       "original": {
@@ -145,7 +148,9 @@
     "home-manager-core": {
       "inputs": {
         "astronvim-template": "astronvim-template",
-        "broccoli-comms": "broccoli-comms",
+        "broccoli-comms": [
+          "broccoli-comms"
+        ],
         "home-manager": [
           "home-manager"
         ],
@@ -154,11 +159,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1779870286,
-        "narHash": "sha256-gMRcfckDJ8eWT/609Dek0sqVo0EWDZlmI4Hla1ZSPuA=",
+        "lastModified": 1781033829,
+        "narHash": "sha256-dEQ+7QvmaheAvWOfXBZTH+KYRydJkatWxngZF1tQTVI=",
         "owner": "tanmayv",
         "repo": "home-manager-core",
-        "rev": "07f207802752d18ca46a8356d84268800e0f73e1",
+        "rev": "813b304a7449db38c5871077b470d20f9053f6f2",
         "type": "github"
       },
       "original": {
@@ -177,11 +182,11 @@
         "tasks-nvim": "tasks-nvim"
       },
       "locked": {
-        "lastModified": 1778755098,
-        "narHash": "sha256-WT4WoB07swGKkEMEsyhU7LVzU3bl3A8Ys6pzqnmQhHM=",
+        "lastModified": 1781033570,
+        "narHash": "sha256-tLd8T3iRpEnj/R1pby0muJ7nxsJtjrC2sFxcFc5Ag28=",
         "owner": "tanmayv",
         "repo": "home-manager-extensions",
-        "rev": "3d3e377886246bcbd5c89c8961e7ab85f4dc08e2",
+        "rev": "a8109ba1a150618650b69ed1c53b461da30c76dd",
         "type": "github"
       },
       "original": {
@@ -234,11 +239,11 @@
         "xwayland-satellite-unstable": "xwayland-satellite-unstable"
       },
       "locked": {
-        "lastModified": 1777542749,
-        "narHash": "sha256-j4W+WwdiRxTTFdsoB8A7jlLNLbMQANKJxh9eKf8nOIs=",
+        "lastModified": 1781038035,
+        "narHash": "sha256-X+uFuOQVWiouzl7eSV5JUgg4CAbv779QgEqOxIo6Gls=",
         "owner": "sodiboo",
         "repo": "niri-flake",
-        "rev": "36130bc452e0a84c07761d2e176ae875b48eebf3",
+        "rev": "27982962e1dee4994b05d2b0b4a29f8de2529a55",
         "type": "github"
       },
       "original": {
@@ -267,11 +272,11 @@
     "niri-unstable": {
       "flake": false,
       "locked": {
-        "lastModified": 1777468255,
-        "narHash": "sha256-lBZc1UMy+1P1T/E41j3jQrpS7EFI3qegd+ktHZdamIg=",
+        "lastModified": 1780938415,
+        "narHash": "sha256-QHyIMGSbCQW8d5qbOrMsm6gem10bO3Au2YLa3alJfHo=",
         "owner": "YaLTeR",
         "repo": "niri",
-        "rev": "dd1c3bcb9f1ef416df33ffa22d1d9bcee1398e7d",
+        "rev": "6f1a2c5f0e8274223d4204b1f8d6f7f91538967e",
         "type": "github"
       },
       "original": {
@@ -286,11 +291,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1777402552,
-        "narHash": "sha256-dMycT70LsrY9qlaYD5NbXo3V0b3ZaRn4deiBapc33yg=",
+        "lastModified": 1781068412,
+        "narHash": "sha256-h3ilvXhn4qhFONzUwmqc06w/CvgJY1tbX2bge1OWr4Y=",
         "owner": "rbright",
         "repo": "nix-pi-agent",
-        "rev": "53312f89e67af6628eafc33898760c373e49776f",
+        "rev": "3bd22ad09cf27e03ab9002c370becdb62549db79",
         "type": "github"
       },
       "original": {
@@ -317,11 +322,11 @@
     },
     "nixpkgs-stable": {
       "locked": {
-        "lastModified": 1777428379,
-        "narHash": "sha256-ypxFOeDz+CqADEQNL72haqGjvZQdBR5Vc7pyx2JDttI=",
+        "lastModified": 1780952837,
+        "narHash": "sha256-Fwd1+spDtQ0hDyBwme6ufG3n4mY0UrjjFdYHv+G/Hds=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "755f5aa91337890c432639c60b6064bb7fe67769",
+        "rev": "e820eb4a444b46a19b2e03e8dfd2359439ff30fe",
         "type": "github"
       },
       "original": {
@@ -392,6 +397,7 @@
     },
     "root": {
       "inputs": {
+        "broccoli-comms": "broccoli-comms",
         "broccoli-labs-zero": "broccoli-labs-zero",
         "home-manager": "home-manager",
         "home-manager-core": "home-manager-core",
@@ -412,11 +418,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1777338324,
-        "narHash": "sha256-bc+ZZCmOTNq86/svGnw0tVpH7vJaLYvGLLKFYP08Q8E=",
+        "lastModified": 1780547341,
+        "narHash": "sha256-Gq8KNx5A7hBB3uGJaj6eQfLDIz5YdLu92gqBcvHvoUo=",
         "owner": "Mic92",
         "repo": "sops-nix",
-        "rev": "8eaee5c45428b28b8c47a83e4c09dccec5f279b5",
+        "rev": "9ed65852b6257fbeae4355bc24ecfea307ca759a",
         "type": "github"
       },
       "original": {
@@ -503,8 +509,8 @@
         ]
       },
       "locked": {
-        "lastModified": 1779710250,
-        "narHash": "sha256-Fnkb0GsqDOzVNmHT+zAYmKl4IiWdrvHnykBSf6oGW3c=",
+        "lastModified": 1780741012,
+        "narHash": "sha256-mH8OjeFct4HCzWJ5KDYBXRosMz8B5/UO5lvvn2ifHMs=",
         "path": "/home/tanmay/my-wellness-compass",
         "type": "path"
       },
@@ -533,11 +539,11 @@
     "xwayland-satellite-unstable": {
       "flake": false,
       "locked": {
-        "lastModified": 1773622265,
-        "narHash": "sha256-wToKwH7IgWdGLMSIWksEDs4eumR6UbbsuPQ42r0oTXQ=",
+        "lastModified": 1779745227,
+        "narHash": "sha256-yqY7RtEJGJiENzR0GwL6q69tSAy6xAAmAcLuIhLjPf8=",
         "owner": "Supreeeme",
         "repo": "xwayland-satellite",
-        "rev": "a879e5e0896a326adc79c474bf457b8b99011027",
+        "rev": "5d1efbc9dc3ab1c10160b656e0247f3325daf0f2",
         "type": "github"
       },
       "original": {

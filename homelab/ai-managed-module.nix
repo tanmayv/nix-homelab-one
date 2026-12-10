@@ -10,20 +10,21 @@
   wellnessServer = wellnessPackages.server;
   wellnessFrontend = wellnessPackages.frontend;
   broccoliLabsZeroSite = inputs.broccoli-labs-zero.packages.${pkgs.system}.default;
-  wellnessCaddyfileFor = name: port: frontend: apiPort: pkgs.writeText "${name}-caddyfile" ''
-    :${toString port} {
-      root * ${frontend}
-      encode zstd gzip
+  wellnessCaddyfileFor = name: port: frontend: apiPort:
+    pkgs.writeText "${name}-caddyfile" ''
+      :${toString port} {
+        root * ${frontend}
+        encode zstd gzip
 
-      route {
-        @api path /api/*
-        reverse_proxy @api 127.0.0.1:${toString apiPort}
+        route {
+          @api path /api/*
+          reverse_proxy @api 127.0.0.1:${toString apiPort}
 
-        try_files {path} /index.html
-        file_server
+          try_files {path} /index.html
+          file_server
+        }
       }
-    }
-  '';
+    '';
   wellnessCaddyfile = wellnessCaddyfileFor "wellness" 8081 wellnessFrontend 3001;
   piRemoteWebUi = pkgs.buildNpmPackage {
     pname = "pi-remote-web-ui";
@@ -460,6 +461,22 @@ in {
           websockets = false;
         };
 
+        "agents-shub.brolabs.ai" = {
+          # Public unauthenticated Broccoli Comms registry instance. This is a
+          # deliberate temporary prototype until registry auth/scopes are added.
+          access = "public";
+          upstream = "http://127.0.0.1:18101";
+          websockets = false;
+        };
+
+        "agents-aakash.brolabs.ai" = {
+          # Public unauthenticated Broccoli Comms registry instance. This is a
+          # deliberate temporary prototype until registry auth/scopes are added.
+          access = "public";
+          upstream = "http://127.0.0.1:18102";
+          websockets = false;
+        };
+
         "temp.mundus.in" = {
           access = "lan";
           upstream = "http://127.0.0.1:8791";
@@ -473,7 +490,6 @@ in {
           upstream = "http://127.0.0.1:8081";
           websockets = false;
         };
-
 
         "register.mundus.in" = {
           access = "lan+vpn";
@@ -691,7 +707,7 @@ in {
 
       systemd.services.radarr = {
         serviceConfig = {
-          ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
+          ExecCondition = "${pkgs.runtimeShell} -c 'grep -Eq \" /mnt/nas/media nfs[0-9]* \" /proc/mounts'";
           SupplementaryGroups = ["media_users"];
           UMask = lib.mkForce "0002";
         };
@@ -702,7 +718,7 @@ in {
 
       systemd.services.lidarr = {
         serviceConfig = {
-          ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
+          ExecCondition = "${pkgs.runtimeShell} -c 'grep -Eq \" /mnt/nas/media nfs[0-9]* \" /proc/mounts'";
           SupplementaryGroups = ["media_users"];
           UMask = lib.mkForce "0002";
         };
@@ -715,7 +731,7 @@ in {
 
       systemd.services.slskd = {
         serviceConfig = {
-          ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
+          ExecCondition = "${pkgs.runtimeShell} -c 'grep -Eq \" /mnt/nas/media nfs[0-9]* \" /proc/mounts'";
           # 0770 keeps the state dir off-limits to other users while
           # still letting media_users (slskd-import runs as tanmay)
           # walk and remove finished download dirs. UMask=0002 makes
@@ -749,7 +765,7 @@ in {
         description = "Tag slskd downloads and move them into the NAS music library";
         after = ["slskd.service"];
         serviceConfig = {
-          ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
+          ExecCondition = "${pkgs.runtimeShell} -c 'grep -Eq \" /mnt/nas/media nfs[0-9]* \" /proc/mounts'";
           Type = "oneshot";
           User = "tanmay";
           Group = "media_users";
@@ -771,7 +787,7 @@ in {
           "minidlna.service"
         ];
         serviceConfig = {
-          ExecCondition = "${pkgs.runtimeShell} -c 'grep -q \" /mnt/nas/media nfs\" /proc/mounts'";
+          ExecCondition = "${pkgs.runtimeShell} -c 'grep -Eq \" /mnt/nas/media nfs[0-9]* \" /proc/mounts'";
           # The upstream Music Assistant module hardens with ProcSubset=pid and
           # ProtectProc=invisible, which hides /proc/mounts from ExecCondition.
           # Keep /proc/mounts visible so the NAS-media guard can work.
@@ -856,7 +872,6 @@ in {
           RestartSec = "5s";
         };
       };
-
 
       systemd.services.pi-remote-web-ui = {
         description = "pi remote web UI";

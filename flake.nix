@@ -24,10 +24,16 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    broccoli-comms = {
+      url = "git+https://github.com/tanmayv/broccoli-comms.git?ref=main";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
     home-manager-core = {
       url = "github:tanmayv/home-manager-core";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
+      inputs.broccoli-comms.follows = "broccoli-comms";
     };
     home-manager-extensions = {
       url = "github:tanmayv/home-manager-extensions";
